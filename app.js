@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 31;  /* bump on every push */
+  var APP_VERSION = 32;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -85,7 +85,7 @@
   function setSettings(patch) {
     var s = Object.assign(settings(), patch);
     S.profile.settings = s;
-    queue('profiles', 'up', S.profile.id, { id: S.profile.id, display_name: S.profile.display_name, broadcaster: S.profile.broadcaster, settings: s, updated_at: new Date().toISOString() });
+    queue('profiles', 'up', S.profile.id, { id: S.profile.id, display_name: S.profile.display_name, settings: s, updated_at: new Date().toISOString() });
     writeCache();
   }
   function match() { return S.matches.filter(function (m) { return m.id === S.matchId; })[0] || null; }
@@ -147,7 +147,7 @@
   var authMode = 'in';
   function renderAuth() {
     var up = authMode === 'up';
-    $('nameRow').hidden = !up; $('bcRow').hidden = !up;
+    $('nameRow').hidden = !up;
     $('authGo').textContent = up ? 'Create account' : 'Sign in';
     $('aPass').autocomplete = up ? 'new-password' : 'current-password';
     var sw = $('authSwitch'); sw.textContent = '';
@@ -162,10 +162,10 @@
     go.disabled = true;
     try {
       if (authMode === 'up') {
-        var name = $('aName').value.trim(), bc = $('aBc').value;
-        if (!name || !bc) { err.textContent = 'Add your name and broadcaster.'; return; }
+        var name = $('aName').value.trim();
+        if (!name) { err.textContent = 'Add your name.'; return; }
         if (pass.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
-        var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { display_name: name, broadcaster: bc }, emailRedirectTo: location.origin + location.pathname } });
+        var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { display_name: name }, emailRedirectTo: location.origin + location.pathname } });
         if (r.error) { err.textContent = r.error.message; return; }
         if (!r.data.session) { authMode = 'in'; renderAuth(); err.style.color = 'var(--ok)'; err.textContent = 'Check your email to confirm, then sign in.'; }
       } else {
@@ -185,7 +185,7 @@
     $('auth').hidden = true; $('app').hidden = false;
     loadOutbox();
     var c = readCache();
-    S.profile = c.profile || { id: S.uid, display_name: '', broadcaster: '', settings: {} };
+    S.profile = c.profile || { id: S.uid, display_name: '', settings: {} };
     S.matches = c.matches || [];
     S.matchId = c.matchId && S.matches.some(function (m) { return m.id === c.matchId; }) ? c.matchId : 'matchId' in c ? null : (S.matches[0] && S.matches[0].id) || null;
     S.events = (c.events && c.events[S.matchId]) || [];
@@ -974,12 +974,9 @@
 
     // account
     var nm = h('input', { value: S.profile.display_name || '', 'aria-label': 'Name', placeholder: 'Name' });
-    var bc = h('select', { 'aria-label': 'Broadcaster' });
-    ['', 'Premier League Studios', 'TNT Sports', 'Sky Sports', 'BBC', 'ITV', 'Amazon Prime Video', 'Other'].forEach(function (o) { bc.appendChild(h('option', { value: o, text: o || 'Broadcaster' })); });
-    bc.value = S.profile.broadcaster || '';
-    function saveProfile() { S.profile.display_name = nm.value.trim(); S.profile.broadcaster = bc.value; setSettings({}); }
-    nm.addEventListener('change', saveProfile); bc.addEventListener('change', saveProfile);
-    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Account' }), nm, bc,
+    function saveProfile() { S.profile.display_name = nm.value.trim(); setSettings({}); }
+    nm.addEventListener('change', saveProfile);
+    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Account' }), nm,
       h('div', { class: 'line' }, h('span', { class: 'mono', style: 'color:var(--muted);font-size:13px', text: S.email }),
         h('button', { class: 'btn sm', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } }))));
 
