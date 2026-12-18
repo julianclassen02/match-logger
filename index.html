@@ -158,10 +158,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .hero .h1{font:600 26px var(--sans);color:var(--text)}
 .hero .sub{color:var(--muted);font-size:15px;max-width:360px;margin-bottom:10px}
 .btn.big{height:56px;padding:0 44px;font-size:18px;font-weight:600;border-radius:10px;justify-content:center}
-.recent{width:min(460px,100%);margin-top:34px;display:grid;gap:4px;text-align:left}
-.recent .label{margin-bottom:6px}
-.rrow{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:8px;background:var(--raise);text-align:left}
-.rrow:hover{background:var(--raise2);border-color:var(--line2)}
+.recent{width:min(460px,100%);margin-top:34px;text-align:left}
+.recent .label{margin-bottom:8px}
+.rlist{max-height:188px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;user-select:none}
+.rlist::-webkit-scrollbar{display:none}
+.rlist.more-down{-webkit-mask-image:linear-gradient(#000 0,#000 55%,transparent 100%);mask-image:linear-gradient(#000 0,#000 55%,transparent 100%)}
+.rlist.more-up{-webkit-mask-image:linear-gradient(transparent 0,#000 40%,#000 100%);mask-image:linear-gradient(transparent 0,#000 40%,#000 100%)}
+.rlist.more-up.more-down{-webkit-mask-image:linear-gradient(transparent 0,#000 30%,#000 60%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 30%,#000 60%,transparent 100%)}
+.rrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:0 4px;height:36px;color:var(--text)}
 .rrow .rn{font-weight:500}
 .rrow .rd{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ghost{height:calc(100% - 24px);margin:12px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--faint);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
@@ -320,8 +324,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218215549"></script>
-<script src="logic.js?v=20261218215549"></script>
-<script src="app.js?v=20261218215549"></script>
+<script src="config.js?v=20261218220439"></script>
+<script src="logic.js?v=20261218220439"></script>
+<script src="app.js?v=20261218220439"></script>
 </body>
 </html>

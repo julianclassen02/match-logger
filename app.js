@@ -592,19 +592,26 @@
   function renderLog() {
     var box = $('log'); box.textContent = '';
     if (!match()) {
-      var recent = S.matches.slice(0, 5);
+      var recent = S.matches;
       var hero = h('div', { class: 'hero' },
-        h('div', { class: 'h1', text: 'Ready for kick-off' }),
-        h('div', { class: 'sub', text: 'Start a match to log events against the broadcast timecode.' }),
+        h('div', { class: 'h1', text: 'Start new logging session' }),
+        h('div', { class: 'sub', text: 'Click below to import lineups and start logging.' }),
         h('button', { class: 'btn primary big', text: 'New match', onclick: openNewMatch }));
       if (recent.length) {
-        var rl = h('div', { class: 'recent' }, h('div', { class: 'label', text: 'Recent matches' }));
+        var list = h('div', { class: 'rlist' });
         recent.forEach(function (m) {
-          rl.appendChild(h('button', { class: 'rrow', onclick: function () { switchMatch(m.id); } },
+          list.appendChild(h('div', { class: 'rrow' },
             h('span', { class: 'rn', text: m.home + ' ' + L.scoreText(m.score) + ' ' + m.away }),
-            h('span', { class: 'rd', text: [m.competition, fmtDate(m.created_at), m.ended_at ? 'Ended' : 'In progress'].filter(Boolean).join(' \u00b7 ') })));
+            h('span', { class: 'rd', text: [m.competition, fmtDate(m.created_at)].filter(Boolean).join(' \u00b7 ') })));
         });
-        hero.appendChild(rl);
+        /* soft fade on whichever edge has more to scroll to */
+        function fade() {
+          list.classList.toggle('more-up', list.scrollTop > 4);
+          list.classList.toggle('more-down', list.scrollTop + list.clientHeight < list.scrollHeight - 4);
+        }
+        list.addEventListener('scroll', fade);
+        hero.appendChild(h('div', { class: 'recent' }, h('div', { class: 'label', text: 'Previous sessions' }), list));
+        setTimeout(fade, 0);
       }
       box.appendChild(hero);
       return;
