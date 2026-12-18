@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 42;  /* bump on every push */
+  var APP_VERSION = 43;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1112,6 +1112,33 @@
       hkSec.appendChild(h('div', { class: 'hkrow' }, h('kbd', { text: n }), inp));
     });
     d.appendChild(hkSec);
+    var fbSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Feedback' }));
+    var fbText = h('textarea', { class: 'fbtext', maxlength: '500', rows: '4', placeholder: 'Bugs, ideas, anything that would help', 'aria-label': 'Feedback' });
+    var fbCount = h('span', { class: 'fbcount', text: '0 / 500' });
+    var fbMsg = h('span', { class: 'fbmsg' });
+    var fbBtn = h('button', { class: 'btn sm', text: 'Send', disabled: true });
+    function fbCheck() { fbCount.textContent = fbText.value.length + ' / 500'; fbBtn.disabled = !fbText.value.trim(); fbMsg.textContent = ''; fbMsg.className = 'fbmsg'; }
+    fbText.addEventListener('input', fbCheck);
+    fbText.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    fbBtn.addEventListener('click', async function () {
+      var text = fbText.value.trim().slice(0, 500);
+      if (!text) return;
+      fbBtn.disabled = true; fbText.disabled = true; fbMsg.className = 'fbmsg'; fbMsg.textContent = 'Sending\u2026';
+      var ok = false, why = '';
+      try {
+        var r = await sb.functions.invoke('send-feedback', { body: { message: text } });
+        if (r.error) {
+          why = 'Could not send. Check your connection and try again.';
+          try { var j = await r.error.context.json(); if (j && j.error === 'too_many') why = 'That is enough for now. Try again in an hour.'; } catch (e) { /* keep the default */ }
+        } else ok = true;
+      } catch (e) { why = 'Could not send. Check your connection and try again.'; }
+      fbText.disabled = false;
+      if (ok) { fbText.value = ''; fbCheck(); fbMsg.className = 'fbmsg ok'; fbMsg.textContent = 'Sent. Thank you.'; }
+      else { fbBtn.disabled = false; fbMsg.className = 'fbmsg bad'; fbMsg.textContent = why; }
+    });
+    fbSec.appendChild(fbText);
+    fbSec.appendChild(h('div', { class: 'fbfoot' }, fbMsg, fbCount, fbBtn));
+    d.appendChild(fbSec);
     d.appendChild(h('div', { class: 'ver', text: 'Version ' + APP_VERSION }));
   }
 
