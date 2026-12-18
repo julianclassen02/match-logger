@@ -56,7 +56,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 #auth{height:100%;display:grid;place-items:center;padding:16px}
 .authcard{width:min(360px,100%);display:grid;gap:14px}
 .brand{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;margin-bottom:6px}
-.brand .bt1{font:600 22px var(--sans)}
+.byline{text-align:center;font-size:11px;font-weight:400;color:var(--faint);margin-top:2px}
 .brand .mono{color:var(--accent);font-size:28px;font-weight:500;letter-spacing:.02em}
 .authcard input,.authcard select{height:42px;padding:0 12px;width:100%}
 .authcard .row{display:grid;gap:6px}
@@ -318,13 +318,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 
 <div id="auth" hidden>
   <form class="authcard" id="authForm" novalidate>
-    <div class="brand"><span class="bt1">AP Match Logger</span><span class="mono">00:00:00:00</span></div>
+    <div class="brand"><span class="mono">00:00:00:00</span></div>
     <div class="row" id="nameRow" hidden><label class="label" for="aName">Name</label><input id="aName" autocomplete="name"></div>
     <div class="row"><label class="label" for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email"></div>
     <div class="row"><label class="label" for="aPass">Password</label><input id="aPass" type="password" autocomplete="current-password"></div>
     <div class="err" id="authErr" role="alert"></div>
     <button class="btn primary" id="authGo" type="submit" style="height:42px;justify-content:center">Sign in</button>
     <div class="authswitch" id="authSwitch"></div>
+    <div class="byline">by Julian Classen</div>
   </form>
 </div>
 
@@ -369,8 +370,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218234431"></script>
-<script src="logic.js?v=20261218234431"></script>
-<script src="app.js?v=20261218234431"></script>
+<script src="config.js?v=20261218234733"></script>
+<script src="logic.js?v=20261218234733"></script>
+<script src="app.js?v=20261218234733"></script>
 </body>
 </html>
