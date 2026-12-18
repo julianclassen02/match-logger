@@ -274,6 +274,21 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .rt input,.rt select{height:32px;padding:0 8px;width:100%;min-width:0}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:90;background:var(--raise2);border:1px solid var(--line2);border-radius:8px;padding:9px 14px;display:flex;gap:14px;align-items:center;box-shadow:0 10px 30px #000a}
 .toast button{color:var(--accent);font-weight:600}
+.pm{position:relative}
+.pmhead{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:36px;padding:0 10px;background:var(--raise2);border:1px solid var(--line2);border-radius:6px;color:var(--text);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.pmhead:hover{border-color:#41515d}
+.pmt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pmc{color:var(--muted);font-size:12px}
+.pmlist{margin-top:6px;max-height:260px;overflow:auto;border:1px solid var(--line2);border-radius:6px;background:var(--bg)}
+.pmrow{display:flex;align-items:center;gap:6px;padding:0 6px 0 0;border-bottom:1px solid var(--line)}
+.pmrow:last-child{border-bottom:0}
+.pmrow.on{background:var(--raise2)}
+.pmpick{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 10px;background:none;border:0;color:var(--text);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.pmpick .pmd{font-size:12px;color:var(--muted)}
+.pmx{flex:none;width:28px;height:28px;border-radius:6px;background:none;border:0;color:var(--muted);font-size:20px;line-height:1;cursor:pointer}
+.pmx:hover{color:var(--bad);background:var(--raise2)}
+.pmq{flex:1;padding:12px 10px;font-size:13px;color:var(--text)}
+.pmempty{padding:12px 10px;font-size:13px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -331,8 +346,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218230825"></script>
-<script src="logic.js?v=20261218230825"></script>
-<script src="app.js?v=20261218230825"></script>
+<script src="config.js?v=20261218230950"></script>
+<script src="logic.js?v=20261218230950"></script>
+<script src="app.js?v=20261218230950"></script>
 </body>
 </html>

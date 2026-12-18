@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 32;  /* bump on every push */
+  var APP_VERSION = 33;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -993,13 +993,47 @@
         lineupBox(m)));
     }
     // past matches
-    var past = h('select', { 'aria-label': 'Past matches' }, h('option', { value: '', text: 'Select a match' }));
-    S.matches.forEach(function (x) {
-      past.appendChild(h('option', { value: x.id, text: x.home + ' ' + L.scoreText(x.score) + ' ' + x.away + ' \u00b7 ' + [x.competition, fmtDate(x.created_at)].filter(Boolean).join(' \u00b7 ') + (x.ended_at ? '' : ' \u00b7 In progress') }));
-    });
-    past.value = S.matchId || '';
-    past.addEventListener('change', function () { if (past.value) { var id = past.value; closeSettings(); switchMatch(id); } });
-    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Past matches' }), past));
+    var pastWrap = h('div', { class: 'pm' });
+    function matchText(x) { return x.home + ' ' + L.scoreText(x.score) + ' ' + x.away; }
+    function matchSub(x) { return [x.competition, fmtDate(x.created_at), x.ended_at ? '' : 'In progress'].filter(Boolean).join(' \u00b7 '); }
+    var pmOpen = false;
+    function drawPast() {
+      pastWrap.textContent = '';
+      var cur = S.matches.filter(function (x) { return x.id === S.matchId; })[0];
+      var head = h('button', { class: 'pmhead', 'aria-expanded': String(pmOpen), onclick: function () { pmOpen = !pmOpen; drawPast(); } },
+        h('span', { class: 'pmt', text: cur ? matchText(cur) : 'Select a match' }), h('span', { class: 'pmc', text: pmOpen ? '\u25b4' : '\u25be' }));
+      pastWrap.appendChild(head);
+      if (!pmOpen) return;
+      var list = h('div', { class: 'pmlist' });
+      if (!S.matches.length) list.appendChild(h('div', { class: 'pmempty', text: 'No matches yet' }));
+      S.matches.forEach(function (x) {
+        var row = h('div', { class: 'pmrow' + (x.id === S.matchId ? ' on' : '') });
+        function plain() {
+          row.textContent = '';
+          row.appendChild(h('button', { class: 'pmpick', onclick: function () { closeSettings(); switchMatch(x.id); } },
+            h('span', { class: 'pmt', text: matchText(x) }), h('span', { class: 'pmd', text: matchSub(x) })));
+          row.appendChild(h('button', { class: 'pmx', 'aria-label': 'Remove match', text: '\u00d7', onclick: ask }));
+        }
+        function ask() {
+          row.textContent = '';
+          row.appendChild(h('span', { class: 'pmq', text: 'Delete this match and its log?' }));
+          row.appendChild(h('button', { class: 'btn sm danger', text: 'Delete', onclick: function () { removeMatch(x.id); } }));
+          row.appendChild(h('button', { class: 'btn sm quiet', text: 'Cancel', onclick: plain }));
+        }
+        plain(); list.appendChild(row);
+      });
+      pastWrap.appendChild(list);
+    }
+    function removeMatch(id) {
+      S.matches = S.matches.filter(function (x) { return x.id !== id; });
+      queue('matches', 'del', id);
+      try { var c = readCache(); if (c.events) { delete c.events[id]; localStorage.setItem(ck(), JSON.stringify(c)); } } catch (e) {}
+      if (S.matchId === id) { closeSettings(); switchMatch(S.matches[0] ? S.matches[0].id : null); }
+      else { writeCache(); drawPast(); }
+      toast('Match deleted');
+    }
+    drawPast();
+    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Past matches' }), pastWrap));
     d.appendChild(h('div', { class: 'ver', text: 'Version ' + APP_VERSION }));
   }
 
