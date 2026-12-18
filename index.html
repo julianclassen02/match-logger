@@ -127,7 +127,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .teamtag{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .desc{display:flex;align-items:center;gap:8px;min-width:0}
 .tag{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border-radius:5px;background:var(--raise2);font-weight:500}
-.tone{flex:none;position:relative;width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);color:var(--faint)}
+.tone{flex:none;position:relative;width:22px;height:22px;padding:0;border-radius:50%;border:1px solid var(--line2);color:var(--faint);font-size:0;line-height:0}
 .tone::before,.tone::after{content:"";position:absolute;left:50%;top:50%;background:currentColor;border-radius:1px;transform:translate(-50%,-50%)}
 .tone::before{width:10px;height:2px}
 .tone.pos::after{width:2px;height:10px}
@@ -276,8 +276,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js"></script>
-<script src="logic.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=202612182031"></script>
+<script src="logic.js?v=202612182031"></script>
+<script src="app.js?v=202612182031"></script>
 </body>
 </html>
