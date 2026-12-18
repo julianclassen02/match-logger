@@ -254,42 +254,120 @@
     ['Champions League', 0, 0], ['Europa League', 0, 0], ['Conference League', 0, 0],
     ['World Cup', 0, 0], ['Euros', 0, 0], ['Friendly', 0, 0], ['Other', 0, 0]
   ];
-  function compFields(m, onChange) {
-    var sel = h('select', { 'aria-label': 'Competition' }, h('option', { value: '', text: 'Competition' }));
-    COMPETITIONS.forEach(function (c) { sel.appendChild(h('option', { value: c[0], text: c[0] })); });
-    if (m.competition && !COMPETITIONS.some(function (c) { return c[0] === m.competition; })) sel.appendChild(h('option', { value: m.competition, text: m.competition }));
-    sel.value = m.competition || '';
+  /* ================= team colours ================= */
+  /* One number per team (0 to 1) along a track: black, then every hue, then white. Stored as lineups[i].ct. */
+  var HUE_MAX = 350, CT_LO = 0.1, CT_HI = 0.9, CT_L = 58;
+  function ctColor(t) {
+    t = Math.max(0, Math.min(1, t));
+    if (t < CT_LO) return 'hsl(0,100%,' + (CT_L * t / CT_LO).toFixed(1) + '%)';
+    if (t > CT_HI) return 'hsl(' + HUE_MAX + ',100%,' + (CT_L + (100 - CT_L) * (t - CT_HI) / (1 - CT_HI)).toFixed(1) + '%)';
+    return 'hsl(' + ((t - CT_LO) / (CT_HI - CT_LO) * HUE_MAX).toFixed(1) + ',100%,' + CT_L + '%)';
+  }
+  function ctFromHue(hue) { return CT_LO + hue / HUE_MAX * (CT_HI - CT_LO); }
+  var DEF_CT = [ctFromHue(205), ctFromHue(348)];
+  var CT_TRACK = (function () {
+    var stops = [];
+    for (var k = 0; k <= 40; k++) stops.push(ctColor(k / 40) + ' ' + (k * 2.5) + '%');
+    return 'linear-gradient(to right,' + stops.join(',') + ')';
+  })();
+  function teamCt(m, i) { var t = m && m.lineups && m.lineups[i] && m.lineups[i].ct; return typeof t === 'number' ? t : DEF_CT[i]; }
+  function applyColors() {
+    var m = match(), st = document.documentElement.style;
+    [0, 1].forEach(function (i) { st.setProperty(i ? '--away' : '--home', ctColor(teamCt(m, i))); });
+  }
+  function colorSlider(t0, label, onInput, onChange) {
+    var t = t0, tr = h('div', { class: 'tr' }), th = h('div', { class: 'th' });
+    tr.style.background = CT_TRACK;
+    var box = h('div', { class: 'cslide', role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': '100' }, tr, th);
+    function paint() { th.style.left = 'calc(8px + ' + t + ' * (100% - 16px))'; th.style.background = ctColor(t); box.setAttribute('aria-valuenow', String(Math.round(t * 100))); }
+    function setFrom(e) {
+      var r = box.getBoundingClientRect();
+      t = Math.max(0, Math.min(1, (e.clientX - r.left - 8) / Math.max(1, r.width - 16)));
+      paint(); if (onInput) onInput(t);
+    }
+    box.addEventListener('pointerdown', function (e) { e.preventDefault(); box.setPointerCapture(e.pointerId); box.focus(); box._drag = true; setFrom(e); });
+    box.addEventListener('pointermove', function (e) { if (box._drag) setFrom(e); });
+    box.addEventListener('pointerup', function () { if (box._drag) { box._drag = false; if (onChange) onChange(t); } });
+    box.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 0.02 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -0.02 : 0;
+      if (!d) return;
+      e.preventDefault(); e.stopPropagation(); t = Math.max(0, Math.min(1, t + d)); paint();
+      if (onInput) onInput(t); if (onChange) onChange(t);
+    });
+    paint(); return box;
+  }
+
+  function compNames() {
+    var out = COMPETITIONS.map(function (c) { return c[0]; });
+    S.matches.forEach(function (x) { if (x.competition && out.indexOf(x.competition) < 0) out.push(x.competition); });
+    return out;
+  }
+  /* Competition is a text box; typing the first letters of any word suggests known names (yours included). */
+  function compFields(m, onChange, extra) {
+    var inp = h('input', { id: 'cComp', placeholder: 'Competition', 'aria-label': 'Competition', autocomplete: 'off', spellcheck: 'false', value: m.competition || '' });
+    var menuEl = h('div', { class: 'menu', hidden: true });
     var et = h('input', { type: 'checkbox', class: 'switch', id: 'cEt' }), pens = h('input', { type: 'checkbox', class: 'switch', id: 'cPens' });
     et.checked = !!m.has_et; pens.checked = !!m.has_pens;
-    sel.addEventListener('change', function () {
-      var c = COMPETITIONS.filter(function (x) { return x[0] === sel.value; })[0];
+    function read() { m.competition = inp.value.trim(); m.has_et = et.checked; m.has_pens = pens.checked; }
+    function defaults(name) {
+      var c = COMPETITIONS.filter(function (x) { return x[0].toLowerCase() === name.toLowerCase(); })[0];
       if (c) { et.checked = !!c[1]; pens.checked = !!c[2]; }
-      read(); 
+    }
+    function items(q) {
+      q = q.trim().toLowerCase(); if (!q) return [];
+      var starts = [], words = [];
+      compNames().forEach(function (n) {
+        var l = n.toLowerCase();
+        if (l === q) return;
+        if (l.indexOf(q) === 0) starts.push(n);
+        else if (l.split(/[\s\-]+/).some(function (w) { return w.indexOf(q) === 0; })) words.push(n);
+      });
+      return starts.concat(words).slice(0, 5).map(function (n) { return { label: n }; });
+    }
+    var menu = makeMenu(menuEl, function (it) {
+      inp.value = it.label; menu.hide(); defaults(it.label); read(); if (onChange) onChange();
     });
-    function read() { m.competition = sel.value; m.has_et = et.checked; m.has_pens = pens.checked; if (onChange) onChange(); }
-    et.addEventListener('change', read); pens.addEventListener('change', read);
-    return h('div', { style: 'display:grid;gap:8px' }, sel,
-      h('div', { class: 'checks' },
+    inp.addEventListener('input', function () { defaults(inp.value.trim()); read(); menu.set(items(inp.value)); });
+    inp.addEventListener('change', function () { read(); if (onChange) onChange(); });
+    inp.addEventListener('blur', function () { menu.hide(); });
+    inp.addEventListener('keydown', function (e) {
+      if (!menu.open()) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); menu.move(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); menu.move(-1); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menu.hide(); }
+      else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); var it = menu.current() || menu.items[0]; menu.items[0] && menuPick(it); }
+    });
+    function menuPick(it) { inp.value = it.label; menu.hide(); defaults(it.label); read(); if (onChange) onChange(); }
+    et.addEventListener('change', function () { read(); if (onChange) onChange(); });
+    pens.addEventListener('change', function () { read(); if (onChange) onChange(); });
+    return h('div', { style: 'display:grid;gap:10px' }, h('div', { class: 'cfield' }, inp, menuEl),
+      h('div', { class: 'checks cbar' },
         h('label', { for: 'cEt' }, et, 'Extra time'),
-        h('label', { for: 'cPens' }, pens, 'Penalties')));
+        h('label', { for: 'cPens' }, pens, 'Penalties'),
+        extra || null));
   }
   function newMatch(d) {
     var m = { id: uuid(), user_id: S.uid, home: d.home || 'Home', away: d.away || 'Away', competition: d.competition || '', has_et: !!d.has_et, has_pens: !!d.has_pens,
-      lineups: [{ players: [] }, { players: [] }], periods: {}, created_at: new Date().toISOString() };
+      lineups: [{ players: [], ct: (d.ct || DEF_CT)[0] }, { players: [], ct: (d.ct || DEF_CT)[1] }], periods: {}, created_at: new Date().toISOString() };
     S.matches.unshift(m); saveMatch(m); switchMatch(m.id);
   }
   function openNewMatch() {
-    var d = { competition: '', has_et: false, has_pens: false };
+    var d = { competition: '', has_et: false, has_pens: false, ct: DEF_CT.slice() };
     var hm = h('input', { id: 'nmHome', placeholder: 'Home team', autocomplete: 'off' });
     var aw = h('input', { id: 'nmAway', placeholder: 'Away team', autocomplete: 'off' });
-    function go() {
-      if (!d.competition) { toast('Choose the competition'); return; }
-      d.home = hm.value.trim(); d.away = aw.value.trim(); newMatch(d); closeModal(); $('who').focus();
+    function go(importAfter) {
+      if (!d.competition) { toast('Enter the competition'); return; }
+      d.home = hm.value.trim(); d.away = aw.value.trim(); newMatch(d); closeModal();
+      if (importAfter === true) openImport(); else $('who').focus();
     }
     [hm, aw].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } }); });
-    openModal('New match', h('div', { class: 'mb sec', style: 'border:0' }, h('div', { class: 'two', style: 'gap:8px' }, hm, aw), compFields(d)),
-      [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create', onclick: go })]);
-    $('modal').style.width = 'min(480px,calc(100% - 32px))';
+    var impBtn = h('button', { class: 'btn sm', id: 'nmImport', text: 'Import lineups', onclick: function () { go(true); } });
+    var col = function (inp, i, label) { return h('div', null, inp, colorSlider(d.ct[i], label, null, function (t) { d.ct[i] = t; })); };
+    openModal('New match', h('div', { class: 'mb sec', style: 'border:0' },
+      h('div', { class: 'two', style: 'gap:8px;margin-bottom:12px' }, col(hm, 0, 'Home team colour'), col(aw, 1, 'Away team colour')),
+      compFields(d, null, impBtn)),
+      [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create', onclick: function () { go(); } })]);
+    $('modal').style.width = 'min(480px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
     hm.focus();
   }
   function placePop(pop, anchor, center) {
@@ -787,11 +865,11 @@
     $('bHome').textContent = m.home; $('bAway').textContent = m.away; $('bScore').textContent = L.scoreText(sc);
     document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
   }
-  function renderAll() { renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
+  function renderAll() { applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
 
   /* ================= modal + drawer ================= */
   function openModal(title, body, footer) {
-    var m = $('modal'); m.textContent = ''; m.style.width = '';
+    var m = $('modal'); m.textContent = ''; m.style.width = ''; m.style.overflow = '';
     m.appendChild(h('div', { class: 'mh' }, h('h2', { text: title }), h('button', { class: 'btn sm quiet', text: 'Close', onclick: closeModal })));
     m.appendChild(body);
     if (footer) { var f = h('div', { class: 'mf' }); footer.forEach(function (b) { f.appendChild(b); }); m.appendChild(f); }
@@ -849,7 +927,10 @@
       var hn = h('input', { value: m.home, 'aria-label': 'Home team' }), an = h('input', { value: m.away, 'aria-label': 'Away team' });
       function ren() { m.home = hn.value.trim() || 'Home'; m.away = an.value.trim() || 'Away'; saveMatch(m); renderTop(); }
       hn.addEventListener('change', ren); an.addEventListener('change', ren);
+      function lu(i) { m.lineups = Array.isArray(m.lineups) ? m.lineups : [{ players: [] }, { players: [] }]; m.lineups[i] = m.lineups[i] || { players: [] }; return m.lineups[i]; }
+      function cs(i, label) { return colorSlider(teamCt(m, i), label, function (t) { lu(i).ct = t; applyColors(); }, function () { saveMatch(m); renderAll(); }); }
       d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'This match' }), h('div', { class: 'two', style: 'gap:8px' }, hn, an),
+        h('div', { class: 'two', style: 'gap:8px' }, cs(0, 'Home team colour'), cs(1, 'Away team colour')),
         compFields(m, function () { saveMatch(m); }),
         offsetField(m),
         h('div', null, twoStep('Delete match', function () {
@@ -993,8 +1074,9 @@
       h('button', { class: 'btn quiet', text: 'Back', onclick: function () { imp.step = 'input'; renderImport(); } }),
       h('button', { class: 'btn primary', text: 'Save', onclick: function () {
         var m = match(); if (!m) return;
-        m.lineups = imp.draft.map(function (t) {
-          return { formation: t.formation || '', players: t.players.filter(function (p) { return p.name.trim(); }).map(function (p) { return { number: Number(p.number) || 0, name: p.name.trim(), starter: p.starter, position: p.starter ? p.position || '' : '' }; }) };
+        var oldLu = Array.isArray(m.lineups) ? m.lineups : [];
+        m.lineups = imp.draft.map(function (t, ti) {
+          return { ct: oldLu[ti] && oldLu[ti].ct, formation: t.formation || '', players: t.players.filter(function (p) { return p.name.trim(); }).map(function (p) { return { number: Number(p.number) || 0, name: p.name.trim(), starter: p.starter, position: p.starter ? p.position || '' : '' }; }) };
         });
         m.home = imp.draft[0].name.trim() || m.home; m.away = imp.draft[1].name.trim() || m.away;
         saveMatch(m); closeModal(); renderAll(); whoInp.focus();
