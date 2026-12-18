@@ -62,7 +62,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 24;  /* bump on every push */
+  var APP_VERSION = 25;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -465,7 +465,6 @@
     $('tcNow').textContent = live ? L.fmtTC(st.tc) : L.fmtTC(st.tc).slice(0, 5);
     $('tcNow').className = live ? 'tc' : 'tc idle';
     $('minNow').textContent = st.minVal == null ? '' : st.minLabel;
-    $('perNow').textContent = m ? (m.ended_at ? 'Ended' : L.statusLabel(m.periods || {})) : '';
   }
   function canEnd(m) {
     var p = (m && m.periods) || {}, cur = L.currentPeriodKey(p);
@@ -847,10 +846,6 @@
       var box = $(id); box.textContent = '';
       if (!m) { box.appendChild(h('div', { class: 'ghost' }, h('span', { class: 'dot t' + ti }), h('span', { text: ti ? 'Away lineup' : 'Home lineup' }))); return; }
       var team = t[ti];
-      var sc = L.scoreOf(S.events), goals = ti ? sc.a : sc.h, pk = ti ? sc.pa : sc.ph;
-      box.appendChild(h('div', { class: 'bigh ' + (ti ? 'away' : 'home') },
-        h('span', { class: 'dot t' + ti }), h('span', { class: 'nm', text: team.name }),
-        h('span', { class: 'sc' }, String(goals), (sc.ph || sc.pa) ? h('span', { class: 'pk', text: '(' + pk + ')' }) : null)));
       if (ui.loading[m.id] && !team.players.length) { box.appendChild(h('div', { class: 'ghost loading' }, h('span', { class: 'spin sm' }), h('span', { text: 'Reading lineup\u2026' }))); return; }
       if (!team.players.length) { box.appendChild(h('div', { class: 'noline' }, h('button', { class: 'btn sm', text: 'Add lineups in Settings', onclick: openSettings }))); return; }
       var starters = team.players.filter(function (p) { return p.starter; }), bench = team.players.filter(function (p) { return !p.starter; });
@@ -918,9 +913,22 @@
     if (n === '1' && clockKey('start')) doStep();
     if (n === '6') { if (clockKey('end')) doStep(); else if (canEnd(match())) endSession(); }
   }
+  /* Team name, colour dot and score sit in the top panel, directly above each lineup. */
+  function renderHeads(m) {
+    var t = teams(), sc = L.scoreOf(S.events);
+    [['hHome', 0], ['hAway', 1]].forEach(function (x) {
+      var el = $(x[0]), ti = x[1]; el.textContent = '';
+      if (!m) return;
+      var goals = ti ? sc.a : sc.h, pk = ti ? sc.pa : sc.ph;
+      el.appendChild(h('span', { class: 'dot t' + ti }));
+      el.appendChild(h('span', { class: 'nm', text: t[ti].name }));
+      el.appendChild(h('span', { class: 'sc' }, String(goals), (sc.ph || sc.pa) ? h('span', { class: 'pk', text: '(' + pk + ')' }) : null));
+    });
+  }
   function renderTop() {
     var m = match();
     document.querySelector('.composer').hidden = !m || !!m.ended_at;
+    renderHeads(m);
     if (!m) { document.title = 'Match Logger'; return; }
     var sc = L.scoreOf(S.events), was = m.score || {};
     /* keep the saved score in step with the log so the match list can show it */

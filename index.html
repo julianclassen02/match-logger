@@ -56,20 +56,27 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 #app{height:100%;display:grid;grid-template-rows:64px minmax(0,1fr)}
 /* the header uses the same three columns as the panels below it */
 /* header: scoreboard left, timecode and next-period button either side of the centre, filter right */
-.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid var(--line);min-width:0}
-.tz{display:flex;align-items:center;gap:10px;min-width:0}
-.tzl{justify-self:start}.tzr{justify-self:end}
-.tzc{gap:16px}
-.tbox{width:210px;height:48px;border-radius:10px;border:1px solid var(--line2);background:var(--raise)}
-.clock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
-.clock .tsub{display:flex;align-items:baseline;gap:8px;line-height:1;min-height:11px}
-.min{font:600 12px/1 var(--mono)}
-.per{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.tc{font:600 24px/1 var(--mono);color:var(--accent);letter-spacing:.01em}
+/* header: team heads sit above each lineup; timecode is centred; filter and settings on the right */
+.top{display:grid;grid-template-columns:var(--side) minmax(0,1fr) var(--side);border-bottom:1px solid var(--line);min-width:0}
+.th{display:flex;align-items:center;gap:10px;padding:0 14px;min-width:0}
+.thl{border-right:1px solid var(--line)}
+.thr{border-left:1px solid var(--line);flex-direction:row-reverse;text-align:right}
+.th .dot{width:10px;height:10px;flex:none}
+.th .nm{flex:1;min-width:0;font:700 24px/1.1 var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th .sc{font:700 36px/1 var(--mono);flex:none}
+.th .pk{font-size:14px;color:var(--muted);margin-left:4px;font-weight:500}
+.tmid{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;padding:0 14px;min-width:0}
+.tright{justify-self:end;display:flex;align-items:center;gap:10px}
+.sbox{position:relative;display:block}
+.sbox svg{position:absolute;left:11px;top:50%;margin-top:-7px;color:var(--faint);pointer-events:none}
+.clock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.min{font:600 12px/1 var(--mono);min-height:12px;color:var(--text)}
+.tc{font:600 26px/1 var(--mono);color:var(--accent);letter-spacing:.01em}
 .tc.idle{color:var(--muted)}
-.search{height:36px;width:220px;min-width:0;padding:0 12px}
+.search{height:36px;width:200px;min-width:0;padding:0 12px 0 32px}
 .search::placeholder{color:var(--faint)}
-.sync{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.sync{display:none;width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.sync.pending,.sync.offline{display:block}
 .sync.pending{background:var(--warn)}
 .sync.offline{background:var(--bad)}
 .iconbtn{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:6px;color:var(--muted)}
@@ -179,12 +186,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .pp:focus-visible{outline:none}
 .pn{font-size:10.5px;line-height:1.1;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px #000}
 .cnt{position:absolute;top:-5px;right:-9px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font:600 10px/16px var(--mono)}
-.bigh{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;position:sticky;top:0;background:var(--bg);z-index:2}
-.bigh.away{flex-direction:row-reverse;text-align:right}
-.bigh .dot{width:10px;height:10px;flex:none}
-.bigh .nm{flex:1;min-width:0;font:700 24px/1.1 var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bigh .sc{font:700 36px/1 var(--mono);flex:none}
-.bigh .pk{font-size:14px;color:var(--muted);margin-left:4px;font-weight:500}
 .noline{padding:12px 14px}
 .grp{padding:10px 14px 2px}
 .pl{display:grid;grid-template-columns:26px 1fr auto;gap:6px;width:100%;padding:4px 14px;text-align:left}
@@ -204,7 +205,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .hkb[disabled]{opacity:.35;cursor:default;border-color:var(--line2);color:var(--muted)}
 .hkb[disabled] kbd{color:var(--faint)}
 @media (max-width:1180px){:root{--side:232px;--cols:110px 54px minmax(100px,1fr) minmax(100px,1fr) 70px 56px}}
-@media (max-width:900px){:root{--side:0px}.side,.search,.tzl{display:none}.top{grid-template-columns:1fr auto}.tbox{width:170px}}
+@media (max-width:900px){:root{--side:0px}.side,.search,.th{display:none}.top{grid-template-columns:0 minmax(0,1fr) 0}}
 
 /* ---------- overlays ---------- */
 .scrim{position:fixed;inset:0;background:#000a;z-index:60;display:flex}
@@ -292,19 +293,19 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 
 <div id="app" hidden>
   <header class="top">
-    <div class="tz tzl">
-      
-    </div>
-    <div class="tz tzc">
-      <div class="tbox clock"><span class="tc idle" id="tcNow">--:--</span><span class="tsub"><span class="min" id="minNow"></span><span class="per" id="perNow"></span></span></div>
-    </div>
-    <div class="tz tzr">
-      <input class="search" id="search" type="search" placeholder="Filter" aria-label="Filter the log" autocomplete="off">
-      <span class="sync" id="sync" title="Saved"></span>
-      <button class="iconbtn" id="settingsBtn" aria-label="Settings">
+    <div class="th thl" id="hHome"></div>
+    <div class="tmid">
+      <span></span>
+      <div class="clock"><span class="tc idle" id="tcNow">--:--</span><span class="min" id="minNow"></span></div>
+      <div class="tright">
+        <span class="sbox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="search" id="search" type="search" aria-label="Filter the log" autocomplete="off"></span>
+        <span class="sync" id="sync" title="Saved"></span>
+        <button class="iconbtn" id="settingsBtn" aria-label="Settings">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
+      </div>
     </div>
+    <div class="th thr" id="hAway"></div>
   </header>
 
   <main class="work">
@@ -331,8 +332,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218225142"></script>
-<script src="logic.js?v=20261218225142"></script>
-<script src="app.js?v=20261218225142"></script>
+<script src="config.js?v=20261218225446"></script>
+<script src="logic.js?v=20261218225446"></script>
+<script src="app.js?v=20261218225446"></script>
 </body>
 </html>
