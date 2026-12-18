@@ -5,7 +5,7 @@
   var sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
 
   var TAG_GROUPS = [
-    ['Match events', ['goal', 'yellow card', 'red card', 'substitution', 'penalty', 'injury']],
+    ['Match events', ['goal', 'own goal', 'yellow card', 'red card', 'penalty', 'substitution', 'injury']],
     ['In possession', ['good chance', 'good cross', 'good finish', 'good combination']],
     ['Out of possession', ['good press', 'good block', 'defensive shape']],
     ['Transitions', ['counter-press', 'counter-attack', 'lost ball in bad area']],
@@ -516,13 +516,11 @@
     };
     S.events.push(ev); ui.flash = ev.id;
     queue('events', 'up', ev.id, ev); writeCache();
-    clearComposer(); renderAll(); whoInp.focus(); $('log').scrollTop = 0;
+    clearComposer(); renderAll(); if (document.activeElement) document.activeElement.blur(); $('log').scrollTop = 0;
   }
   function fireHotkey(tag) {
     if (!match()) return;
     ensureStamp(); whatInp.value = tag; whatMenu.hide(); whoInp.focus();
-    var b = document.querySelector('.hkb[data-tag="' + CSS.escape(tag) + '"]');
-    if (b) { b.classList.add('hit'); setTimeout(function () { b.classList.remove('hit'); }, 180); }
   }
   function bindComposer() {
     whoInp = $('who'); whatInp = $('what'); evsInp = $('evs');
@@ -711,13 +709,32 @@
       list('Bench', bench);
     });
   }
+  /* Fixed number hotkeys. Plain numbers work when no box has the cursor; hold Option (Alt) while typing. */
+  var EVENT_KEYS = [['1', 'goal', 'Goal'], ['2', 'own goal', 'Own goal'], ['3', 'red card', 'Red card'], ['4', 'penalty', 'Penalty']];
+  function clockKey(kind) {
+    var m = match(), step = m && !m.ended_at ? L.nextStep(m.periods || {}, { et: m.has_et, pens: m.has_pens }) : null;
+    return step && step.action === kind ? step : null;
+  }
   function renderHotbar() {
-    var st = settings(), bar = $('hotbar'); bar.textContent = '';
-    bar.hidden = !st.hotkeys;
-    if (!st.hotkeys) return;
-    st.keys.forEach(function (k) {
-      if (k.key && k.tag) bar.appendChild(h('button', { class: 'hkb', 'data-tag': k.tag, onclick: function () { fireHotkey(k.tag); } }, h('kbd', { text: k.key }), k.tag));
+    var bar = $('hotbar'); bar.textContent = '';
+    bar.hidden = !match();
+    if (bar.hidden) return;
+    EVENT_KEYS.forEach(function (k) {
+      bar.appendChild(h('button', { class: 'hkb', 'data-key': k[0], onclick: function () { runHotkey(k[0]); } }, h('kbd', { text: k[0] }), k[2]));
     });
+    var start = clockKey('start'), end = clockKey('end');
+    bar.appendChild(h('button', { class: 'hkb go', 'data-key': '5', disabled: !start, onclick: function () { runHotkey('5'); } }, h('kbd', { text: '5' }), start ? start.label : 'Kick off'));
+    bar.appendChild(h('button', { class: 'hkb stop', 'data-key': '6', disabled: !end, onclick: function () { runHotkey('6'); } }, h('kbd', { text: '6' }), end ? end.label : 'Half time'));
+    bar.appendChild(h('span', { class: 'hkhint', text: '\u2325 + number while typing' }));
+  }
+  function runHotkey(n) {
+    if (!match()) return;
+    var b = document.querySelector('.hkb[data-key="' + n + '"]');
+    if (b) { b.classList.add('hit'); setTimeout(function () { b.classList.remove('hit'); }, 180); }
+    var ev = EVENT_KEYS.filter(function (k) { return k[0] === n; })[0];
+    if (ev) { fireHotkey(ev[1]); return; }
+    if (n === '5' && clockKey('start')) doStep();
+    if (n === '6' && clockKey('end')) doStep();
   }
   function renderTop() {
     var m = match(), box = $('matchName'); box.textContent = '';
@@ -758,25 +775,6 @@
     d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Account' }), nm, bc,
       h('div', { class: 'line' }, h('span', { class: 'mono', style: 'color:var(--muted);font-size:13px', text: S.email }),
         h('button', { class: 'btn sm', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } }))));
-
-    // hotkeys
-    var sw = h('input', { type: 'checkbox', class: 'switch', id: 'hkOn', 'aria-label': 'Hotkeys' });
-    sw.checked = st.hotkeys;
-    sw.addEventListener('change', function () { setSettings({ hotkeys: sw.checked }); renderSettings(); renderHotbar(); });
-    var hk = h('div', { class: 'sec' }, h('div', { class: 'line' }, h('span', { class: 'label', text: 'Hotkeys' }), sw));
-    if (st.hotkeys) {
-      var dl = h('datalist', { id: 'tagList' });
-      allTags().forEach(function (t) { dl.appendChild(h('option', { value: t.name })); });
-      hk.appendChild(dl);
-      st.keys.forEach(function (k, i) {
-        var ki = h('input', { maxlength: '1', value: k.key, 'aria-label': 'Key ' + (i + 1) });
-        var ti = h('input', { value: k.tag, list: 'tagList', 'aria-label': 'Tag for key ' + (i + 1), autocomplete: 'off' });
-        function upd() { var keys = clone(settings().keys); keys[i] = { key: ki.value.trim().toLowerCase().slice(0, 1), tag: ti.value.trim() }; ki.value = keys[i].key; setSettings({ keys: keys }); }
-        ki.addEventListener('change', upd); ti.addEventListener('change', upd);
-        hk.appendChild(h('div', { class: 'keyrow' }, ki, ti));
-      });
-    }
-    d.appendChild(hk);
 
     // tags
     var tags = allTags();
@@ -986,16 +984,17 @@
         if (!$('settingsScrim').hidden) { closeSettings(); return; }
         if (!$('matchPop').hidden) { closePops(); return; }
       }
-      if (!S.uid || e.metaKey || e.ctrlKey || e.altKey || overlayOpen()) return;
-      var t = e.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (!S.uid || e.metaKey || e.ctrlKey || overlayOpen()) return;
+      var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      var digit = (e.code || '').match(/^(?:Digit|Numpad)([1-6])$/);
+      if (digit && (e.altKey || !typing) && t !== $('search')) { e.preventDefault(); runHotkey(digit[1]); return; }
+      if (e.altKey || typing) return;
+      /* a letter with no box selected starts typing a name */
+      if (e.key.length === 1 && /\p{L}/u.test(e.key)) {
+        e.preventDefault(); whoInp.focus(); whoInp.value += e.key; whoInp.dispatchEvent(new Event('input')); return;
+      }
       if (e.key === '/') { e.preventDefault(); $('search').focus(); return; }
       if (e.key === 'Enter' && !(t && t.tagName === 'BUTTON')) { e.preventDefault(); whoInp.focus(); return; }
-      var st = settings();
-      if (st.hotkeys && e.key.length === 1) {
-        var k = st.keys.filter(function (x) { return x.key && x.tag && x.key.toLowerCase() === e.key.toLowerCase(); })[0];
-        if (k) { e.preventDefault(); fireHotkey(k.tag); }
-      }
     });
     window.addEventListener('resize', closePops);
   }

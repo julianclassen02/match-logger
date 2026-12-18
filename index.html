@@ -178,10 +178,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .pl:hover{background:var(--raise)}
 .pl .n{font:500 13px var(--mono);color:var(--muted);text-align:right}
 .pl .k{font:600 12px var(--mono);color:var(--accent)}
-.hk{display:flex;gap:6px;padding:8px 16px;border-top:1px solid var(--line);overflow-x:auto}
-.hkb{flex:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 12px 0 6px;border-radius:6px;background:var(--raise);border:1px solid var(--line);white-space:nowrap}
-.hkb kbd{font:600 13px var(--mono);min-width:22px;height:22px;display:grid;place-items:center;border-radius:4px;background:var(--bg);color:var(--accent);text-transform:uppercase}
+.hk{display:flex;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);overflow-x:auto}
+.hkb{flex:none;display:flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 6px;border-radius:6px;background:var(--raise);border:1px solid var(--line2);white-space:nowrap;font-weight:500}
+.hkb kbd{font:700 13px var(--mono);min-width:24px;height:24px;display:grid;place-items:center;border-radius:4px;background:var(--bg);border:1px solid var(--line2);color:var(--accent)}
+.hkb:hover{border-color:#41515d}
 .hkb.hit{border-color:var(--accent);background:var(--accent-bg)}
+.hkb.go:not([disabled]) kbd{color:var(--go)}
+.hkb.stop:not([disabled]) kbd{color:var(--accent)}
+.hkb[disabled]{opacity:.35;cursor:default}
+.hkhint{margin-left:auto;color:var(--faint);font-size:12px;white-space:nowrap}
 @media (max-width:1180px){.work{grid-template-columns:232px minmax(0,1fr) 232px}.lh,.lr{grid-template-columns:110px 54px minmax(100px,1fr) minmax(100px,1fr) 70px 28px}}
 @media (max-width:900px){.work{grid-template-columns:minmax(0,1fr)}.side{display:none}.search{display:none}}
 
@@ -284,8 +289,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218210656"></script>
-<script src="logic.js?v=20261218210656"></script>
-<script src="app.js?v=20261218210656"></script>
+<script src="config.js?v=20261218211645"></script>
+<script src="logic.js?v=20261218211645"></script>
+<script src="app.js?v=20261218211645"></script>
 </body>
 </html>
