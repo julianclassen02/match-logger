@@ -73,3 +73,6 @@ alter table public.matches
 alter table public.matches add column tc_offset_min integer not null default 0;
 alter table public.events drop constraint if exists events_kind_check;
 alter table public.events add constraint events_kind_check check (kind in ('player','team','other','marker'));
+
+-- added later: positive / negative per row (null = worked out from the description)
+alter table public.events add column tone text check (tone in ('pos','neg','none'));

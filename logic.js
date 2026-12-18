@@ -386,7 +386,26 @@
     return out;
   }
 
+  /* Positive or negative for the row's own player or team. */
+  var TONE = {
+    'goal': 'pos', 'good chance': 'pos', 'good cross': 'pos', 'good finish': 'pos', 'good combination': 'pos',
+    'good press': 'pos', 'good block': 'pos', 'counter-press': 'pos', 'counter-attack': 'pos', 'good save': 'pos',
+    'yellow card': 'neg', 'red card': 'neg', 'lost ball in bad area': 'neg', 'big mistake': 'neg'
+  };
+  var POS_WORDS = /\b(good|great|excellent|brilliant|nice|clever|smart|strong|well|top|quality|sharp|goal|save|winner|assist)\b/;
+  var NEG_WORDS = /\b(bad|poor|mistake|error|lost|loses|lose|miss|missed|misses|sloppy|weak|wrong|late|caught|beaten|own goal|card|foul|gift|turnover|switched off|ball watching)\b/;
+  function toneOf(text) {
+    var n = norm(text).trim();
+    if (!n) return 'none';
+    if (TONE[n]) return TONE[n];
+    var neg = NEG_WORDS.test(n) || /\b(not|no|never|didn't|didnt|doesn't|doesnt|fails?|failed)\b/.test(n), pos = POS_WORDS.test(n);
+    if (neg && (!/\b(good|great|excellent)\b/.test(n) || /\b(not|no|never|fails?|failed)\b/.test(n))) return 'neg';
+    if (pos) return 'pos';
+    return 'none';
+  }
+
   var api = {
+    toneOf: toneOf,
     POSITIONS: POSITIONS, BREAK: BREAK, todTC: todTC, nextStep: nextStep, undoStep: undoStep, statusLabel: statusLabel,
     assignPositions: assignPositions, categoryOf: categoryOf, layout: layout,
     FPS: FPS, PERIODS: PERIODS, norm: norm, fmtTC: fmtTC, parseTC: parseTC, periodDef: periodDef,

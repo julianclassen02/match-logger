@@ -9,7 +9,9 @@ Live match logging for assistant analysis producers. Every row is stamped with t
 1. **New match** (top left): teams and competition. The competition switches extra time and penalties on or off; change them for a knockout tie or a final.
 2. **Import** above either pitch: paste the BBC team sheet text, or drop up to four screenshots. Check numbers, names and positions (GK, LB, LWB, CB, RB, RWB, CDM, CM, CAM, LW, RW, ST), then Save. Home shows on the left, away on the right; click a player to log them.
 3. **Clock** (top centre) is the time of day from the laptop, which matches the truck's time-of-day timecode. The button next to it is always the one next step: Kick off, Half time, 2nd half, Full time, then Extra time, ET half time, ET 2nd half, End of extra time and Penalties when the competition has them. One tap stamps the moment, adds a coloured marker row to the log, and offers Undo. If the truck runs a different local time (an away game abroad), set the offset in Settings → This match → Timecode.
-4. Log: type in **Who** (a few letters, Tab), **What** (Tab accepts or corrects a tag), optional **Clip**, Enter. The timecode locks on your first keystroke; clearing the row resets it.
+4. Log: type in **Who** (a few letters, Tab), **Description** (Tab accepts or corrects it), optional **Clip**, Enter. The timecode locks on your first keystroke; clearing the row resets it.
+
+Each row is marked + (positive), − (negative) or neither, worked out from the description; click the mark to change it. Above the log, filter by team and by positive or negative to find clips that build a run.
 
 Keys: `Enter` jumps to Who, `/` filters, `Esc` clears the row. Hotkeys can be switched on in Settings.
 

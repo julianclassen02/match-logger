@@ -67,7 +67,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var ui = { tags: [], flash: null };  /* tags: selected tag filters, normalised; empty = show all */
+  var ui = { teams: [], tones: [], flash: null };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
   function ck() { return 'ml:' + S.uid; }
@@ -246,7 +246,7 @@
     S.matchId = id;
     var c = readCache();
     S.events = (c.events && c.events[id]) || [];
-    clearComposer(); ui.tags = [];
+    clearComposer(); ui.teams = []; ui.tones = [];
     writeCache(); renderAll(); tick();
     pullEvents().then(function () { writeCache(); renderAll(); });
   }
@@ -547,7 +547,8 @@
       return toks.every(function (x) { return hay.indexOf(x) >= 0; });
     });
     /* kick off, half time etc. stay visible under every filter so the AP keeps their bearings */
-    if (ui.tags.length) list = list.filter(function (r) { return r.kind === 'marker' || ui.tags.indexOf(L.norm(r.what)) >= 0; });
+    if (ui.teams.length) list = list.filter(function (r) { return r.kind === 'marker' || (r.team != null && ui.teams.indexOf(r.team) >= 0); });
+    if (ui.tones.length) list = list.filter(function (r) { return r.kind === 'marker' || ui.tones.indexOf(toneOfRow(r)) >= 0; });
     return list;
   }
   function deleteEvent(r) {
@@ -564,7 +565,7 @@
       return;
     }
     var rows = visible();
-    box.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Tag' }), h('span', { class: 'r', text: 'Clip' }), h('span')));
+    box.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Description' }), h('span', { class: 'r', text: 'Clip' }), h('span')));
     if (!S.events.length) { box.appendChild(h('div', { class: 'blank', text: 'Nothing logged yet' })); return; }
     if (!rows.length) { box.appendChild(h('div', { class: 'blank', text: 'No rows match' })); return; }
     rows.forEach(function (r) {
@@ -589,7 +590,7 @@
         h('div', { class: 'c-tc' + (r.tc == null ? ' none' : ''), text: L.fmtTC(r.tc) }),
         h('div', { class: 'c-min', text: r.min_label }),
         whoCell,
-        r.what ? h('button', { class: 'tag', text: r.what, onclick: function () { toggleTag(L.norm(r.what)); } }) : h('span'),
+        h('div', { class: 'desc' }, toneBtn(r), r.what ? h('span', { class: 'tag', text: r.what }) : null),
         evs,
         h('button', { class: 'del', 'aria-label': 'Delete row', text: '\u00d7', onclick: function () { deleteEvent(r); } })));
     });
@@ -609,22 +610,38 @@
       h('div', { class: 'mlabel', text: r.what }),
       evsInput(r), h('span'));
   }
+  function toneOfRow(r) { return r.tone || L.toneOf(r.what); }
+  var TONE_NEXT = { pos: 'neg', neg: 'none', none: 'pos' };
+  function toneBtn(r) {
+    var t = toneOfRow(r);
+    return h('button', { class: 'tone ' + t, title: 'Positive, negative or neither (click to change)', 'aria-label': t === 'pos' ? 'Positive' : t === 'neg' ? 'Negative' : 'Neither',
+      text: t === 'pos' ? '+' : t === 'neg' ? '\u2212' : '\u00b7',
+      onclick: function () { r.tone = TONE_NEXT[t]; queue('events', 'up', r.id, r); writeCache(); renderLog(); renderFilters(); } });
+  }
   function renderFilters() {
     var box = $('filters'); box.textContent = '';
-    box.hidden = !S.events.length;
-    if (!S.events.length) return;
-    var counts = {}, names = {};
-    S.events.forEach(function (r) { if (!r.what || r.kind === 'marker') return; var n = L.norm(r.what); counts[n] = (counts[n] || 0) + 1; names[n] = r.what; });
-    Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); }).forEach(function (n) {
-      box.appendChild(h('button', { class: 'chip', 'aria-pressed': String(ui.tags.indexOf(n) >= 0), onclick: function () { toggleTag(n); } }, names[n], h('b', { text: String(counts[n]) })));
+    var rows = S.events.filter(function (r) { return r.kind !== 'marker'; });
+    box.hidden = !rows.length;
+    if (!rows.length) return;
+    var t = teams();
+    function chip(label, on, count, onclick, cls) {
+      return h('button', { class: 'chip' + (cls ? ' ' + cls : ''), 'aria-pressed': String(on), onclick: onclick }, label, h('b', { text: String(count) }));
+    }
+    [0, 1].forEach(function (ti) {
+      var n = rows.filter(function (r) { return r.team === ti; }).length;
+      box.appendChild(chip(h('span', { class: 'dot t' + ti }), ui.teams.indexOf(ti) >= 0, n, function () { toggle(ui.teams, ti); }));
+      box.lastChild.insertBefore(document.createTextNode(t[ti].name), box.lastChild.lastChild);
     });
-    ui.tags = ui.tags.filter(function (n) { return counts[n]; });
-    box.hidden = !Object.keys(counts).length;
-    if (ui.tags.length) box.appendChild(h('button', { class: 'btn sm quiet', text: 'Clear', onclick: function () { ui.tags = []; renderLog(); renderFilters(); } }));
+    box.appendChild(h('span', { class: 'sep' }));
+    [['pos', 'Positive'], ['neg', 'Negative']].forEach(function (x) {
+      var n = rows.filter(function (r) { return (ui.teams.length ? ui.teams.indexOf(r.team) >= 0 : true) && toneOfRow(r) === x[0]; }).length;
+      box.appendChild(chip(x[1], ui.tones.indexOf(x[0]) >= 0, n, function () { toggle(ui.tones, x[0]); }, x[0]));
+    });
+    if (ui.teams.length || ui.tones.length) box.appendChild(h('button', { class: 'btn sm quiet', text: 'Clear', onclick: function () { ui.teams = []; ui.tones = []; renderLog(); renderFilters(); } }));
   }
-  function toggleTag(n) {
-    var i = ui.tags.indexOf(n);
-    if (i >= 0) ui.tags.splice(i, 1); else ui.tags.push(n);
+  function toggle(list, v) {
+    var i = list.indexOf(v);
+    if (i >= 0) list.splice(i, 1); else list.push(v);
     renderLog(); renderFilters();
   }
   function shortName(n) { return String(n || '').replace(/^(\p{Lu}\.\s*)+/u, '') || n; }
