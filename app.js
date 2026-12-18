@@ -67,7 +67,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var ui = { noClip: false, tag: null, flash: null };
+  var ui = { tags: [], flash: null };  /* tags: selected tag filters, normalised; empty = show all */
   var comp = { stamp: null, whoRef: null };
 
   function ck() { return 'ml:' + S.uid; }
@@ -246,7 +246,7 @@
     S.matchId = id;
     var c = readCache();
     S.events = (c.events && c.events[id]) || [];
-    clearComposer(); ui.tag = null; ui.noClip = false;
+    clearComposer(); ui.tags = [];
     writeCache(); renderAll(); tick();
     pullEvents().then(function () { writeCache(); renderAll(); });
   }
@@ -547,8 +547,7 @@
       return toks.every(function (x) { return hay.indexOf(x) >= 0; });
     });
     /* kick off, half time etc. stay visible under every filter so the AP keeps their bearings */
-    if (ui.noClip) list = list.filter(function (r) { return r.kind === 'marker' || !r.evs; });
-    if (ui.tag) list = list.filter(function (r) { return r.kind === 'marker' || L.norm(r.what) === L.norm(ui.tag); });
+    if (ui.tags.length) list = list.filter(function (r) { return r.kind === 'marker' || ui.tags.indexOf(L.norm(r.what)) >= 0; });
     return list;
   }
   function deleteEvent(r) {
@@ -565,6 +564,7 @@
       return;
     }
     var rows = visible();
+    box.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Tag' }), h('span', { class: 'r', text: 'Clip' }), h('span')));
     if (!S.events.length) { box.appendChild(h('div', { class: 'blank', text: 'Nothing logged yet' })); return; }
     if (!rows.length) { box.appendChild(h('div', { class: 'blank', text: 'No rows match' })); return; }
     rows.forEach(function (r) {
@@ -583,14 +583,13 @@
       evs.addEventListener('change', function () {
         r.evs = evs.value.trim(); evs.classList.toggle('has', !!r.evs);
         queue('events', 'up', r.id, r); writeCache(); renderFilters();
-        if (ui.noClip && r.evs) renderLog();
       });
       evs.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === 'Escape') evs.blur(); });
       box.appendChild(h('div', { class: 'lr' + (ui.flash === r.id ? ' new' : '') },
         h('div', { class: 'c-tc' + (r.tc == null ? ' none' : ''), text: L.fmtTC(r.tc) }),
         h('div', { class: 'c-min', text: r.min_label }),
         whoCell,
-        r.what ? h('button', { class: 'tag', text: r.what, onclick: function () { ui.tag = ui.tag && L.norm(ui.tag) === L.norm(r.what) ? null : r.what; renderLog(); renderFilters(); } }) : h('span'),
+        r.what ? h('button', { class: 'tag', text: r.what, onclick: function () { toggleTag(L.norm(r.what)); } }) : h('span'),
         evs,
         h('button', { class: 'del', 'aria-label': 'Delete row', text: '\u00d7', onclick: function () { deleteEvent(r); } })));
     });
@@ -614,15 +613,19 @@
     var box = $('filters'); box.textContent = '';
     box.hidden = !S.events.length;
     if (!S.events.length) return;
-    var noClip = S.events.filter(function (r) { return !r.evs && r.kind !== 'marker'; }).length;
-    box.appendChild(h('button', { class: 'chip', 'aria-pressed': String(ui.noClip), onclick: function () { ui.noClip = !ui.noClip; renderLog(); renderFilters(); } }, 'No clip', h('b', { text: String(noClip) })));
-    box.appendChild(h('span', { class: 'sep' }));
     var counts = {}, names = {};
     S.events.forEach(function (r) { if (!r.what || r.kind === 'marker') return; var n = L.norm(r.what); counts[n] = (counts[n] || 0) + 1; names[n] = r.what; });
     Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); }).forEach(function (n) {
-      var on = !!ui.tag && L.norm(ui.tag) === n;
-      box.appendChild(h('button', { class: 'chip', 'aria-pressed': String(on), onclick: function () { ui.tag = on ? null : names[n]; renderLog(); renderFilters(); } }, names[n], h('b', { text: String(counts[n]) })));
+      box.appendChild(h('button', { class: 'chip', 'aria-pressed': String(ui.tags.indexOf(n) >= 0), onclick: function () { toggleTag(n); } }, names[n], h('b', { text: String(counts[n]) })));
     });
+    ui.tags = ui.tags.filter(function (n) { return counts[n]; });
+    box.hidden = !Object.keys(counts).length;
+    if (ui.tags.length) box.appendChild(h('button', { class: 'btn sm quiet', text: 'Clear', onclick: function () { ui.tags = []; renderLog(); renderFilters(); } }));
+  }
+  function toggleTag(n) {
+    var i = ui.tags.indexOf(n);
+    if (i >= 0) ui.tags.splice(i, 1); else ui.tags.push(n);
+    renderLog(); renderFilters();
   }
   function shortName(n) { return String(n || '').replace(/^(\p{Lu}\.\s*)+/u, '') || n; }
   function pickPlayer(ti, p) {
