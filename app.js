@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 44;  /* bump on every push */
+  var APP_VERSION = 45;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1133,7 +1133,7 @@
         } else ok = true;
       } catch (e) { why = 'Could not send. Check your connection and try again.'; }
       fbText.disabled = false;
-      if (ok) { fbText.value = ''; fbCheck(); fbMsg.className = 'fbmsg ok'; fbMsg.textContent = 'Sent. Thank you.'; }
+      if (ok) { fbText.value = ''; fbCheck(); fbMsg.className = 'fbmsg ok'; fbMsg.textContent = 'Sent'; }
       else { fbBtn.disabled = false; fbMsg.className = 'fbmsg bad'; fbMsg.textContent = why; }
     });
     fbSec.appendChild(fbText);
