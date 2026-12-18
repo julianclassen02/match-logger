@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 33;  /* bump on every push */
+  var APP_VERSION = 34;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -76,12 +76,18 @@
   function settings() {
     var s = (S.profile && S.profile.settings) || {};
     return {
+      theme: s.theme === 'light' ? 'light' : 'dark',
       hotkeys: !!s.hotkeys,
       keys: Array.isArray(s.keys) ? s.keys : clone(DEFAULT_SETTINGS.keys),
       customTags: Array.isArray(s.customTags) ? s.customTags : [],
       removedTags: Array.isArray(s.removedTags) ? s.removedTags : []
     };
   }
+  function applyTheme(t) {
+    if (t === 'light') document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme');
+    try { localStorage.setItem('ml:theme', t === 'light' ? 'light' : 'dark'); } catch (e) {}
+  }
+  function syncTheme() { var t = S.profile && S.profile.settings && S.profile.settings.theme; if (t) applyTheme(t); }
   function setSettings(patch) {
     var s = Object.assign(settings(), patch);
     S.profile.settings = s;
@@ -186,6 +192,7 @@
     loadOutbox();
     var c = readCache();
     S.profile = c.profile || { id: S.uid, display_name: '', settings: {} };
+    syncTheme();
     S.matches = c.matches || [];
     S.matchId = c.matchId && S.matches.some(function (m) { return m.id === c.matchId; }) ? c.matchId : 'matchId' in c ? null : (S.matches[0] && S.matches[0].id) || null;
     S.events = (c.events && c.events[S.matchId]) || [];
@@ -202,7 +209,7 @@
   async function pull() {
     try {
       var p = await sb.from('profiles').select('*').eq('id', S.uid).maybeSingle();
-      if (!p.error && p.data && !pendingIds('profiles').up[S.uid]) S.profile = p.data;
+      if (!p.error && p.data && !pendingIds('profiles').up[S.uid]) S.profile = p.data; syncTheme();
       var m = await sb.from('matches').select('*').order('created_at', { ascending: false });
       if (!m.error) {
         var pm = pendingIds('matches'), local = {};
@@ -1034,6 +1041,16 @@
     }
     drawPast();
     d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Past matches' }), pastWrap));
+    var thm = h('div', { class: 'thm', role: 'group', 'aria-label': 'Appearance' });
+    function drawTheme() {
+      thm.textContent = '';
+      ['dark', 'light'].forEach(function (t) {
+        thm.appendChild(h('button', { text: t === 'dark' ? 'Dark' : 'Light', 'aria-pressed': String(settings().theme === t),
+          onclick: function () { setSettings({ theme: t }); applyTheme(t); drawTheme(); } }));
+      });
+    }
+    drawTheme();
+    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Appearance' }), thm));
     d.appendChild(h('div', { class: 'ver', text: 'Version ' + APP_VERSION }));
   }
 
