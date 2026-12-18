@@ -390,7 +390,7 @@
   var TONE = {
     'goal': 'pos', 'good chance': 'pos', 'good cross': 'pos', 'good finish': 'pos', 'good combination': 'pos',
     'good press': 'pos', 'good block': 'pos', 'counter-press': 'pos', 'counter-attack': 'pos', 'good save': 'pos',
-    'yellow card': 'neg', 'red card': 'neg', 'own goal': 'neg', 'lost ball in bad area': 'neg', 'big mistake': 'neg'
+    'yellow card': 'neg', 'red card': 'neg', 'own goal': 'neg', 'penalty conceded': 'neg', 'lost ball in bad area': 'neg', 'big mistake': 'neg'
   };
   var POS_WORDS = /\b(good|great|excellent|brilliant|nice|clever|smart|strong|well|top|quality|sharp|goal|save|winner|assist)\b/;
   var NEG_WORDS = /\b(bad|poor|mistake|error|lost|loses|lose|miss|missed|misses|sloppy|weak|wrong|late|caught|beaten|own goal|card|foul|gift|turnover|switched off|ball watching)\b/;

@@ -5,7 +5,7 @@
   var sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
 
   var TAG_GROUPS = [
-    ['Match events', ['goal', 'own goal', 'yellow card', 'red card', 'penalty', 'substitution', 'injury']],
+    ['Match events', ['goal', 'own goal', 'yellow card', 'red card', 'penalty conceded', 'penalty', 'substitution', 'injury']],
     ['In possession', ['good chance', 'good cross', 'good finish', 'good combination']],
     ['Out of possession', ['good press', 'good block', 'defensive shape']],
     ['Transitions', ['counter-press', 'counter-attack', 'lost ball in bad area']],
@@ -304,12 +304,33 @@
     pop.style.left = Math.max(8, Math.min(left, innerWidth - pop.offsetWidth - 8)) + 'px';
   }
   function closePops() { $('matchPop').hidden = true; }
+  function deleteMatch(id) {
+    S.matches = S.matches.filter(function (x) { return x.id !== id; });
+    queue('matches', 'del', id);
+    try { var c = readCache(); if (c.events) { delete c.events[id]; localStorage.setItem(ck(), JSON.stringify(c)); } } catch (e) {}
+    if (S.matchId === id) switchMatch(S.matches[0] ? S.matches[0].id : null); else writeCache();
+    closePops(); renderAll();
+    toast('Session deleted');
+  }
   function openMatchPop() {
     var pop = $('matchPop'); pop.textContent = '';
     var list = h('div', { class: 'mlist' });
     S.matches.forEach(function (m) {
-      list.appendChild(h('button', { class: 'mrow' + (m.id === S.matchId ? ' on' : ''), onclick: function () { closePops(); switchMatch(m.id); $('who').focus(); } },
-        h('span', { text: m.home + ' ' + L.scoreText(m.score) + ' ' + m.away }), h('span', { class: 'd', text: [m.competition, fmtDate(m.created_at), m.ended_at ? 'Ended' : 'In progress'].filter(Boolean).join(' \u00b7 ') })));
+      var wrap = h('div', { class: 'mwrap' });
+      function showRow() {
+        wrap.textContent = '';
+        wrap.appendChild(h('button', { class: 'mrow' + (m.id === S.matchId ? ' on' : ''), onclick: function () { closePops(); switchMatch(m.id); $('who').focus(); } },
+          h('span', { text: m.home + ' ' + L.scoreText(m.score) + ' ' + m.away }), h('span', { class: 'd', text: [m.competition, fmtDate(m.created_at), m.ended_at ? 'Ended' : 'In progress'].filter(Boolean).join(' \u00b7 ') })));
+        wrap.appendChild(h('button', { class: 'mx', title: 'Delete this session', 'aria-label': 'Delete ' + m.home + ' v ' + m.away, text: '\u00d7', onclick: function (e) { e.stopPropagation(); askDelete(); } }));
+      }
+      function askDelete() {
+        wrap.textContent = '';
+        wrap.appendChild(h('div', { class: 'mconfirm' },
+          h('span', { class: 'q', text: 'Delete ' + m.home + ' v ' + m.away + ' and all its logs?' }),
+          h('button', { class: 'btn sm quiet', text: 'Cancel', onclick: function (e) { e.stopPropagation(); showRow(); } }),
+          h('button', { class: 'btn sm danger', text: 'Delete', onclick: function (e) { e.stopPropagation(); deleteMatch(m.id); } })));
+      }
+      showRow(); list.appendChild(wrap);
     });
     pop.appendChild(list);
     pop.appendChild(h('div', { style: 'padding:6px 4px 2px' }, h('button', { class: 'btn sm', text: 'New match', onclick: function () { closePops(); openNewMatch(); } })));
@@ -697,7 +718,7 @@
     });
   }
   /* Fixed number hotkeys. Plain numbers work when no box has the cursor; hold Option (Alt) while typing. */
-  var EVENT_KEYS = [['1', 'goal', 'Goal'], ['2', 'own goal', 'Own goal'], ['3', 'red card', 'Red card'], ['4', 'penalty', 'Penalty']];
+  var EVENT_KEYS = [['1', 'goal', 'Goal'], ['2', 'own goal', 'Own goal'], ['3', 'red card', 'Red card'], ['4', 'penalty conceded', 'Penalty conceded']];
   function clockKey(kind) {
     var m = match(), step = m && !m.ended_at ? L.nextStep(m.periods || {}, { et: m.has_et, pens: m.has_pens }) : null;
     return step && step.action === kind ? step : null;
@@ -719,12 +740,12 @@
     bar.hidden = !m || !!m.ended_at;
     if (bar.hidden) return;
     function key(n, label, cls, disabled) {
-      return h('button', { class: 'hkb' + (cls ? ' ' + cls : ''), 'data-key': n, disabled: !!disabled, title: 'Key ' + n + ' (hold \u2325 Option while typing)', onclick: function () { runHotkey(n); } },
+      return h('button', { class: 'hkb' + (cls ? ' ' + cls : ''), 'data-key': n, disabled: !!disabled, title: 'Key ' + n, onclick: function () { runHotkey(n); } },
         h('kbd', { text: n }), h('span', { text: label }));
     }
     EVENT_KEYS.forEach(function (k) { bar.appendChild(key(k[0], k[2])); });
     var peek = peekLabels(m), start = clockKey('start'), end = clockKey('end');
-    bar.appendChild(key('5', start ? start.label : peek.start || 'No further period', start ? 'go' : '', !start));
+    bar.appendChild(key('5', start ? start.label : peek.start || 'Match over', start ? 'go' : '', !start));
     if (!end && canEnd(m)) bar.appendChild(key('6', ui.endArmed ? 'Confirm end' : 'End session', 'endsess' + (ui.endArmed ? ' armed' : '')));
     else bar.appendChild(key('6', end ? end.label : peek.end || 'Half time', end ? 'stop' : '', !end));
   }
@@ -987,8 +1008,10 @@
       }
       if (!S.uid || e.metaKey || e.ctrlKey || overlayOpen()) return;
       var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      /* 1-6 are always hotkeys, also while typing a name or description; only clip boxes and the filter take digits */
       var digit = (e.code || '').match(/^(?:Digit|Numpad)([1-6])$/);
-      if (digit && (e.altKey || !typing) && t !== $('search')) { e.preventDefault(); runHotkey(digit[1]); return; }
+      var takesDigits = t && (t === $('search') || t === $('evs') || (t.classList && t.classList.contains('evs')));
+      if (digit && !e.shiftKey && (e.altKey || !takesDigits)) { e.preventDefault(); runHotkey(digit[1]); return; }
       if (e.altKey || typing) return;
       /* a letter with no box selected starts typing a name */
       if (e.key.length === 1 && /\p{L}/u.test(e.key)) {

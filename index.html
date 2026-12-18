@@ -179,8 +179,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .pl:hover{background:var(--raise)}
 .pl .n{font:500 13px var(--mono);color:var(--muted);text-align:right}
 .pl .k{font:600 12px var(--mono);color:var(--accent)}
-.hk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
-.hkb{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px 0 6px;border-radius:8px;background:var(--raise);border:1px solid var(--line2);font-weight:600;white-space:nowrap;overflow:hidden;min-width:0}
+.hk{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
+.hkb{flex:1 1 auto;display:flex;align-items:center;gap:10px;height:40px;padding:0 10px 0 6px;border-radius:8px;background:var(--raise);border:1px solid var(--line2);font-weight:600;white-space:nowrap;overflow:hidden;min-width:0}
 .hkb span{overflow:hidden;text-overflow:ellipsis}
 .hkb kbd{flex:none;font:700 13px var(--mono);width:26px;height:26px;display:grid;place-items:center;border-radius:5px;background:var(--bg);border:1px solid var(--line2);color:var(--muted)}
 .hkb:hover{border-color:#41515d}
@@ -203,6 +203,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .mlist{min-width:300px;max-height:60vh;overflow:auto}
 .mrow{display:flex;justify-content:space-between;gap:16px;width:100%;padding:8px 10px;border-radius:6px;text-align:left}
 .mrow:hover,.mrow.on{background:var(--raise2)}
+.mwrap{display:flex;align-items:center;gap:4px}
+.mwrap .mrow{flex:1 1 auto;min-width:0}
+.mx{flex:none;width:32px;height:32px;border-radius:6px;font-size:20px;line-height:1;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.mx:hover{background:var(--raise2);color:#ff6b6b}
+.mconfirm{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px;border-radius:6px;background:var(--raise2)}
+.mconfirm .q{flex:1;font-size:14px}
 .mrow .d{color:var(--muted);font-size:12px;white-space:nowrap}
 .drawer{margin-left:auto;width:min(440px,100%);height:100%;background:var(--bg);border-left:1px solid var(--line2);overflow:auto}
 .modal{margin:auto;width:min(900px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;background:var(--bg);border:1px solid var(--line2);border-radius:12px}
@@ -302,8 +308,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218212046"></script>
-<script src="logic.js?v=20261218212046"></script>
-<script src="app.js?v=20261218212046"></script>
+<script src="config.js?v=20261218212742"></script>
+<script src="logic.js?v=20261218212742"></script>
+<script src="app.js?v=20261218212742"></script>
 </body>
 </html>
