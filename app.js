@@ -62,7 +62,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var ui = { teams: [], tones: [], flash: null };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
+  var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
   function ck() { return 'ml:' + S.uid; }
@@ -350,26 +350,27 @@
     var m = { id: uuid(), user_id: S.uid, home: d.home || 'Home', away: d.away || 'Away', competition: d.competition || '', has_et: !!d.has_et, has_pens: !!d.has_pens,
       lineups: [0, 1].map(function (i) { var l = d.lineups && d.lineups[i]; return { players: l ? l.players : [], formation: l ? l.formation : '', ct: (d.ct || DEF_CT)[i] }; }), periods: {}, created_at: new Date().toISOString() };
     S.matches.unshift(m); saveMatch(m); switchMatch(m.id);
+    return m;
   }
   function openNewMatch() {
     var d = { competition: '', has_et: false, has_pens: false, ct: DEF_CT.slice(), shots: [], read: { status: 'idle' } };
     var hm = h('input', { id: 'nmHome', placeholder: 'Home team', autocomplete: 'off' });
     var aw = h('input', { id: 'nmAway', placeholder: 'Away team', autocomplete: 'off' });
-    var createBtn;
-    async function go() {
+    function go() {
       if (!d.competition) { toast('Enter the competition'); return; }
-      if (d.busy) return;
-      if (d.read.status === 'reading') {
-        d.busy = true; createBtn.disabled = true; createBtn.textContent = 'Reading lineups\u2026';
-        while (d.read.status === 'reading') { try { await d.read.promise; } catch (e) {} }
-        d.busy = false;
-      }
       d.home = hm.value.trim(); d.away = aw.value.trim();
-      var lu = d.read.status === 'done' ? d.read.lineups : null;
-      if (lu) { d.lineups = lu; if (!d.home) d.home = lu[0].name; if (!d.away) d.away = lu[1].name; }
-      else if (d.shots.length) toast('Could not read the screenshots. Import lineups from the side panel.');
-      d.shots.forEach(function (x) { URL.revokeObjectURL(x.url); });
-      newMatch(d); closeModal(); $('who').focus();
+      var blank = { blankHome: !d.home, blankAway: !d.away }, rd = d.read, shots = d.shots.slice();
+      var m = newMatch(d); closeModal(); $('who').focus();
+      /* the match opens straight away; lineups fill the side panels when the reader finishes */
+      if (!shots.length) return;
+      var cleanup = function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); };
+      if (rd.status === 'done') { applyLineups(m, rd.lineups, blank); cleanup(); renderAll(); return; }
+      if (rd.status === 'fail') { toast(rd.msg + '. Import lineups from the side panel.'); cleanup(); return; }
+      loadLineups(m, async function () {
+        while (d.read.status === 'reading') { try { await d.read.promise; } catch (e) {} }
+        if (d.read.status !== 'done') throw new Error('failed');
+        return { teams: d.read.lineups };
+      }, blank, cleanup);
     }
     [hm, aw].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } }); });
     /* Screenshots dropped here are held until Create, then opened in the lineup reader. */
@@ -437,7 +438,7 @@
     openModal('New match', h('div', { class: 'mb sec', style: 'border:0' },
       h('div', { class: 'two', style: 'gap:8px;margin-bottom:12px' }, col(hm, 0, 'Home team colour'), col(aw, 1, 'Away team colour')),
       compFields(d, null, h('div', null, zone, fileIn, h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }))))),
-      [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), (createBtn = h('button', { class: 'btn primary', text: 'Create', onclick: function () { go(); } }))]);
+      [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create', onclick: go })]);
     $('modal').style.width = 'min(480px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
     /* the whole window takes dropped screenshots (set after openModal, which clears old handlers) */
     var win = $('modal');
@@ -862,6 +863,7 @@
       box.appendChild(h('div', { class: 'sidehead' },
         h('div', { class: 'tname' }, h('span', { class: 'dot t' + ti }), h('span', { class: 'nm', text: team.name }), team.formation ? h('span', { class: 'form', text: team.formation }) : null),
         h('button', { class: 'btn sm quiet', text: 'Import', onclick: openImport })));
+      if (ui.loading[m.id] && !team.players.length) { box.appendChild(h('div', { class: 'ghost loading' }, h('span', { class: 'spin sm' }), h('span', { text: 'Reading lineup\u2026' }))); return; }
       if (!team.players.length) { box.appendChild(h('div', { class: 'noline' }, h('button', { class: 'btn sm', text: 'Import lineups', onclick: openImport }))); return; }
       var starters = team.players.filter(function (p) { return p.starter; }), bench = team.players.filter(function (p) { return !p.starter; });
       var placed = L.layout(starters), placedSet = placed.map(function (x) { return x.player; });
@@ -1085,6 +1087,24 @@
     var c = e && e.message;
     return c === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : c === 'rate_limited' ? 'Busy, try again in a moment' : 'Could not read that screenshot';
   }
+  /* Puts read lineups on a match. Team names only change when asked (import) or when the AP left them blank (new match). */
+  function applyLineups(m, lu, nameMode) {
+    var old = Array.isArray(m.lineups) ? m.lineups : [];
+    m.lineups = lu.map(function (t, i) { return { ct: old[i] && old[i].ct, formation: t.formation, players: t.players }; });
+    if (nameMode === 'always' || nameMode && nameMode.blankHome) m.home = lu[0].name || m.home;
+    if (nameMode === 'always' || nameMode && nameMode.blankAway) m.away = lu[1].name || m.away;
+    saveMatch(m);
+  }
+  /* Reads in the background; the lineup panels show a loading state until it lands. src: {shots} or {parsed} or {promiseOf: fn returning parsed}. */
+  async function loadLineups(m, getParsed, nameMode, cleanup) {
+    ui.loading[m.id] = true; if (S.matchId === m.id) renderSides();
+    try {
+      var lu = lineupsFromParsed(await getParsed());
+      if (!lu) toast('No players found'); else applyLineups(m, lu, nameMode);
+    } catch (e) { toast(readErrorText(e)); }
+    delete ui.loading[m.id]; if (cleanup) cleanup();
+    if (S.matchId === m.id) renderAll();
+  }
   async function readScreenshot(btn) {
     if (!imp.shots.length) return;
     btn.disabled = true; btn.textContent = 'Reading\u2026';
@@ -1127,9 +1147,16 @@
       drop.addEventListener('drop', function (e) { addImages(e.dataTransfer.files); });
       var readBtn = h('button', { class: 'btn primary', text: 'Read' });
       readBtn.addEventListener('click', function () {
-        if (imp.shots.length) readScreenshot(readBtn);
-        else if (ta.value.trim()) useDraft(L.parseLineup(ta.value));
-        else toast('Paste the team sheet or add a screenshot');
+        var m = match(); if (!m) return;
+        if (imp.shots.length) {
+          /* copies, because closing this pop-up releases its screenshot links */
+          var shots = imp.shots.map(function (x) { return { blob: x.blob, url: URL.createObjectURL(x.blob) }; });
+          closeModal();
+          loadLineups(m, function () { return fetchLineups(shots); }, 'always', function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); });
+        } else if (ta.value.trim()) {
+          var parsed = L.parseLineup(ta.value); closeModal();
+          loadLineups(m, function () { return Promise.resolve(parsed); }, 'always');
+        } else toast('Paste the team sheet or add a screenshot');
       });
       openModal('Import lineups', h('div', { class: 'mb' }, h('div', { class: 'two' }, ta, h('div', null, drop, file))),
         [readBtn]);

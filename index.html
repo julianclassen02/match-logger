@@ -169,6 +169,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .rrow .rn{font-weight:500}
 .rrow .rd{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ghost{height:calc(100% - 24px);margin:12px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--faint);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.ghost.loading{height:320px;animation:pulse 1.4s ease-in-out infinite;color:var(--muted);text-transform:none;letter-spacing:0;font-size:14px;margin:12px 12px 12px}
+@keyframes pulse{50%{opacity:.45}}
 .blank{display:grid;place-items:center;height:100%;min-height:240px;color:var(--muted);text-align:center;gap:12px;align-content:center}
 .side{overflow:auto;min-height:0;padding-bottom:12px}
 #home{border-right:1px solid var(--line)}#away{border-left:1px solid var(--line)}
@@ -350,8 +352,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218223157"></script>
-<script src="logic.js?v=20261218223157"></script>
-<script src="app.js?v=20261218223157"></script>
+<script src="config.js?v=20261218223456"></script>
+<script src="logic.js?v=20261218223456"></script>
+<script src="app.js?v=20261218223456"></script>
 </body>
 </html>
