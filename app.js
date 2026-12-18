@@ -333,28 +333,23 @@
     $('tcNow').textContent = live ? L.fmtTC(st.tc) : L.fmtTC(st.tc).slice(0, 5);
     $('tcNow').className = live ? 'tc' : 'tc idle';
     $('minNow').textContent = st.minVal == null ? '' : st.minLabel;
-    $('perNow').textContent = m ? L.statusLabel(m.periods || {}) : '';
+    $('perNow').textContent = m ? (m.ended_at ? 'Ended' : L.statusLabel(m.periods || {})) : '';
   }
   function canEnd(m) {
     var p = (m && m.periods) || {}, cur = L.currentPeriodKey(p);
     return !!m && !m.ended_at && (cur === 'p' || ((cur === 'h2' || cur === 'e2') && p[cur].ended));
   }
-  function renderStep() {
-    var m = match(), b = $('stepBtn'), e = $('endBtn'), step = m && !m.ended_at ? L.nextStep(m.periods || {}, { et: m.has_et, pens: m.has_pens }) : null;
-    b.hidden = !step;
-    if (step) { b.textContent = step.label; b.className = 'stepbtn ' + (step.action === 'start' ? 'start' : 'end'); }
-    e.hidden = !canEnd(m);
-    if (e.hidden) { delete e.dataset.armed; e.textContent = 'End session'; }
-  }
+  function renderStep() { renderHotbar(); }
+  /* End session needs two presses of key 6 (or two clicks) so a stray press can't end the match. */
   function endSession() {
-    var e = $('endBtn'), m = match();
+    var m = match();
     if (!canEnd(m)) return;
-    if (!e.dataset.armed) {
-      e.dataset.armed = '1'; e.textContent = 'Confirm end';
-      setTimeout(function () { if (e.dataset.armed) { delete e.dataset.armed; e.textContent = 'End session'; } }, 4000);
+    if (!ui.endArmed) {
+      ui.endArmed = true; renderHotbar();
+      clearTimeout(ui.endT); ui.endT = setTimeout(function () { ui.endArmed = false; renderHotbar(); }, 4000);
       return;
     }
-    delete e.dataset.armed; e.textContent = 'End session';
+    ui.endArmed = false; clearTimeout(ui.endT);
     m.ended_at = new Date().toISOString(); saveMatch(m); flush();
     var id = m.id;
     switchMatch(null);
@@ -444,15 +439,9 @@
 
   function renderStamp() {
     var el = $('stamp'); el.textContent = '';
-    if (comp.stamp) {
-      el.className = 'stamp on';
-      el.appendChild(document.createTextNode(L.fmtTC(comp.stamp.tc)));
-      el.appendChild(h('small', { text: comp.stamp.minLabel }));
-    } else {
-      el.className = 'stamp';
-      el.appendChild(document.createTextNode('--:--:--:--'));
-      el.appendChild(h('small', { text: '\u00a0' }));
-    }
+    if (!comp.stamp) return;
+    el.appendChild(h('span', { text: L.fmtTC(comp.stamp.tc) }));
+    if (comp.stamp.minLabel && comp.stamp.minLabel !== '-') el.appendChild(h('span', { class: 'm', text: comp.stamp.minLabel }));
   }
   function ensureStamp() {
     if (!comp.stamp) { var m = match(); comp.stamp = m ? L.stampAt(m.periods || {}, Date.now(), offset()) : null; }
@@ -606,7 +595,7 @@
         whoCell.appendChild(h('span', { class: 'nm', text: r.who }));
         whoCell.appendChild(h('span', { class: 'teamtag', text: 'Team' }));
       } else whoCell.appendChild(h('span', { class: 'nm', text: r.who }));
-      var evs = h('input', { class: 'evs' + (r.evs ? ' has' : ''), value: r.evs, placeholder: '\u2013', 'aria-label': 'EVS clip number', inputmode: 'numeric', autocomplete: 'off' });
+      var evs = h('input', { class: 'evs' + (r.evs ? ' has' : ''), value: r.evs, placeholder: '', 'aria-label': 'EVS clip number', inputmode: 'numeric', autocomplete: 'off' });
       evs.addEventListener('change', function () {
         r.evs = evs.value.trim(); evs.classList.toggle('has', !!r.evs);
         queue('events', 'up', r.id, r); writeCache(); renderFilters();
@@ -623,7 +612,7 @@
     ui.flash = null;
   }
   function evsInput(r) {
-    var evs = h('input', { class: 'evs' + (r.evs ? ' has' : ''), value: r.evs, placeholder: '–', 'aria-label': 'EVS clip number', inputmode: 'numeric', autocomplete: 'off' });
+    var evs = h('input', { class: 'evs' + (r.evs ? ' has' : ''), value: r.evs, placeholder: '', 'aria-label': 'EVS clip number', inputmode: 'numeric', autocomplete: 'off' });
     evs.addEventListener('change', function () { r.evs = evs.value.trim(); queue('events', 'up', r.id, r); writeCache(); });
     evs.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === 'Escape') evs.blur(); });
     return evs;
@@ -637,11 +626,9 @@
       evsInput(r), h('span'));
   }
   function toneOfRow(r) { return r.tone || L.toneOf(r.what); }
-  var TONE_NEXT = { pos: 'neg', neg: 'none', none: 'pos' };
   function toneBtn(r) {
     var t = toneOfRow(r);
-    return h('button', { class: 'tone ' + t, title: 'Positive, negative or neither (click to change)', 'aria-label': t === 'pos' ? 'Positive' : t === 'neg' ? 'Negative' : 'Neither',
-      onclick: function () { r.tone = TONE_NEXT[t]; queue('events', 'up', r.id, r); writeCache(); renderLog(); renderFilters(); } });
+    return h('span', { class: 'tone ' + t, role: 'img', 'aria-label': t === 'pos' ? 'Positive' : t === 'neg' ? 'Negative' : 'Neither' });
   }
   function renderFilters() {
     var box = $('filters'); box.textContent = '';
@@ -715,17 +702,31 @@
     var m = match(), step = m && !m.ended_at ? L.nextStep(m.periods || {}, { et: m.has_et, pens: m.has_pens }) : null;
     return step && step.action === kind ? step : null;
   }
+  /* What 5 and 6 will do next, even while they can't be pressed yet, so the labels read ahead. */
+  function peekLabels(m) {
+    var o = { et: m.has_et, pens: m.has_pens }, p = JSON.parse(JSON.stringify(m.periods || {}));
+    var start = null, end = null;
+    for (var i = 0; i < 4 && (!start || !end); i++) {
+      var st = L.nextStep(p, o);
+      if (!st) break;
+      if (st.action === 'start') { if (!start) start = st.label; p[st.key] = { ko: 0 }; }
+      else { if (!end) end = st.label; p[st.key].ended = true; }
+    }
+    return { start: start, end: end };
+  }
   function renderHotbar() {
-    var bar = $('hotbar'); bar.textContent = '';
-    bar.hidden = !match();
+    var bar = $('hotbar'), m = match(); bar.textContent = '';
+    bar.hidden = !m || !!m.ended_at;
     if (bar.hidden) return;
-    EVENT_KEYS.forEach(function (k) {
-      bar.appendChild(h('button', { class: 'hkb', 'data-key': k[0], onclick: function () { runHotkey(k[0]); } }, h('kbd', { text: k[0] }), k[2]));
-    });
-    var start = clockKey('start'), end = clockKey('end');
-    bar.appendChild(h('button', { class: 'hkb go', 'data-key': '5', disabled: !start, onclick: function () { runHotkey('5'); } }, h('kbd', { text: '5' }), start ? start.label : 'Kick off'));
-    bar.appendChild(h('button', { class: 'hkb stop', 'data-key': '6', disabled: !end, onclick: function () { runHotkey('6'); } }, h('kbd', { text: '6' }), end ? end.label : 'Half time'));
-    bar.appendChild(h('span', { class: 'hkhint', text: '\u2325 + number while typing' }));
+    function key(n, label, cls, disabled) {
+      return h('button', { class: 'hkb' + (cls ? ' ' + cls : ''), 'data-key': n, disabled: !!disabled, title: 'Key ' + n + ' (hold \u2325 Option while typing)', onclick: function () { runHotkey(n); } },
+        h('kbd', { text: n }), h('span', { text: label }));
+    }
+    EVENT_KEYS.forEach(function (k) { bar.appendChild(key(k[0], k[2])); });
+    var peek = peekLabels(m), start = clockKey('start'), end = clockKey('end');
+    bar.appendChild(key('5', start ? start.label : peek.start || 'No further period', start ? 'go' : '', !start));
+    if (!end && canEnd(m)) bar.appendChild(key('6', ui.endArmed ? 'Confirm end' : 'End session', 'endsess' + (ui.endArmed ? ' armed' : '')));
+    else bar.appendChild(key('6', end ? end.label : peek.end || 'Half time', end ? 'stop' : '', !end));
   }
   function runHotkey(n) {
     if (!match()) return;
@@ -734,17 +735,19 @@
     var ev = EVENT_KEYS.filter(function (k) { return k[0] === n; })[0];
     if (ev) { fireHotkey(ev[1]); return; }
     if (n === '5' && clockKey('start')) doStep();
-    if (n === '6' && clockKey('end')) doStep();
+    if (n === '6') { if (clockKey('end')) doStep(); else if (canEnd(match())) endSession(); }
   }
   function renderTop() {
-    var m = match(), box = $('matchName'); box.textContent = '';
-    if (!m) { box.textContent = 'No match'; document.title = 'Match Logger'; return; }
+    var m = match();
+    $('board').hidden = !m;
+    document.querySelector('.composer').hidden = !m || !!m.ended_at;
+    if (!m) { $('matchName').textContent = 'No match'; $('matchComp').textContent = ''; document.title = 'Match Logger'; return; }
     var sc = L.scoreOf(S.events), was = m.score || {};
     /* keep the saved score in step with the log so the match list can show it */
     if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
-    box.appendChild(document.createTextNode(m.home + ' '));
-    box.appendChild(h('span', { class: 'score', text: L.scoreText(sc) }));
-    box.appendChild(document.createTextNode(' ' + m.away));
+    $('matchComp').textContent = [m.competition, fmtDate(m.created_at)].filter(Boolean).join(' \u00b7 ');
+    $('matchName').textContent = m.home + ' v ' + m.away;
+    $('bHome').textContent = m.home; $('bAway').textContent = m.away; $('bScore').textContent = L.scoreText(sc);
     document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
   }
   function renderAll() { renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
@@ -966,8 +969,6 @@
   function bindGlobal() {
     $('authForm').addEventListener('submit', submitAuth);
     $('matchBtn').addEventListener('click', function (e) { e.stopPropagation(); if ($('matchPop').hidden) { closePops(); openMatchPop(); } else closePops(); });
-    $('stepBtn').addEventListener('click', doStep);
-    $('endBtn').addEventListener('click', endSession);
     document.addEventListener('mousedown', function (e) { if (!e.target.closest('.pop') && !e.target.closest('#matchBtn')) closePops(); });
     $('settingsBtn').addEventListener('click', openSettings);
     $('settingsScrim').addEventListener('mousedown', function (e) { if (e.target === $('settingsScrim')) closeSettings(); });
