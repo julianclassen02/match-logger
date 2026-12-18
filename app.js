@@ -734,7 +734,7 @@
         toast(out.error === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : out.error === 'rate_limited' ? 'Busy, try again in a moment' : 'Could not read that screenshot');
       } else if (useDraft(out)) return;
     } catch (e) { toast('Could not read that screenshot'); }
-    btn.disabled = false; btn.textContent = imp.shots.length > 1 ? 'Read screenshots' : 'Read screenshot';
+    btn.disabled = false; btn.textContent = 'Read';
   }
   function renderImport() {
     if (imp.step === 'input') {
@@ -756,10 +756,14 @@
       ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
       ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
       drop.addEventListener('drop', function (e) { addImages(e.dataTransfer.files); });
-      var readImg = h('button', { class: imp.shots.length ? 'btn primary' : 'btn', text: imp.shots.length > 1 ? 'Read screenshots' : 'Read screenshot', disabled: !imp.shots.length });
-      readImg.addEventListener('click', function () { readScreenshot(readImg); });
+      var readBtn = h('button', { class: 'btn primary', text: 'Read' });
+      readBtn.addEventListener('click', function () {
+        if (imp.shots.length) readScreenshot(readBtn);
+        else if (ta.value.trim()) useDraft(L.parseLineup(ta.value));
+        else toast('Paste the team sheet or add a screenshot');
+      });
       openModal('Import lineups', h('div', { class: 'mb' }, h('div', { class: 'two' }, ta, h('div', null, drop, file))),
-        [readImg, h('button', { class: imp.shots.length ? 'btn' : 'btn primary', text: 'Read text', onclick: function () { useDraft(L.parseLineup(ta.value)); } })]);
+        [readBtn]);
       setTimeout(function () { ta.focus(); }, 0);
       return;
     }

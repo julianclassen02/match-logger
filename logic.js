@@ -13,7 +13,7 @@
   function norm(s) {
     return String(s == null ? '' : s)
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/ø/gi, 'o').replace(/æ/gi, 'ae').replace(/ß/g, 'ss').replace(/đ/gi, 'd').replace(/ł/gi, 'l')
+      .replace(/ø/gi, 'o').replace(/æ/gi, 'ae').replace(/ß/g, 'ss').replace(/[đð]/gi, 'd').replace(/þ/gi, 'th').replace(/ı/g, 'i').replace(/ł/gi, 'l')
       .toLowerCase();
   }
 
@@ -107,7 +107,41 @@
     return null;
   }
 
+  /* BBC Sport match page copied as text: "22, Palmisani, Goalkeeper" then "L. Palmisani". */
+  var RE_BBC_ROW = /^(\d{1,3}),\s*([^,]+?),\s*(.+)$/;
+  var RE_BBC_SIDE = /^(home|away)\s+team\s*,\s*(.+)$/i;
+  function cleanBBCName(s) {
+    return s.replace(/\s*\(c\).*$/i, '').replace(/,?\s*Captain.*$/i, '').replace(/\s*\d+'.*$/, '')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function isBBC(lines) {
+    var n = 0;
+    lines.forEach(function (l) { if (RE_BBC_ROW.test(l)) n++; });
+    return n >= 3;
+  }
+  function parseBBC(lines) {
+    var teams = [{ name: '', players: [] }, { name: '', players: [] }], side = 0;
+    for (var i = 0; i < lines.length; i++) {
+      var sm = lines[i].match(RE_BBC_SIDE);
+      if (sm) { side = /^away/i.test(sm[1]) ? 1 : 0; teams[side].name = sm[2].trim(); continue; }
+      var m = lines[i].match(RE_BBC_ROW);
+      if (!m) continue;
+      var number = Number(m[1]), surname = m[2].trim(), pos = m[3];
+      var next = lines[i + 1] || '', full = '';
+      if (next && !RE_BBC_ROW.test(next) && !/^\*?\s*(number\s*)?\d*$/i.test(next) && !RE_BBC_SIDE.test(next)) full = cleanBBCName(next);
+      var name = full || surname, starter = !/substitute/i.test(pos);
+      var list = teams[side].players, found = null;
+      for (var k = 0; k < list.length; k++) if (list[k].number === number) found = list[k];
+      if (found) { if (name.length > found.name.length) found.name = name; }
+      else list.push({ number: number, name: name, starter: starter });
+    }
+    teams.forEach(function (t, i) { if (!t.name) t.name = i ? 'Away' : 'Home'; });
+    return { teams: teams.filter(function (t) { return t.players.length; }) };
+  }
+
   function parseLineup(text) {
+    var all = String(text || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (isBBC(all)) return parseBBC(all);
     var teams = [];
     var mode = 'starting';
     var defaults = [];
