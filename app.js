@@ -4,14 +4,9 @@
   var $ = function (id) { return document.getElementById(id); };
   var sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
 
-  var TAG_GROUPS = [
-    ['Match events', ['goal', 'own goal', 'yellow card', 'red card', 'penalty conceded', 'penalty', 'substitution', 'injury']],
-    ['In possession', ['good chance', 'good cross', 'good finish', 'good combination']],
-    ['Out of possession', ['good press', 'good block', 'defensive shape']],
-    ['Transitions', ['counter-press', 'counter-attack', 'lost ball in bad area']],
-    ['Set pieces', ['corner', 'free kick', 'throw-in', 'set piece routine']],
-    ['General', ['good save', 'big mistake', 'tactical note']]
-  ];
+  /* No preset descriptions: each account builds its own list as it logs. */
+  var TAG_GROUPS = [];
+
   var DEFAULT_SETTINGS = {
     hotkeys: false, customTags: [], removedTags: [],
     keys: [['g', 'goal'], ['q', 'good chance'], ['w', 'good cross'], ['e', 'good press'], ['r', 'good block'],
@@ -425,7 +420,7 @@
       seen[n] = 1; out.push({ name: name, group: group, uses: uses[n] || 0 });
     }
     TAG_GROUPS.forEach(function (g) { g[1].forEach(function (n) { add(n, g[0]); }); });
-    st.customTags.forEach(function (n) { add(n, 'Custom'); });
+    st.customTags.forEach(function (n) { add(n, ''); });
     return out;
   }
 
