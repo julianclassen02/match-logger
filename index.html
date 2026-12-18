@@ -180,11 +180,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .rrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:0 4px;height:36px;color:var(--text)}
 .rrow .rn{font-weight:500}
 .rrow .rd{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ghost{height:calc(100% - 24px);margin:12px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--faint);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
-.ghost.loading{height:320px;animation:pulse 1.4s ease-in-out infinite;color:var(--muted);text-transform:none;letter-spacing:0;font-size:14px;margin:12px 12px 12px}
+.ghost{height:100%;margin:0 14px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--faint);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.ghost.loading{height:320px;animation:pulse 1.4s ease-in-out infinite;color:var(--muted);text-transform:none;letter-spacing:0;font-size:14px;margin:0 14px}
 @keyframes pulse{50%{opacity:.45}}
 .blank{display:grid;place-items:center;height:100%;min-height:240px;color:var(--muted);text-align:center;gap:12px;align-content:center}
-.side{overflow:auto;min-height:0;padding:14px 0 12px}
+.side{overflow:auto;min-height:0;padding:14px 0}
 #home{border-right:1px solid var(--line)}#away{border-left:1px solid var(--line)}
 .pitch{position:relative;margin:0 14px 6px;aspect-ratio:68/100;border:1px solid var(--line2);border-radius:6px;background:var(--pitchbg);overflow:hidden}
 .mk{position:absolute;border:1px solid var(--mkline);pointer-events:none}
@@ -199,7 +199,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .pp:focus-visible{outline:none}
 .pn{font-size:10.5px;line-height:1.1;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px var(--shade)}
 .cnt{position:absolute;top:-5px;right:-9px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font:600 10px/16px var(--mono)}
-.noline{padding:12px 14px}
+.noline{padding:0 14px}
 .grp{padding:10px 14px 2px}
 .pl{display:grid;grid-template-columns:26px 1fr auto;gap:6px;width:100%;padding:4px 14px;text-align:left}
 .pl:hover{background:var(--raise)}
@@ -362,8 +362,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218231530"></script>
-<script src="logic.js?v=20261218231530"></script>
-<script src="app.js?v=20261218231530"></script>
+<script src="config.js?v=20261218231629"></script>
+<script src="logic.js?v=20261218231629"></script>
+<script src="app.js?v=20261218231629"></script>
 </body>
 </html>
