@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 35;  /* bump on every push */
+  var APP_VERSION = 36;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -462,8 +462,8 @@
     /* between sessions: a calm grey hours:minutes; live: the running timecode in yellow */
     $('tcNow').textContent = live ? L.fmtTC(st.tc) : L.fmtTC(st.tc).slice(0, 5);
     $('tcNow').className = live ? 'tc' : 'tc idle';
-    /* before kick-off an open match reads 0' so the line is never empty */
-    $('minNow').textContent = st.minVal != null ? st.minLabel : (m && !st.period ? "0'" : '');
+    /* before kick-off (also with no match open) it reads 0' so the line is never empty */
+    $('minNow').textContent = st.minVal != null ? st.minLabel : (!st.period ? "0'" : '');
     renderStamp();
   }
   function canEnd(m) {
