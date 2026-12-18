@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 43;  /* bump on every push */
+  var APP_VERSION = 44;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1113,7 +1113,7 @@
     });
     d.appendChild(hkSec);
     var fbSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Feedback' }));
-    var fbText = h('textarea', { class: 'fbtext', maxlength: '500', rows: '4', placeholder: 'Bugs, ideas, anything that would help', 'aria-label': 'Feedback' });
+    var fbText = h('textarea', { class: 'fbtext', maxlength: '500', rows: '4', placeholder: 'Bugs, new ideas, general feedback', 'aria-label': 'Feedback' });
     var fbCount = h('span', { class: 'fbcount', text: '0 / 500' });
     var fbMsg = h('span', { class: 'fbmsg' });
     var fbBtn = h('button', { class: 'btn sm', text: 'Send', disabled: true });
