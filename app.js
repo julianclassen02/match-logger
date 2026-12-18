@@ -159,7 +159,7 @@
     $('authGo').textContent = up ? 'Create account' : 'Sign in';
     $('aPass').autocomplete = up ? 'new-password' : 'current-password';
     var sw = $('authSwitch'); sw.textContent = '';
-    sw.appendChild(document.createTextNode(up ? 'Have an account? ' : 'New here? '));
+    sw.appendChild(document.createTextNode(up ? 'Have an account? ' : 'New user? '));
     sw.appendChild(h('button', { type: 'button', text: up ? 'Sign in' : 'Create an account', onclick: function () { authMode = up ? 'in' : 'up'; $('authErr').textContent = ''; renderAuth(); } }));
   }
   async function submitAuth(e) {

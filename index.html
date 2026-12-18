@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Match Logger</title>
+<title>AP Log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -43,8 +43,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 /* ---------- auth ---------- */
 #auth{height:100%;display:grid;place-items:center;padding:16px}
 .authcard{width:min(360px,100%);display:grid;gap:14px}
-.brand{font:600 20px var(--sans);display:flex;align-items:center;gap:10px}
-.brand .mono{color:var(--accent);font-size:14px}
+.brand{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;margin-bottom:6px}
+.brand .bt1{font:600 22px var(--sans)}
+.brand .mono{color:var(--accent);font-size:28px;font-weight:500;letter-spacing:.02em}
 .authcard input,.authcard select{height:42px;padding:0 12px;width:100%}
 .authcard .row{display:grid;gap:6px}
 .authswitch{color:var(--muted);font-size:13px;text-align:center}
@@ -246,7 +247,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 
 <div id="auth" hidden>
   <form class="authcard" id="authForm" novalidate>
-    <div class="brand"><span class="mono">00:00:00:00</span> Match Logger</div>
+    <div class="brand"><span class="bt1">AP Log</span><span class="mono">00:00:00:00</span></div>
     <div class="row" id="nameRow" hidden><label class="label" for="aName">Name</label><input id="aName" autocomplete="name"></div>
     <div class="row" id="bcRow" hidden><label class="label" for="aBc">Broadcaster</label>
       <select id="aBc"><option value="">Choose</option><option>Premier League Studios</option><option>TNT Sports</option><option>Sky Sports</option><option>BBC</option><option>ITV</option><option>Amazon Prime Video</option><option>Other</option></select></div>
@@ -308,8 +309,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218213410"></script>
-<script src="logic.js?v=20261218213410"></script>
-<script src="app.js?v=20261218213410"></script>
+<script src="config.js?v=20261218213604"></script>
+<script src="logic.js?v=20261218213604"></script>
+<script src="app.js?v=20261218213604"></script>
 </body>
 </html>
