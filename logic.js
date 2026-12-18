@@ -7,8 +7,15 @@
     { key: 'h1', label: '1st half', short: '1H', base: 0, cap: 45 },
     { key: 'h2', label: '2nd half', short: '2H', base: 45, cap: 90 },
     { key: 'e1', label: 'Extra time 1', short: 'ET1', base: 90, cap: 105 },
-    { key: 'e2', label: 'Extra time 2', short: 'ET2', base: 105, cap: 120 }
+    { key: 'e2', label: 'Extra time 2', short: 'ET2', base: 105, cap: 120 },
+    { key: 'p', label: 'Penalties', short: 'Pens', base: 120, cap: 120 }
   ];
+  /* What the minute column shows once a period has ended. */
+  var BREAK = { h1: 'HT', h2: 'FT', e1: 'ET HT', e2: 'AET', p: 'Pens' };
+  var END_LABEL = { h1: 'Half time', h2: 'Full time', e1: 'ET half time', e2: 'End of extra time' };
+  var START_LABEL = { h1: 'Kick off', h2: '2nd half', e1: 'Extra time', e2: 'ET 2nd half', p: 'Penalties' };
+
+  var POSITIONS = ['GK', 'LB', 'LWB', 'CB', 'RB', 'RWB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST'];
 
   function norm(s) {
     return String(s == null ? '' : s)
@@ -85,8 +92,75 @@
   function stampAt(periods, nowMs) {
     var c = tcAt(periods, nowMs);
     if (!c) return null;
+    if (c.key === 'p' || periods[c.key].ended) return { tc: c.tc, period: c.key, minLabel: BREAK[c.key], minVal: null };
     var mi = minuteInfo(c.key, c.tc, c.ko);
     return { tc: c.tc, period: c.key, minLabel: mi.label, minVal: mi.value };
+  }
+
+  /* The one thing the AP can do next with the clock.
+     opts: {et: bool, pens: bool} from the competition. */
+  function nextStep(periods, opts) {
+    periods = periods || {}; opts = opts || {};
+    var cur = currentPeriodKey(periods);
+    if (!cur) return { action: 'start', key: 'h1', label: START_LABEL.h1 };
+    if (cur === 'p') return null;
+    if (!periods[cur].ended) return { action: 'end', key: cur, label: END_LABEL[cur] };
+    var after = { h1: 'h2', h2: opts.et ? 'e1' : opts.pens ? 'p' : null, e1: 'e2', e2: opts.pens ? 'p' : null }[cur];
+    return after ? { action: 'start', key: after, label: START_LABEL[after] } : null;
+  }
+
+  /* Undo the last clock step: reopen an ended period, or remove the latest one. */
+  function undoStep(periods) {
+    var out = JSON.parse(JSON.stringify(periods || {})), cur = currentPeriodKey(out);
+    if (!cur) return out;
+    if (out[cur].ended) delete out[cur].ended; else delete out[cur];
+    return out;
+  }
+
+  function statusLabel(periods) {
+    var cur = currentPeriodKey(periods || {});
+    if (!cur) return '';
+    if (cur !== 'p' && periods[cur].ended) return BREAK[cur];
+    return periodDef(cur).short;
+  }
+
+  /* ---------- Positions ---------- */
+
+  /* Turn BBC position words into our positions, left to right from the team's point of view. */
+  function assignPositions(cats) {
+    var out = new Array(cats.length), groups = {};
+    cats.forEach(function (c, i) {
+      if (POSITIONS.indexOf(c) >= 0) { out[i] = c; return; }
+      (groups[c] = groups[c] || []).push(i);
+    });
+    function put(idx, list) { idx.forEach(function (ix, k) { out[ix] = list[Math.min(k, list.length - 1)]; }); }
+    var g = function (k) { return groups[k] || []; };
+    put(g('GKP'), ['GK']);
+    var d = g('DEF');
+    put(d, d.length === 4 ? ['LB', 'CB', 'CB', 'RB'] : d.length === 5 ? ['LWB', 'CB', 'CB', 'CB', 'RWB'] : d.map(function () { return 'CB'; }));
+    put(g('DM'), ['CDM']);
+    var mid = g('MID'), hasWide = g('AM').length || g('FWD').length >= 3;
+    put(mid, mid.length === 4 && !hasWide ? ['LW', 'CM', 'CM', 'RW'] : mid.length === 5 ? ['LW', 'CM', 'CM', 'CM', 'RW'] : ['CM']);
+    var am = g('AM');
+    put(am, am.length === 3 ? ['LW', 'CAM', 'RW'] : ['CAM']);
+    var fw = g('FWD');
+    put(fw, fw.length === 3 ? ['LW', 'ST', 'RW'] : ['ST']);
+    return out;
+  }
+
+  function categoryOf(posText) {
+    var t = String(posText || '').toLowerCase().trim(), up = t.toUpperCase();
+    if (POSITIONS.indexOf(up) >= 0) return up;
+    var side = /\bleft\b/.test(t) ? 'L' : /\bright\b/.test(t) ? 'R' : '';
+    if (/goal/.test(t)) return 'GKP';
+    if (/wing[\s-]*back/.test(t)) return side ? side + 'WB' : 'DEF';
+    if (/back|defender/.test(t)) return side ? side + 'B' : /centre|center/.test(t) ? 'CB' : 'DEF';
+    if (/defensive mid/.test(t)) return 'DM';
+    if (/attacking mid/.test(t)) return 'AM';
+    if (/wing/.test(t)) return side ? side + 'W' : 'FWD';
+    if (/mid/.test(t)) return 'MID';
+    if (/striker|forward|attack/.test(t)) return 'FWD';
+    return '';
   }
 
   /* ---------- Lineup text parsing ---------- */
@@ -120,10 +194,13 @@
     return n >= 3;
   }
   function parseBBC(lines) {
-    var teams = [{ name: '', players: [] }, { name: '', players: [] }], side = 0;
+    var teams = [{ name: '', players: [], order: [], formation: '' }, { name: '', players: [], order: [], formation: '' }], side = 0;
     for (var i = 0; i < lines.length; i++) {
       var sm = lines[i].match(RE_BBC_SIDE);
       if (sm) { side = /^away/i.test(sm[1]) ? 1 : 0; teams[side].name = sm[2].trim(); continue; }
+      var fm = lines[i].match(/^formation\s*:\s*([\d\s-]+)$/i);
+      if (fm) { teams[side].formation = fm[1].replace(/\s+/g, ''); continue; }
+      if (/^starting\s*(line-?up|xi)\s*$/i.test(lines[i])) { teams[side].order = []; continue; }
       var m = lines[i].match(RE_BBC_ROW);
       if (!m) continue;
       var number = Number(m[1]), surname = m[2].trim(), pos = m[3];
@@ -133,9 +210,22 @@
       var list = teams[side].players, found = null;
       for (var k = 0; k < list.length; k++) if (list[k].number === number) found = list[k];
       if (found) { if (name.length > found.name.length) found.name = name; }
-      else list.push({ number: number, name: name, starter: starter });
+      else list.push(found = { number: number, name: name, starter: starter, cat: categoryOf(pos) });
+      if (starter && teams[side].order.indexOf(number) < 0) teams[side].order.push(number);
     }
-    teams.forEach(function (t, i) { if (!t.name) t.name = i ? 'Away' : 'Home'; });
+    teams.forEach(function (t, i) {
+      if (!t.name) t.name = i ? 'Away' : 'Home';
+      var starters = t.players.filter(function (p) { return p.starter; });
+      starters.sort(function (a, b) {
+        var ia = t.order.indexOf(a.number), ib = t.order.indexOf(b.number);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      });
+      var pos = assignPositions(starters.map(function (p) { return p.cat; }));
+      starters.forEach(function (p, k) { p.position = pos[k] || ''; });
+      t.players = starters.concat(t.players.filter(function (p) { return !p.starter; }));
+      t.players.forEach(function (p) { delete p.cat; if (!p.starter) p.position = ''; });
+      delete t.order;
+    });
     return { teams: teams.filter(function (t) { return t.players.length; }) };
   }
 
@@ -266,7 +356,30 @@
     return m;
   }
 
+  /* Where each player sits on a pitch drawn with the team attacking upwards.
+     x, y in percent of width and height from the top left. */
+  var ROW_Y = { GK: 91, LB: 70, CB: 76, RB: 70, LWB: 56, RWB: 56, CDM: 58, CM: 45, CAM: 31, LW: 22, RW: 22, ST: 9 };
+  var WIDE_X = { LB: 15, RB: 85, LWB: 14, RWB: 86, LW: 17, RW: 83, GK: 50 };
+  var SPREAD = { 1: [50], 2: [36, 64], 3: [22, 50, 78], 4: [14, 38, 62, 86], 5: [12, 31, 50, 69, 88] };
+  function layout(starters) {
+    var byPos = {}, out = [];
+    starters.forEach(function (p) { if (p.position && ROW_Y[p.position] != null) (byPos[p.position] = byPos[p.position] || []).push(p); });
+    Object.keys(byPos).forEach(function (pos) {
+      var list = byPos[pos], y = ROW_Y[pos];
+      if (WIDE_X[pos] != null) {
+        list.forEach(function (p, k) { var dx = pos.charAt(0) === 'R' ? -18 : 18; out.push({ player: p, x: WIDE_X[pos] + (pos === 'GK' ? 0 : dx * k), y: y + (pos === 'GK' ? 0 : 6 * k) }); });
+      } else {
+        var xs = SPREAD[list.length] || list.map(function (_, k) { return 10 + k * 80 / (list.length - 1); });
+        /* rows of three or more alternate up and down so names never touch */
+        list.forEach(function (p, k) { out.push({ player: p, x: xs[k], y: list.length >= 3 && k % 2 === 1 ? y + (pos === 'ST' ? 6 : pos === 'CB' ? 4 : 7) : y }); });
+      }
+    });
+    return out;
+  }
+
   var api = {
+    POSITIONS: POSITIONS, BREAK: BREAK, nextStep: nextStep, undoStep: undoStep, statusLabel: statusLabel,
+    assignPositions: assignPositions, categoryOf: categoryOf, layout: layout,
     FPS: FPS, PERIODS: PERIODS, norm: norm, fmtTC: fmtTC, parseTC: parseTC, periodDef: periodDef,
     minuteInfo: minuteInfo, currentPeriodKey: currentPeriodKey, tcAt: tcAt, stampAt: stampAt,
     parseLineup: parseLineup, suggestWho: suggestWho, suggestWhat: suggestWhat, canonicalTag: canonicalTag,

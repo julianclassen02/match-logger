@@ -62,3 +62,9 @@ end $$;
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- added later: competition rules per match
+alter table public.matches
+  add column competition text not null default '',
+  add column has_et boolean not null default false,
+  add column has_pens boolean not null default false;

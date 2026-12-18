@@ -6,14 +6,14 @@ Live match logging for assistant analysis producers. Every row is stamped with t
 
 ## On match day
 
-1. **New match** (top left), enter the two teams.
-2. **Import** in the Lineups panel: paste the team sheet text, or drop a screenshot. Check the list, then Save.
-3. Click the clock, type the timecode the feed shows at kickoff, press Enter. Do the same for the 2nd half (and extra time if needed). **Re-sync** corrects drift without moving the kickoff.
+1. **New match** (top left): teams and competition. The competition switches extra time and penalties on or off; change them for a knockout tie or a final.
+2. **Import** above either pitch: paste the BBC team sheet text, or drop up to four screenshots. Check numbers, names and positions (GK, LB, LWB, CB, RB, RWB, CDM, CM, CAM, LW, RW, ST), then Save. Home shows on the left, away on the right; click a player to log them.
+3. **Clock** (top centre) always offers the one next step: Kick off, Half time, 2nd half, Full time, then Extra time, ET half time, ET 2nd half, End of extra time and Penalties when the competition has them. Starting a period asks for the timecode the feed shows. **Re-sync** corrects drift; **Undo last** steps back.
 4. Log: type in **Who** (a few letters, Tab), **What** (Tab accepts or corrects a tag), optional **Clip**, Enter. The timecode locks on your first keystroke; clearing the row resets it.
 
 Keys: `Enter` jumps to Who, `/` filters, `Esc` clears the row. Hotkeys can be switched on in Settings.
 
-Minutes show as the pundits say them: `45+2'`, `90+4'`.
+Minutes show as the pundits say them: `45+2'`, `90+4'`, and `HT`, `FT`, `AET`, `Pens` between periods.
 
 ## Saving
 
