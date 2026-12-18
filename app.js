@@ -757,14 +757,14 @@
     var m = match();
     $('board').hidden = !m;
     document.querySelector('.composer').hidden = !m || !!m.ended_at;
-    if (!m) { $('matchName').textContent = 'No match'; $('matchComp').textContent = ''; document.title = 'Match Logger'; return; }
+    if (!m) { $('matchName').textContent = 'No match'; $('matchComp').textContent = ''; document.title = 'AP Match Logger'; return; }
     var sc = L.scoreOf(S.events), was = m.score || {};
     /* keep the saved score in step with the log so the match list can show it */
     if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
     $('matchComp').textContent = [m.competition, fmtDate(m.created_at)].filter(Boolean).join(' \u00b7 ');
     $('matchName').textContent = m.home + ' v ' + m.away;
     $('bHome').textContent = m.home; $('bAway').textContent = m.away; $('bScore').textContent = L.scoreText(sc);
-    document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
+    document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 AP Match Logger';
   }
   function renderAll() { renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
 
