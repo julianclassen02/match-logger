@@ -110,7 +110,7 @@
   }
   function saveMatch(m) {
     m.updated_at = new Date().toISOString();
-    queue('matches', 'up', m.id, { id: m.id, user_id: S.uid, home: m.home, away: m.away, competition: m.competition || '', has_et: !!m.has_et, has_pens: !!m.has_pens, tc_offset_min: m.tc_offset_min || 0, ended_at: m.ended_at || null, lineups: m.lineups, periods: m.periods, created_at: m.created_at, updated_at: m.updated_at });
+    queue('matches', 'up', m.id, { id: m.id, user_id: S.uid, home: m.home, away: m.away, competition: m.competition || '', has_et: !!m.has_et, has_pens: !!m.has_pens, tc_offset_min: m.tc_offset_min || 0, ended_at: m.ended_at || null, score: m.score || { h: 0, a: 0 }, lineups: m.lineups, periods: m.periods, created_at: m.created_at, updated_at: m.updated_at });
     writeCache();
   }
 
@@ -309,7 +309,7 @@
     var list = h('div', { class: 'mlist' });
     S.matches.forEach(function (m) {
       list.appendChild(h('button', { class: 'mrow' + (m.id === S.matchId ? ' on' : ''), onclick: function () { closePops(); switchMatch(m.id); $('who').focus(); } },
-        h('span', { text: m.home + ' v ' + m.away }), h('span', { class: 'd', text: [m.competition, fmtDate(m.created_at), m.ended_at ? 'Ended' : 'In progress'].filter(Boolean).join(' \u00b7 ') })));
+        h('span', { text: m.home + ' ' + L.scoreText(m.score) + ' ' + m.away }), h('span', { class: 'd', text: [m.competition, fmtDate(m.created_at), m.ended_at ? 'Ended' : 'In progress'].filter(Boolean).join(' \u00b7 ') })));
     });
     pop.appendChild(list);
     pop.appendChild(h('div', { style: 'padding:6px 4px 2px' }, h('button', { class: 'btn sm', text: 'New match', onclick: function () { closePops(); openNewMatch(); } })));
@@ -720,9 +720,15 @@
     });
   }
   function renderTop() {
-    var m = match();
-    $('matchName').textContent = m ? m.home + ' v ' + m.away : 'No match';
-    document.title = m ? m.home + ' v ' + m.away + ' \u00b7 Match Logger' : 'Match Logger';
+    var m = match(), box = $('matchName'); box.textContent = '';
+    if (!m) { box.textContent = 'No match'; document.title = 'Match Logger'; return; }
+    var sc = L.scoreOf(S.events), was = m.score || {};
+    /* keep the saved score in step with the log so the match list can show it */
+    if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
+    box.appendChild(document.createTextNode(m.home + ' '));
+    box.appendChild(h('span', { class: 'score', text: L.scoreText(sc) }));
+    box.appendChild(document.createTextNode(' ' + m.away));
+    document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
   }
   function renderAll() { renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
 

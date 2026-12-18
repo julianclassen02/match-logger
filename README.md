@@ -14,6 +14,8 @@ Live match logging for assistant analysis producers. Every row is stamped with t
 
 Each row is marked + (positive), − (negative) or neither, worked out from the description; click the mark to change it. Above the log, filter by team and by positive or negative to find clips that build a run.
 
+The score sits in the match name at the top left. It counts rows described as a goal for that player's or team's side (an own goal counts for the other side); goals during penalties show as the shoot-out score. Delete or edit the row and the score follows.
+
 Keys: `Enter` jumps to Who, `/` filters, `Esc` clears the row. Hotkeys can be switched on in Settings.
 
 Keep the laptop's automatic date and time switched on.

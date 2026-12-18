@@ -53,9 +53,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 /* ---------- app shell ---------- */
 #app{height:100%;display:grid;grid-template-rows:56px minmax(0,1fr) auto}
 .top{display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line)}
-.matchbtn{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;margin-left:-10px;border-radius:6px;font-weight:600;max-width:30ch}
+.matchbtn{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;margin-left:-10px;border-radius:6px;font-weight:600;max-width:44ch}
 .matchbtn:hover{background:var(--raise2)}
 .matchbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.matchbtn .score{font:700 17px var(--mono);color:var(--text);background:var(--raise2);border:1px solid var(--line2);border-radius:6px;padding:2px 9px;margin:0 2px}
 .matchbtn svg{flex:none;color:var(--muted)}
 .clock{display:flex;align-items:center;gap:14px;margin:0 auto}
 .clock .read{display:flex;align-items:baseline;gap:12px}
@@ -283,8 +284,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218210610"></script>
-<script src="logic.js?v=20261218210610"></script>
-<script src="app.js?v=20261218210610"></script>
+<script src="config.js?v=20261218210656"></script>
+<script src="logic.js?v=20261218210656"></script>
+<script src="app.js?v=20261218210656"></script>
 </body>
 </html>

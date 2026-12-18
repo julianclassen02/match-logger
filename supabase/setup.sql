@@ -79,3 +79,6 @@ alter table public.events add column tone text check (tone in ('pos','neg','none
 
 -- added later: when the AP ended the session
 alter table public.matches add column ended_at timestamptz;
+
+-- added later: running score kept in step with the log (h, a = goals; ph, pa = shoot-out)
+alter table public.matches add column score jsonb not null default '{"h":0,"a":0}'::jsonb;

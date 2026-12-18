@@ -404,7 +404,35 @@
     return 'none';
   }
 
+  /* Goals per team from the log. A goal counts for the row's team; an own goal for the other team.
+     Goals in the shoot-out are kept apart as the penalty score. */
+  function isGoal(text) {
+    var n = norm(text).trim();
+    if (/goal\s*(kick|line|keeper|side|mouth|post)|goalkeeper|no goal|disallowed|ruled out|offside goal/.test(n)) return null;
+    if (/\bown goal\b|^og\b/.test(n)) return 'own';
+    if (/^(goal|scores?|scored)\b/.test(n) || /\bgoal$/.test(n) && !/\b(near|chance|attempt|shot)\b/.test(n)) return 'goal';
+    return null;
+  }
+  function scoreOf(events) {
+    var sc = { h: 0, a: 0, ph: 0, pa: 0 };
+    (events || []).forEach(function (r) {
+      if (r.kind === 'marker' || (r.team !== 0 && r.team !== 1)) return;
+      var g = isGoal(r.what);
+      if (!g) return;
+      var side = g === 'own' ? 1 - r.team : r.team, pens = r.period === 'p';
+      sc[(pens ? 'p' : '') + (side === 0 ? 'h' : 'a')]++;
+    });
+    return sc;
+  }
+  function scoreText(sc) {
+    sc = sc || {};
+    var t = (sc.h || 0) + '\u2013' + (sc.a || 0);
+    if (sc.ph || sc.pa) t += ' (' + (sc.ph || 0) + '\u2013' + (sc.pa || 0) + ' pens)';
+    return t;
+  }
+
   var api = {
+    isGoal: isGoal, scoreOf: scoreOf, scoreText: scoreText,
     toneOf: toneOf,
     POSITIONS: POSITIONS, BREAK: BREAK, todTC: todTC, nextStep: nextStep, undoStep: undoStep, statusLabel: statusLabel,
     assignPositions: assignPositions, categoryOf: categoryOf, layout: layout,
