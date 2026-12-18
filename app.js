@@ -47,22 +47,13 @@
     t.hidden = false; clearTimeout(toast.t);
     toast.t = setTimeout(function () { t.hidden = true; }, actionLabel ? 7000 : 3500);
   }
-  function twoStep(label, fn) {
-    var b = h('button', { class: 'btn sm danger', text: label });
-    b.addEventListener('click', function () {
-      if (b.dataset.armed) { fn(); return; }
-      b.dataset.armed = '1'; b.textContent = 'Press again';
-      setTimeout(function () { delete b.dataset.armed; b.textContent = label; }, 4000);
-    });
-    return b;
-  }
   function fmtDate(iso) {
     try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); } catch (e) { return ''; }
   }
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 26;  /* bump on every push */
+  var APP_VERSION = 27;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -277,7 +268,7 @@
     [0, 1].forEach(function (i) { st.setProperty(i ? '--away' : '--home', ctColor(teamCt(m, i))); });
   }
   function colorSlider(t0, label, onInput, onChange) {
-    var t = t0, tr = h('div', { class: 'tr' }), th = h('div', { class: 'th' });
+    var t = t0, tr = h('div', { class: 'tr' }), th = h('div', { class: 'knob' });
     tr.style.background = CT_TRACK;
     var box = h('div', { class: 'cslide', role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': '100' }, tr, th);
     function paint() { th.style.left = 'calc(8px + ' + t + ' * (100% - 16px))'; th.style.background = ctColor(t); box.setAttribute('aria-valuenow', String(Math.round(t * 100))); }
@@ -956,7 +947,7 @@
   function lineupBox(m) {
     var file = h('input', { type: 'file', id: 'stFile', accept: 'image/*', multiple: true, hidden: true });
     var zone = h('label', { class: 'dz', for: 'stFile' },
-      h('span', { class: 'dz1', text: 'Click to import lineups' }), h('span', { class: 'dz2', text: 'Or drag screenshots into this window.' }));
+      h('span', { class: 'dz1', text: 'Click to update lineups' }), h('span', { class: 'dz2', text: 'Or drag screenshots into this window.' }));
     function take(files) {
       var list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); }).slice(0, MAX_SHOTS);
       if (!list.length) return;
@@ -996,12 +987,7 @@
       d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'This match' }), h('div', { class: 'two', style: 'gap:8px' }, hn, an),
         h('div', { class: 'two', style: 'gap:8px' }, cs(0, 'Home team colour'), cs(1, 'Away team colour')),
         compFields(m, function () { saveMatch(m); }),
-        lineupBox(m),
-        h('div', null, twoStep('Delete match', function () {
-          S.matches = S.matches.filter(function (x) { return x.id !== m.id; });
-          queue('matches', 'del', m.id);
-          closeSettings(); switchMatch(S.matches[0] ? S.matches[0].id : null);
-        }))));
+        lineupBox(m)));
     }
     // past matches
     var past = h('select', { 'aria-label': 'Past matches' }, h('option', { value: '', text: 'Select a match' }));
@@ -1010,8 +996,7 @@
     });
     past.value = S.matchId || '';
     past.addEventListener('change', function () { if (past.value) { var id = past.value; closeSettings(); switchMatch(id); } });
-    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Past matches' }), past,
-      h('div', null, h('button', { class: 'btn sm', text: 'New match', onclick: function () { closeSettings(); openNewMatch(); } }))));
+    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Past matches' }), past));
     d.appendChild(h('div', { class: 'ver', text: 'Version ' + APP_VERSION }));
   }
 
