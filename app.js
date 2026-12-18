@@ -319,9 +319,19 @@
   /* ================= clock ================= */
   /* Timecode is the time of day from the laptop clock, plus the match's offset. */
   function offset() { var m = match(); return (m && m.tc_offset_min) || 0; }
+  /* The match is live from Kick off until Full time (or the end of extra time); penalties count as live. */
+  function isLive(m) {
+    if (!m || m.ended_at) return false;
+    var p = m.periods || {}, cur = L.currentPeriodKey(p);
+    if (!cur) return false;
+    if (cur === 'p') return true;
+    return !((cur === 'h2' || cur === 'e2') && p[cur].ended);
+  }
   function tick() {
-    var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset());
-    $('tcNow').textContent = L.fmtTC(st.tc);
+    var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset()), live = isLive(m);
+    /* between sessions: a calm grey hours:minutes; live: the running timecode in yellow */
+    $('tcNow').textContent = live ? L.fmtTC(st.tc) : L.fmtTC(st.tc).slice(0, 5);
+    $('tcNow').className = live ? 'tc' : 'tc idle';
     $('minNow').textContent = st.minVal == null ? '' : st.minLabel;
     $('perNow').textContent = m ? L.statusLabel(m.periods || {}) : '';
   }
