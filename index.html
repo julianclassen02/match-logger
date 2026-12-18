@@ -55,27 +55,26 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 /* ---------- app shell ---------- */
 #app{height:100%;display:grid;grid-template-rows:64px minmax(0,1fr)}
 /* the header uses the same three columns as the panels below it */
-.top{display:grid;grid-template-columns:var(--side) minmax(0,1fr) var(--side);border-bottom:1px solid var(--line);min-width:0}
-.tcell{display:flex;align-items:center;min-width:0}
-.tleft{padding:0 8px 0 6px;border-right:1px solid var(--line)}
-.tmid{padding:0 16px;gap:16px;justify-content:space-between}
-.tright{padding:0 10px 0 14px;gap:10px;border-left:1px solid var(--line)}
-.matchbtn{display:flex;align-items:center;gap:10px;width:100%;height:48px;padding:0 10px;border-radius:8px;text-align:left;min-width:0}
-.matchbtn:hover{background:var(--raise)}
-.mtext{display:grid;min-width:0;flex:1}
-.mcomp{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mname{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.matchbtn svg{flex:none;color:var(--muted)}
-.clock{display:flex;align-items:baseline;gap:12px;min-width:0}
-.tc{font:600 28px/1 var(--mono);color:var(--accent);letter-spacing:.01em}
+/* header: scoreboard left, timecode and next-period button either side of the centre, filter right */
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid var(--line);min-width:0}
+.tz{display:flex;align-items:center;gap:10px;min-width:0}
+.tzl{justify-self:start}.tzr{justify-self:end}
+.tzc{gap:16px}
+.tbox{width:196px;height:48px;border-radius:10px;border:1px solid var(--line2);background:var(--raise)}
+.clock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.clock .tsub{display:flex;align-items:baseline;gap:8px;line-height:1;min-height:11px}
+.kick{display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px;color:var(--faint)}
+.kick.go{color:var(--go);border-color:var(--go);background:color-mix(in srgb,var(--go) 12%,var(--bg))}
+.kick.go:hover{background:color-mix(in srgb,var(--go) 20%,var(--bg))}
+.min{font:600 12px/1 var(--mono)}
+.per{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tc{font:600 24px/1 var(--mono);color:var(--accent);letter-spacing:.01em}
 .tc.idle{color:var(--muted)}
-.min{font:600 18px/1 var(--mono)}
-.per{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .board{display:flex;align-items:center;gap:12px;min-width:0}
 .bt{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;white-space:nowrap;min-width:0}
 .bt span:not(.dot){overflow:hidden;text-overflow:ellipsis}
 .bs{font:700 22px/1 var(--mono);padding:6px 12px;border-radius:8px;background:var(--raise2);border:1px solid var(--line2);white-space:nowrap}
-.search{height:36px;flex:1;min-width:0;padding:0 12px}
+.search{height:36px;width:220px;min-width:0;padding:0 12px}
 .search::placeholder{color:var(--faint)}
 .sync{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
 .sync.pending{background:var(--warn)}
@@ -209,12 +208,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .hkb.endsess.armed{background:var(--bad);color:#1a0505}
 .hkb[disabled]{opacity:.35;cursor:default;border-color:var(--line2);color:var(--muted)}
 .hkb[disabled] kbd{color:var(--faint)}
-@media (max-width:1180px){:root{--side:232px;--cols:110px 54px minmax(100px,1fr) minmax(100px,1fr) 70px 56px}.bt{display:none}}
-@media (max-width:900px){:root{--side:0px}.side,.tleft .mcomp,.search{display:none}.tleft,.tright{border:0}.top{grid-template-columns:auto minmax(0,1fr) auto}}
+@media (max-width:1180px){:root{--side:232px;--cols:110px 54px minmax(100px,1fr) minmax(100px,1fr) 70px 56px}}
+@media (max-width:900px){:root{--side:0px}.side,.search,.tzl{display:none}.top{grid-template-columns:1fr auto}.tbox{width:150px}}
 
 /* ---------- overlays ---------- */
 .scrim{position:fixed;inset:0;background:#000a;z-index:60;display:flex}
-.pop{position:fixed;z-index:50;background:var(--raise);border:1px solid var(--line2);border-radius:10px;box-shadow:0 18px 44px #000c;padding:8px}
 .checks{display:flex;gap:18px}
 .cbar{align-items:center}
 .dz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:132px;padding:12px 16px;border:1.5px dashed var(--line2);border-radius:10px;color:var(--muted);text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
@@ -245,16 +243,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .cslide:focus-visible .th{outline:2px solid var(--accent);outline-offset:2px}
 .checks label{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
 .sec input.switch{width:18px;height:18px}
-.mlist{min-width:300px;max-height:60vh;overflow:auto}
-.mrow{display:flex;justify-content:space-between;gap:16px;width:100%;padding:8px 10px;border-radius:6px;text-align:left}
-.mrow:hover,.mrow.on{background:var(--raise2)}
-.mwrap{display:flex;align-items:center;gap:4px}
-.mwrap .mrow{flex:1 1 auto;min-width:0}
-.mx{flex:none;width:32px;height:32px;border-radius:6px;font-size:20px;line-height:1;color:var(--muted);display:flex;align-items:center;justify-content:center}
-.mx:hover{background:var(--raise2);color:#ff6b6b}
-.mconfirm{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px;border-radius:6px;background:var(--raise2)}
-.mconfirm .q{flex:1;font-size:14px}
-.mrow .d{color:var(--muted);font-size:12px;white-space:nowrap}
 .drawer{margin-left:auto;width:min(440px,100%);height:100%;background:var(--bg);border-left:1px solid var(--line2);overflow:auto;display:flex;flex-direction:column}
 .drawer>*{flex:none}
 .modal{margin:auto;width:min(900px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;background:var(--bg);border:1px solid var(--line2);border-radius:12px}
@@ -306,21 +294,18 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 
 <div id="app" hidden>
   <header class="top">
-    <div class="tcell tleft">
-      <button class="matchbtn" id="matchBtn" aria-haspopup="true">
-        <span class="mtext"><span class="mcomp" id="matchComp"></span><span class="mname" id="matchName">No match</span></span>
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-      </button>
-    </div>
-    <div class="tcell tmid">
-      <div class="clock"><span class="tc idle" id="tcNow">--:--</span><span class="min" id="minNow"></span><span class="per" id="perNow"></span></div>
+    <div class="tz tzl">
       <div class="board" id="board" hidden>
         <span class="bt home"><span class="dot t0"></span><span id="bHome"></span></span>
         <span class="bs" id="bScore">0–0</span>
         <span class="bt away"><span id="bAway"></span><span class="dot t1"></span></span>
       </div>
     </div>
-    <div class="tcell tright">
+    <div class="tz tzc">
+      <div class="tbox clock"><span class="tc idle" id="tcNow">--:--</span><span class="tsub"><span class="min" id="minNow"></span><span class="per" id="perNow"></span></span></div>
+      <button class="tbox kick" id="kickBtn" aria-label="Next period"><span id="kickLbl"></span></button>
+    </div>
+    <div class="tz tzr">
       <input class="search" id="search" type="search" placeholder="Filter" aria-label="Filter the log" autocomplete="off">
       <span class="sync" id="sync" title="Saved"></span>
       <button class="iconbtn" id="settingsBtn" aria-label="Settings">
@@ -348,14 +333,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 
 </div>
 
-<div class="pop" id="matchPop" hidden></div>
 <div class="scrim" id="settingsScrim" hidden><div class="drawer" id="settings" role="dialog" aria-label="Settings"></div></div>
 <div class="scrim" id="modalScrim" hidden><div class="modal" id="modal" role="dialog"></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218223617"></script>
-<script src="logic.js?v=20261218223617"></script>
-<script src="app.js?v=20261218223617"></script>
+<script src="config.js?v=20261218224314"></script>
+<script src="logic.js?v=20261218224314"></script>
+<script src="app.js?v=20261218224314"></script>
 </body>
 </html>

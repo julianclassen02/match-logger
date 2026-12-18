@@ -62,7 +62,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 21;  /* bump on every push */
+  var APP_VERSION = 22;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -448,46 +448,6 @@
     win.ondrop = function (e) { e.preventDefault(); zone.classList.remove('over'); addShots(e.dataTransfer.files); };
     hm.focus();
   }
-  function placePop(pop, anchor, center) {
-    var r = anchor.getBoundingClientRect();
-    pop.style.top = (r.bottom + 6) + 'px';
-    var left = center ? r.left + r.width / 2 - pop.offsetWidth / 2 : r.left;
-    pop.style.left = Math.max(8, Math.min(left, innerWidth - pop.offsetWidth - 8)) + 'px';
-  }
-  function closePops() { $('matchPop').hidden = true; }
-  function deleteMatch(id) {
-    S.matches = S.matches.filter(function (x) { return x.id !== id; });
-    queue('matches', 'del', id);
-    try { var c = readCache(); if (c.events) { delete c.events[id]; localStorage.setItem(ck(), JSON.stringify(c)); } } catch (e) {}
-    if (S.matchId === id) switchMatch(S.matches[0] ? S.matches[0].id : null); else writeCache();
-    closePops(); renderAll();
-    toast('Session deleted');
-  }
-  function openMatchPop() {
-    var pop = $('matchPop'); pop.textContent = '';
-    var list = h('div', { class: 'mlist' });
-    S.matches.forEach(function (m) {
-      var wrap = h('div', { class: 'mwrap' });
-      function showRow() {
-        wrap.textContent = '';
-        wrap.appendChild(h('button', { class: 'mrow' + (m.id === S.matchId ? ' on' : ''), onclick: function () { closePops(); switchMatch(m.id); $('who').focus(); } },
-          h('span', { text: m.home + ' ' + L.scoreText(m.score) + ' ' + m.away }), h('span', { class: 'd', text: [m.competition, fmtDate(m.created_at), m.ended_at ? 'Ended' : 'In progress'].filter(Boolean).join(' \u00b7 ') })));
-        wrap.appendChild(h('button', { class: 'mx', title: 'Delete this session', 'aria-label': 'Delete ' + m.home + ' v ' + m.away, text: '\u00d7', onclick: function (e) { e.stopPropagation(); askDelete(); } }));
-      }
-      function askDelete() {
-        wrap.textContent = '';
-        wrap.appendChild(h('div', { class: 'mconfirm' },
-          h('span', { class: 'q', text: 'Delete ' + m.home + ' v ' + m.away + ' and all its logs?' }),
-          h('button', { class: 'btn sm quiet', text: 'Cancel', onclick: function (e) { e.stopPropagation(); showRow(); } }),
-          h('button', { class: 'btn sm danger', text: 'Delete', onclick: function (e) { e.stopPropagation(); deleteMatch(m.id); } })));
-      }
-      showRow(); list.appendChild(wrap);
-    });
-    pop.appendChild(list);
-    pop.appendChild(h('div', { style: 'padding:6px 4px 2px' }, h('button', { class: 'btn sm', text: 'New match', onclick: function () { closePops(); openNewMatch(); } })));
-    pop.hidden = false; placePop(pop, $('matchBtn'));
-  }
-
   /* ================= clock ================= */
   /* Timecode is the time of day from the laptop clock, plus the match's offset. */
   function offset() { var m = match(); return (m && m.tc_offset_min) || 0; }
@@ -908,8 +868,17 @@
     }
     return { start: start, end: end };
   }
+  /* The header button is key 5: it always offers the next period start (Kick off, 2nd half, ...). */
+  function renderKick(m) {
+    var b = $('kickBtn');
+    b.style.visibility = !m || m.ended_at ? 'hidden' : 'visible';
+    if (!m || m.ended_at) return;
+    var peek = peekLabels(m), start = clockKey('start');
+    $('kickLbl').textContent = start ? start.label : peek.start || 'Match over';
+    b.disabled = !start; b.classList.toggle('go', !!start);
+  }
   function renderHotbar() {
-    var bar = $('hotbar'), m = match(); bar.textContent = '';
+    var bar = $('hotbar'), m = match(); bar.textContent = ''; renderKick(m);
     bar.hidden = !m || !!m.ended_at;
     if (bar.hidden) return;
     function key(n, label, cls, disabled) {
@@ -935,12 +904,10 @@
     var m = match();
     $('board').hidden = !m;
     document.querySelector('.composer').hidden = !m || !!m.ended_at;
-    if (!m) { $('matchName').textContent = 'No match'; $('matchComp').textContent = ''; document.title = 'Match Logger'; return; }
+    if (!m) { document.title = 'Match Logger'; return; }
     var sc = L.scoreOf(S.events), was = m.score || {};
     /* keep the saved score in step with the log so the match list can show it */
     if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
-    $('matchComp').textContent = [m.competition, fmtDate(m.created_at)].filter(Boolean).join(' \u00b7 ');
-    $('matchName').textContent = m.home + ' v ' + m.away;
     $('bHome').textContent = m.home; $('bAway').textContent = m.away; $('bScore').textContent = L.scoreText(sc);
     document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
   }
@@ -973,34 +940,6 @@
       h('div', { class: 'line' }, h('span', { class: 'mono', style: 'color:var(--muted);font-size:13px', text: S.email }),
         h('button', { class: 'btn sm', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } }))));
 
-    // tags
-    var tags = allTags();
-    var add = h('input', { placeholder: 'Add a tag', 'aria-label': 'Add a tag', autocomplete: 'off' });
-    add.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter') return;
-      var v = L.canonicalTag(add.value, tags);
-      if (v && !tags.some(function (t) { return L.norm(t.name) === L.norm(v); })) { setSettings({ customTags: settings().customTags.concat([v]) }); renderSettings(); }
-    });
-    var tsec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Tags' }), add);
-    tags.forEach(function (t) {
-      var sel = h('select', { 'aria-label': 'Merge ' + t.name + ' into' }, h('option', { value: '', text: 'Merge into' }));
-      tags.forEach(function (o) { if (o.name !== t.name) sel.appendChild(h('option', { value: o.name, text: o.name })); });
-      sel.addEventListener('change', function () {
-        if (!sel.value) return;
-        var to = sel.value, from = t.name;
-        S.events.forEach(function (r) { if (L.norm(r.what) === L.norm(from)) { r.what = to; queue('events', 'up', r.id, r); } });
-        var s2 = settings();
-        setSettings({
-          customTags: s2.customTags.filter(function (n) { return L.norm(n) !== L.norm(from); }),
-          removedTags: s2.removedTags.concat([from]),
-          keys: s2.keys.map(function (k) { return L.norm(k.tag) === L.norm(from) ? { key: k.key, tag: to } : k; })
-        });
-        writeCache(); renderSettings();
-      });
-      tsec.appendChild(h('div', { class: 'tagrow' }, h('span', { text: t.name }), h('span', { class: 'n', text: t.uses ? String(t.uses) : '' }), sel, h('span')));
-    });
-    d.appendChild(tsec);
-
     // match
     if (m) {
       var hn = h('input', { value: m.home, 'aria-label': 'Home team' }), an = h('input', { value: m.away, 'aria-label': 'Away team' });
@@ -1011,31 +950,22 @@
       d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'This match' }), h('div', { class: 'two', style: 'gap:8px' }, hn, an),
         h('div', { class: 'two', style: 'gap:8px' }, cs(0, 'Home team colour'), cs(1, 'Away team colour')),
         compFields(m, function () { saveMatch(m); }),
-        offsetField(m),
         h('div', null, twoStep('Delete match', function () {
           S.matches = S.matches.filter(function (x) { return x.id !== m.id; });
           queue('matches', 'del', m.id);
           closeSettings(); switchMatch(S.matches[0] ? S.matches[0].id : null);
         }))));
     }
-    d.appendChild(h('div', { class: 'ver', text: 'Version ' + APP_VERSION }));
-  }
-
-  function offsetField(m) {
-    var sel = h('select', { 'aria-label': 'Timecode offset' });
-    for (var hr = -12; hr <= 14; hr++) {
-      sel.appendChild(h('option', { value: String(hr * 60), text: hr === 0 ? 'Laptop time (no offset)' : (hr > 0 ? '+' : '−') + Math.abs(hr) + ' hour' + (Math.abs(hr) > 1 ? 's' : '') }));
-    }
-    var cur = String(m.tc_offset_min || 0);
-    if (!sel.querySelector('option[value="' + cur + '"]')) sel.appendChild(h('option', { value: cur, text: (m.tc_offset_min > 0 ? '+' : '') + m.tc_offset_min + ' minutes' }));
-    sel.value = cur;
-    sel.addEventListener('change', function () {
-      var next = Number(sel.value) || 0, delta = (next - (m.tc_offset_min || 0)) * 60;
-      /* kick-off times live in timecode, so move them with the offset to keep match minutes right */
-      Object.keys(m.periods || {}).forEach(function (k) { if (m.periods[k] && m.periods[k].ko != null) m.periods[k].ko = ((m.periods[k].ko + delta) % 86400 + 86400) % 86400; });
-      m.tc_offset_min = next; saveMatch(m); tick();
+    // past matches
+    var past = h('select', { 'aria-label': 'Past matches' }, h('option', { value: '', text: 'Select a match' }));
+    S.matches.forEach(function (x) {
+      past.appendChild(h('option', { value: x.id, text: x.home + ' ' + L.scoreText(x.score) + ' ' + x.away + ' \u00b7 ' + [x.competition, fmtDate(x.created_at)].filter(Boolean).join(' \u00b7 ') + (x.ended_at ? '' : ' \u00b7 In progress') }));
     });
-    return h('div', { style: 'display:grid;gap:6px' }, h('span', { class: 'label', text: 'Timecode' }), sel);
+    past.value = S.matchId || '';
+    past.addEventListener('change', function () { if (past.value) { var id = past.value; closeSettings(); switchMatch(id); } });
+    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Past matches' }), past,
+      h('div', null, h('button', { class: 'btn sm', text: 'New match', onclick: function () { closeSettings(); openNewMatch(); } }))));
+    d.appendChild(h('div', { class: 'ver', text: 'Version ' + APP_VERSION }));
   }
 
   /* ================= lineup import ================= */
@@ -1209,9 +1139,8 @@
   function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden; }
   function bindGlobal() {
     $('authForm').addEventListener('submit', submitAuth);
-    $('matchBtn').addEventListener('click', function (e) { e.stopPropagation(); if ($('matchPop').hidden) { closePops(); openMatchPop(); } else closePops(); });
-    document.addEventListener('mousedown', function (e) { if (!e.target.closest('.pop') && !e.target.closest('#matchBtn')) closePops(); });
     $('settingsBtn').addEventListener('click', openSettings);
+    $('kickBtn').addEventListener('click', function () { runHotkey('5'); });
     $('settingsScrim').addEventListener('mousedown', function (e) { if (e.target === $('settingsScrim')) closeSettings(); });
     $('modalScrim').addEventListener('mousedown', function (e) { if (e.target === $('modalScrim')) closeModal(); });
     $('search').addEventListener('input', renderLog);
@@ -1224,7 +1153,6 @@
       if (e.key === 'Escape') {
         if (!$('modalScrim').hidden) { closeModal(); return; }
         if (!$('settingsScrim').hidden) { closeSettings(); return; }
-        if (!$('matchPop').hidden) { closePops(); return; }
       }
       if (!S.uid || e.metaKey || e.ctrlKey || overlayOpen()) return;
       var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -1240,7 +1168,6 @@
       if (e.key === '/') { e.preventDefault(); $('search').focus(); return; }
       if (e.key === 'Enter' && !(t && t.tagName === 'BUTTON')) { e.preventDefault(); whoInp.focus(); return; }
     });
-    window.addEventListener('resize', closePops);
   }
 
   /* ================= boot ================= */
