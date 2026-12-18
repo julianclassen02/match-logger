@@ -592,7 +592,21 @@
   function renderLog() {
     var box = $('log'); box.textContent = '';
     if (!match()) {
-      box.appendChild(h('div', { class: 'blank' }, h('button', { class: 'btn primary', text: 'New match', onclick: openNewMatch })));
+      var recent = S.matches.slice(0, 5);
+      var hero = h('div', { class: 'hero' },
+        h('div', { class: 'h1', text: 'Ready for kick-off' }),
+        h('div', { class: 'sub', text: 'Start a match to log events against the broadcast timecode.' }),
+        h('button', { class: 'btn primary big', text: 'New match', onclick: openNewMatch }));
+      if (recent.length) {
+        var rl = h('div', { class: 'recent' }, h('div', { class: 'label', text: 'Recent matches' }));
+        recent.forEach(function (m) {
+          rl.appendChild(h('button', { class: 'rrow', onclick: function () { switchMatch(m.id); } },
+            h('span', { class: 'rn', text: m.home + ' ' + L.scoreText(m.score) + ' ' + m.away }),
+            h('span', { class: 'rd', text: [m.competition, fmtDate(m.created_at), m.ended_at ? 'Ended' : 'In progress'].filter(Boolean).join(' \u00b7 ') })));
+        });
+        hero.appendChild(rl);
+      }
+      box.appendChild(hero);
       return;
     }
     var rows = visible();
@@ -682,7 +696,7 @@
     var counts = L.countBy(S.events, function (r) { return r.kind === 'player' ? r.team + ':' + r.number : null; });
     ['home', 'away'].forEach(function (id, ti) {
       var box = $(id); box.textContent = '';
-      if (!m) return;
+      if (!m) { box.appendChild(h('div', { class: 'ghost' }, h('span', { class: 'dot t' + ti }), h('span', { text: ti ? 'Away lineup' : 'Home lineup' }))); return; }
       var team = t[ti];
       box.appendChild(h('div', { class: 'sidehead' },
         h('div', { class: 'tname' }, h('span', { class: 'dot t' + ti }), h('span', { class: 'nm', text: team.name }), team.formation ? h('span', { class: 'form', text: team.formation }) : null),

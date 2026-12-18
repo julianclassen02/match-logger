@@ -154,6 +154,17 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .evs::placeholder{color:var(--faint)}
 .del{justify-self:end;width:28px;height:28px;border-radius:5px;color:var(--faint);font-size:18px;line-height:1}
 .del:hover{color:var(--bad);background:var(--raise)}
+.hero{height:100%;min-height:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px}
+.hero .h1{font:600 26px var(--sans);color:var(--text)}
+.hero .sub{color:var(--muted);font-size:15px;max-width:360px;margin-bottom:10px}
+.btn.big{height:56px;padding:0 44px;font-size:18px;font-weight:600;border-radius:10px;justify-content:center}
+.recent{width:min(460px,100%);margin-top:34px;display:grid;gap:4px;text-align:left}
+.recent .label{margin-bottom:6px}
+.rrow{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:8px;background:var(--raise);text-align:left}
+.rrow:hover{background:var(--raise2);border-color:var(--line2)}
+.rrow .rn{font-weight:500}
+.rrow .rd{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghost{height:calc(100% - 24px);margin:12px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--faint);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
 .blank{display:grid;place-items:center;height:100%;min-height:240px;color:var(--muted);text-align:center;gap:12px;align-content:center}
 .side{overflow:auto;min-height:0;padding-bottom:12px}
 #home{border-right:1px solid var(--line)}#away{border-left:1px solid var(--line)}
@@ -309,8 +320,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218213828"></script>
-<script src="logic.js?v=20261218213828"></script>
-<script src="app.js?v=20261218213828"></script>
+<script src="config.js?v=20261218215549"></script>
+<script src="logic.js?v=20261218215549"></script>
+<script src="app.js?v=20261218215549"></script>
 </body>
 </html>
