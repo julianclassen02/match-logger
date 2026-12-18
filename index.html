@@ -12,7 +12,7 @@
   --bg:#0b0e11;--raise:#12171c;--raise2:#192027;--line:#222b33;--line2:#2e3a44;
   --text:#e6ecf0;--muted:#7f8f9a;--faint:#4a5862;
   --accent:#ffb224;--accent-ink:#1a1100;--accent-bg:#2e2207;
-  --home:#62b4ff;--away:#ff8296;--ok:#4cc38a;--warn:#ffb224;--bad:#ff6b6b;
+  --go:#2fd27a;--home:#62b4ff;--away:#ff8296;--ok:#4cc38a;--warn:#ffb224;--bad:#ff6b6b;
   --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   color-scheme:dark
@@ -57,8 +57,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .matchbtn:hover{background:var(--raise2)}
 .matchbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .matchbtn svg{flex:none;color:var(--muted)}
-.clock{display:flex;align-items:baseline;gap:12px;margin:0 auto;padding:4px 6px 4px 14px;border-radius:8px;cursor:pointer}
-.clock:hover{background:var(--raise)}
+.clock{display:flex;align-items:center;gap:14px;margin:0 auto}
+.clock .read{display:flex;align-items:baseline;gap:12px}
+.stepbtn{height:36px;padding:0 16px;border-radius:6px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:13px;white-space:nowrap}
+.stepbtn.start{background:var(--go);color:#04140c}
+.stepbtn.end{background:var(--accent);color:var(--accent-ink)}
+.stepbtn:hover{filter:brightness(1.1)}
+.undo{color:var(--muted);font-size:12px}
+.undo:hover{color:var(--text)}
 .tc{font:600 26px/1 var(--mono);color:var(--accent);letter-spacing:.01em}
 .tc.idle{color:var(--faint)}
 .min{font:600 18px/1 var(--mono)}
@@ -103,6 +109,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .lr.new{animation:flash 1.2s ease-out}
 @keyframes flash{from{background:var(--accent-bg)}to{background:transparent}}
 .lr .c-tc{font:500 15px var(--mono);color:var(--accent)}
+.lr.marker{min-height:40px;border-bottom:0;margin:4px 0;color:#06120c;background:var(--go)}
+.lr.marker.end{background:var(--accent);color:var(--accent-ink)}
+.lr.marker:hover{filter:brightness(1.06);background:var(--go)}
+.lr.marker.end:hover{background:var(--accent)}
+.lr.marker .c-tc,.lr.marker .c-min{color:inherit;font-weight:700}
+.lr.marker .mlabel{grid-column:3/5;font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:14px}
+.lr.marker .evs{color:inherit}
+.lr.marker .evs::placeholder{color:#0006}
 .lr .c-tc.none{color:var(--faint)}
 .lr .c-min{font:600 14px var(--mono)}
 .who{display:flex;align-items:center;gap:8px;min-width:0}
@@ -154,13 +168,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 /* ---------- overlays ---------- */
 .scrim{position:fixed;inset:0;background:#000a;z-index:60;display:flex}
 .pop{position:fixed;z-index:50;background:var(--raise);border:1px solid var(--line2);border-radius:10px;box-shadow:0 18px 44px #000c;padding:8px}
-.clockbody{display:grid;gap:10px;width:320px;padding:6px}
-.cstat{font-size:12px;color:var(--muted)}
-.tcrow{display:grid;grid-template-columns:1fr auto;gap:8px}
-.tcrow input{height:40px;padding:0 10px;font:500 17px var(--mono);width:100%}
-.tcrow .btn{height:40px}
-.btn.wide{height:40px;width:100%;justify-content:center}
-.clinks{display:flex;gap:4px;justify-content:center}
 .checks{display:flex;gap:18px}
 .checks label{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
 .sec input.switch{width:18px;height:18px}
@@ -220,11 +227,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
   <header class="top">
     <button class="matchbtn" id="matchBtn" aria-haspopup="true"><span id="matchName">No match</span>
       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-    <button class="clock" id="clockBtn" title="Kickoff and sync">
-      <span class="tc idle" id="tcNow">--:--:--:--</span>
-      <span class="min" id="minNow"></span>
-      <span class="per" id="perNow">Set kickoff</span>
-    </button>
+    <div class="clock">
+      <div class="read"><span class="tc" id="tcNow">--:--:--:--</span><span class="min" id="minNow"></span><span class="per" id="perNow"></span></div>
+      <button class="stepbtn start" id="stepBtn" hidden>Kick off</button>
+    </div>
     <input class="search" id="search" type="search" placeholder="Filter" aria-label="Filter the log" autocomplete="off">
     <span class="sync" id="sync" title="Saved"></span>
     <button class="iconbtn" id="settingsBtn" aria-label="Settings">
@@ -251,7 +257,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
   <nav class="hk" id="hotbar" aria-label="Hotkeys" hidden></nav>
 </div>
 
-<div class="pop" id="clockPop" hidden></div>
 <div class="pop" id="matchPop" hidden></div>
 <div class="scrim" id="settingsScrim" hidden><div class="drawer" id="settings" role="dialog" aria-label="Settings"></div></div>
 <div class="scrim" id="modalScrim" hidden><div class="modal" id="modal" role="dialog"></div></div>

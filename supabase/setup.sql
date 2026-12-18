@@ -68,3 +68,8 @@ alter table public.matches
   add column competition text not null default '',
   add column has_et boolean not null default false,
   add column has_pens boolean not null default false;
+
+-- added later: time-of-day timecode offset and kick-off/half-time marker rows
+alter table public.matches add column tc_offset_min integer not null default 0;
+alter table public.events drop constraint if exists events_kind_check;
+alter table public.events add constraint events_kind_check check (kind in ('player','team','other','marker'));

@@ -89,12 +89,21 @@
     return { key: key, tc: p.refTc + (nowMs - p.refAt) / 1000, ko: p.ko };
   }
 
-  function stampAt(periods, nowMs) {
-    var c = tcAt(periods, nowMs);
-    if (!c) return null;
-    if (c.key === 'p' || periods[c.key].ended) return { tc: c.tc, period: c.key, minLabel: BREAK[c.key], minVal: null };
-    var mi = minuteInfo(c.key, c.tc, c.ko);
-    return { tc: c.tc, period: c.key, minLabel: mi.label, minVal: mi.value };
+  /* Time-of-day timecode from the laptop clock, shifted by offsetMin minutes. */
+  function todTC(nowMs, offsetMin) {
+    var d = new Date(nowMs);
+    var t = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000 + (offsetMin || 0) * 60;
+    return ((t % 86400) + 86400) % 86400;
+  }
+
+  /* Timecode and match minute for a row logged at nowMs. */
+  function stampAt(periods, nowMs, offsetMin) {
+    periods = periods || {};
+    var tc = todTC(nowMs, offsetMin), key = currentPeriodKey(periods);
+    if (!key) return { tc: tc, period: null, minLabel: '-', minVal: null };
+    if (key === 'p' || periods[key].ended) return { tc: tc, period: key, minLabel: BREAK[key], minVal: null };
+    var mi = minuteInfo(key, tc, periods[key].ko);
+    return { tc: tc, period: key, minLabel: mi.label, minVal: mi.value };
   }
 
   /* The one thing the AP can do next with the clock.
@@ -119,7 +128,7 @@
 
   function statusLabel(periods) {
     var cur = currentPeriodKey(periods || {});
-    if (!cur) return '';
+    if (!cur) return 'Pre-match';
     if (cur !== 'p' && periods[cur].ended) return BREAK[cur];
     return periodDef(cur).short;
   }
@@ -378,7 +387,7 @@
   }
 
   var api = {
-    POSITIONS: POSITIONS, BREAK: BREAK, nextStep: nextStep, undoStep: undoStep, statusLabel: statusLabel,
+    POSITIONS: POSITIONS, BREAK: BREAK, todTC: todTC, nextStep: nextStep, undoStep: undoStep, statusLabel: statusLabel,
     assignPositions: assignPositions, categoryOf: categoryOf, layout: layout,
     FPS: FPS, PERIODS: PERIODS, norm: norm, fmtTC: fmtTC, parseTC: parseTC, periodDef: periodDef,
     minuteInfo: minuteInfo, currentPeriodKey: currentPeriodKey, tcAt: tcAt, stampAt: stampAt,
