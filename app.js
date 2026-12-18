@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 28;  /* bump on every push */
+  var APP_VERSION = 29;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -456,6 +456,7 @@
     $('tcNow').textContent = live ? L.fmtTC(st.tc) : L.fmtTC(st.tc).slice(0, 5);
     $('tcNow').className = live ? 'tc' : 'tc idle';
     $('minNow').textContent = st.minVal == null ? '' : st.minLabel;
+    renderStamp();
   }
   function canEnd(m) {
     var p = (m && m.periods) || {}, cur = L.currentPeriodKey(p);
@@ -559,11 +560,14 @@
   }
   var whoInp, whatInp, evsInp, whoMenu, whatMenu;
 
+  /* Left of the log inputs: a grey live preview of the timecode; it turns yellow and freezes on the first keystroke. */
   function renderStamp() {
-    var el = $('stamp'); el.textContent = '';
-    if (!comp.stamp) return;
-    el.appendChild(h('span', { text: L.fmtTC(comp.stamp.tc) }));
-    if (comp.stamp.minLabel && comp.stamp.minLabel !== '-') el.appendChild(h('span', { class: 'm', text: comp.stamp.minLabel }));
+    var el = $('stamp'), m = match();
+    if (!m) return;
+    var st = comp.stamp || L.stampAt(m.periods || {}, Date.now(), offset());
+    el.classList.toggle('live', !comp.stamp);
+    $('stTc').textContent = L.fmtTC(st.tc);
+    $('stMin').textContent = st.minLabel && st.minLabel !== '-' ? st.minLabel : '';
   }
   function ensureStamp() {
     if (!comp.stamp) { var m = match(); comp.stamp = m ? L.stampAt(m.periods || {}, Date.now(), offset()) : null; }
