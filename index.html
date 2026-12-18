@@ -226,6 +226,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .spin.sm{width:12px;height:12px;border-width:2px}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+.ver{margin-top:auto;padding:18px 18px 14px;font-size:11px;color:var(--faint);text-align:center}
 .dzlink{margin-top:10px;font-size:13px;color:var(--muted)}
 .dzlink a{color:var(--accent);text-decoration:none}
 .dzlink a:hover{text-decoration:underline}
@@ -254,7 +255,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .mconfirm{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px;border-radius:6px;background:var(--raise2)}
 .mconfirm .q{flex:1;font-size:14px}
 .mrow .d{color:var(--muted);font-size:12px;white-space:nowrap}
-.drawer{margin-left:auto;width:min(440px,100%);height:100%;background:var(--bg);border-left:1px solid var(--line2);overflow:auto}
+.drawer{margin-left:auto;width:min(440px,100%);height:100%;background:var(--bg);border-left:1px solid var(--line2);overflow:auto;display:flex;flex-direction:column}
+.drawer>*{flex:none}
 .modal{margin:auto;width:min(900px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;background:var(--bg);border:1px solid var(--line2);border-radius:12px}
 .mh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
 .mh h2{margin:0;font-size:16px;font-weight:600}
@@ -352,8 +354,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218223456"></script>
-<script src="logic.js?v=20261218223456"></script>
-<script src="app.js?v=20261218223456"></script>
+<script src="config.js?v=20261218223617"></script>
+<script src="logic.js?v=20261218223617"></script>
+<script src="app.js?v=20261218223617"></script>
 </body>
 </html>
