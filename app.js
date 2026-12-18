@@ -358,7 +358,7 @@
     function go() {
       if (!d.competition) { toast('Enter the competition'); return; }
       d.home = hm.value.trim(); d.away = aw.value.trim(); newMatch(d); closeModal();
-      if (d.shots.length) { openImport(); imp.shots = d.shots; renderImport(); } else $('who').focus();
+      if (d.shots.length) autoRead(d.shots); else $('who').focus();
     }
     [hm, aw].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } }); });
     /* Screenshots dropped here are held until Create, then opened in the lineup reader. */
@@ -1048,6 +1048,15 @@
       } else if (useDraft(out)) return;
     } catch (e) { toast('Could not read that screenshot'); }
     btn.disabled = false; btn.textContent = 'Read';
+  }
+  /* Screenshots added in the New match pop-up are read straight away; the input pop-up only appears if reading fails. */
+  async function autoRead(shots) {
+    clearShots();
+    imp = { step: 'input', draft: null, shots: shots, text: '' };
+    openModal('Reading lineups', h('div', { class: 'mb reading' }, h('div', { class: 'spin' }), h('div', { text: 'Reading the team sheets\u2026' })));
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+    await readScreenshot({});
+    if (imp.step !== 'review') renderImport();
   }
   function renderImport() {
     if (imp.step === 'input') {
