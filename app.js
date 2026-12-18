@@ -368,8 +368,8 @@
       zone.textContent = '';
       if (!d.shots.length) {
         zone.classList.remove('has');
-        zone.appendChild(h('span', { class: 'dz1', text: 'Click here or drag screenshot into here to import both team lineups (both starting formation and substitutes)' }));
-        zone.appendChild(h('span', { class: 'dz2', text: 'Up to ' + MAX_SHOTS + ' screenshots' }));
+        zone.appendChild(h('span', { class: 'dz1', text: 'Click to import lineups' }));
+        zone.appendChild(h('span', { class: 'dz2', text: 'Or drag screenshots into this window.' }));
         return;
       }
       zone.classList.add('has');
@@ -379,7 +379,7 @@
           h('button', { type: 'button', class: 'shotx', 'aria-label': 'Remove screenshot ' + (i + 1), text: '\u00d7', onclick: function (e) { e.preventDefault(); e.stopPropagation(); URL.revokeObjectURL(sh.url); d.shots.splice(i, 1); drawZone(); } })));
       });
       zone.appendChild(strip);
-      zone.appendChild(h('span', { class: 'dz2', text: d.shots.length + (d.shots.length === 1 ? ' screenshot' : ' screenshots') + ' added' + (d.shots.length < MAX_SHOTS ? ' \u00b7 click or drop to add more' : '') }));
+      zone.appendChild(h('span', { class: 'dz2', text: d.shots.length + (d.shots.length === 1 ? ' screenshot' : ' screenshots') + ' added' + (d.shots.length < MAX_SHOTS ? ' \u00b7 click or drag more in' : '') }));
     }
     function addShots(files) {
       var list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); });
@@ -392,14 +392,19 @@
     fileIn.addEventListener('change', function () { addShots(fileIn.files); fileIn.value = ''; });
     ['dragenter', 'dragover'].forEach(function (ev) { zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove('over'); }); });
-    zone.addEventListener('drop', function (e) { addShots(e.dataTransfer.files); });
+    zone.addEventListener('drop', function (e) { e.stopPropagation(); addShots(e.dataTransfer.files); });
     drawZone();
     var col = function (inp, i, label) { return h('div', null, inp, colorSlider(d.ct[i], label, null, function (t) { d.ct[i] = t; })); };
     openModal('New match', h('div', { class: 'mb sec', style: 'border:0' },
       h('div', { class: 'two', style: 'gap:8px;margin-bottom:12px' }, col(hm, 0, 'Home team colour'), col(aw, 1, 'Away team colour')),
-      compFields(d, null, h('div', null, zone, fileIn, h('div', { class: 'dzlink' }, 'For lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }))))),
+      compFields(d, null, h('div', null, zone, fileIn, h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }))))),
       [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create', onclick: function () { go(); } })]);
     $('modal').style.width = 'min(480px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
+    /* the whole window takes dropped screenshots (set after openModal, which clears old handlers) */
+    var win = $('modal');
+    win.ondragover = function (e) { e.preventDefault(); zone.classList.add('over'); };
+    win.ondragleave = function (e) { if (!win.contains(e.relatedTarget)) zone.classList.remove('over'); };
+    win.ondrop = function (e) { e.preventDefault(); zone.classList.remove('over'); addShots(e.dataTransfer.files); };
     hm.focus();
   }
   function placePop(pop, anchor, center) {
@@ -901,7 +906,7 @@
 
   /* ================= modal + drawer ================= */
   function openModal(title, body, footer) {
-    var m = $('modal'); m.textContent = ''; m.style.width = ''; m.style.overflow = '';
+    var m = $('modal'); m.textContent = ''; m.style.width = ''; m.style.overflow = ''; m.ondragover = m.ondragleave = m.ondrop = null;
     m.appendChild(h('div', { class: 'mh' }, h('h2', { text: title }), h('button', { class: 'btn sm quiet', text: 'Close', onclick: closeModal })));
     m.appendChild(body);
     if (footer) { var f = h('div', { class: 'mf' }); footer.forEach(function (b) { f.appendChild(b); }); m.appendChild(f); }
