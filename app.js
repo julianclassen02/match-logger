@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 38;  /* bump on every push */
+  var APP_VERSION = 39;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -77,6 +77,7 @@
     var s = (S.profile && S.profile.settings) || {};
     return {
       theme: s.theme === 'light' ? 'light' : 'dark',
+      hk: (s.hk && typeof s.hk === 'object') ? s.hk : {},
       hotkeys: !!s.hotkeys,
       keys: Array.isArray(s.keys) ? s.keys : clone(DEFAULT_SETTINGS.keys),
       customTags: Array.isArray(s.customTags) ? s.customTags : [],
@@ -915,7 +916,16 @@
     });
   }
   /* Fixed number hotkeys. Plain numbers work when no box has the cursor; hold Option (Alt) while typing. */
-  var EVENT_KEYS = [['2', 'goal', 'Goal'], ['3', 'own goal', 'Own goal'], ['4', 'red card', 'Red card'], ['5', 'penalty conceded', 'Penalty conceded']];
+  var EVENT_DEFAULTS = { '2': 'goal', '3': 'own goal', '4': 'red card', '5': 'penalty conceded' };
+  function cap1(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  /* Keys 2-5 can be renamed in Settings; the text is the button label and what gets filled into Description. */
+  function eventKeys() {
+    var hk = settings().hk;
+    return ['2', '3', '4', '5'].map(function (n) {
+      var t = String(hk[n] || '').trim() || EVENT_DEFAULTS[n];
+      return [n, t.toLowerCase(), cap1(t)];
+    });
+  }
   function clockKey(kind) {
     var m = match(), step = m && !m.ended_at ? L.nextStep(m.periods || {}, { et: m.has_et, pens: m.has_pens }) : null;
     return step && step.action === kind ? step : null;
@@ -942,7 +952,7 @@
     }
     var peek = peekLabels(m), start = clockKey('start'), end = clockKey('end');
     bar.appendChild(key('1', start ? start.label : peek.start || 'Match over', start ? 'go' : '', !start));
-    EVENT_KEYS.forEach(function (k) { bar.appendChild(key(k[0], k[2])); });
+    eventKeys().forEach(function (k) { bar.appendChild(key(k[0], k[2])); });
     if (!end && canEnd(m)) bar.appendChild(key('6', ui.endArmed ? 'Confirm end' : 'End session', 'endsess' + (ui.endArmed ? ' armed' : '')));
     else bar.appendChild(key('6', end ? end.label : peek.end || 'Half time', end ? 'stop' : '', !end));
   }
@@ -950,7 +960,7 @@
     if (!match()) return;
     var b = document.querySelector('.hkb[data-key="' + n + '"]');
     if (b) { b.classList.add('hit'); setTimeout(function () { b.classList.remove('hit'); }, 180); }
-    var ev = EVENT_KEYS.filter(function (k) { return k[0] === n; })[0];
+    var ev = eventKeys().filter(function (k) { return k[0] === n; })[0];
     if (ev) { fireHotkey(ev[1]); return; }
     if (n === '1' && clockKey('start')) doStep();
     if (n === '6') { if (clockKey('end')) doStep(); else if (canEnd(match())) endSession(); }
@@ -1089,6 +1099,20 @@
     }
     drawTheme();
     d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Appearance' }), thm));
+    var hkSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Edit hotkeys' }));
+    ['2', '3', '4', '5'].forEach(function (n) {
+      var cur = String(settings().hk[n] || '').trim();
+      var inp = h('input', { value: cur || EVENT_DEFAULTS[n], maxlength: '16', 'aria-label': 'Hotkey ' + n, autocomplete: 'off', spellcheck: 'false' });
+      inp.addEventListener('change', function () {
+        var v = inp.value.trim(), hk = Object.assign({}, settings().hk);
+        if (!v || v.toLowerCase() === EVENT_DEFAULTS[n]) { delete hk[n]; inp.value = EVENT_DEFAULTS[n]; } else hk[n] = v;
+        setSettings({ hk: hk }); renderHotbar();
+      });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur(); e.stopPropagation(); });
+      hkSec.appendChild(h('div', { class: 'hkrow' }, h('kbd', { text: n }), inp));
+    });
+    hkSec.appendChild(h('div', { class: 'hint', text: 'Keys 1 and 6 run the match clock and stay fixed. Goals count towards the score by name, so keep \u201cgoal\u201d or \u201cown goal\u201d in those two.' }));
+    d.appendChild(hkSec);
     d.appendChild(h('div', { class: 'ver', text: 'Version ' + APP_VERSION }));
   }
 
