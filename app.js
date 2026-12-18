@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 37;  /* bump on every push */
+  var APP_VERSION = 38;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -762,11 +762,48 @@
         h('div', { class: 'c-tc' + (r.tc == null ? ' none' : ''), text: L.fmtTC(r.tc) }),
         h('div', { class: 'c-min', text: r.min_label }),
         whoCell,
-        h('div', { class: 'desc' }, toneBtn(r), r.what ? h('span', { class: 'tag', text: r.what }) : null),
+        descCell(r),
         evs,
         h('button', { class: 'del', 'aria-label': 'Delete row', text: '\u00d7', onclick: function () { deleteEvent(r); } })));
     });
     ui.flash = null;
+  }
+  /* Click a logged description to edit it: Enter or clicking away saves, Esc cancels. Typed names are matched to the AP's own list and new ones are learned. */
+  function descCell(r) {
+    var cell = h('div', { class: 'desc' });
+    function show() {
+      cell.textContent = '';
+      cell.appendChild(toneBtn(r));
+      cell.appendChild(h('button', { class: 'tag' + (r.what ? '' : ' empty'), title: 'Click to edit', 'aria-label': 'Edit description', text: r.what || 'Add description', onclick: edit }));
+    }
+    function edit() {
+      cell.textContent = '';
+      var inp = h('input', { class: 'dedit', value: r.what || '', 'aria-label': 'Description', autocomplete: 'off', spellcheck: 'false' });
+      var done = false;
+      function finish(save) {
+        if (done) return; done = true;
+        var text = inp.value.trim();
+        if (save && text !== (r.what || '')) {
+          var tags = allTags(), what = text ? L.canonicalTag(text, tags) : '';
+          if (what && !tags.some(function (t) { return L.norm(t.name) === L.norm(what); })) {
+            var st = settings();
+            setSettings({ customTags: st.customTags.concat([what]), removedTags: st.removedTags.filter(function (n) { return L.norm(n) !== L.norm(what); }) });
+          }
+          r.what = what; delete r.tone;
+          queue('events', 'up', r.id, r); writeCache(); renderAll();
+          return;
+        }
+        show();
+      }
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+        e.stopPropagation();
+      });
+      inp.addEventListener('blur', function () { finish(true); });
+      cell.appendChild(toneBtn(r)); cell.appendChild(inp); inp.focus(); inp.select();
+    }
+    show();
+    return cell;
   }
   function evsInput(r) {
     var evs = h('input', { class: 'evs' + (r.evs ? ' has' : ''), value: r.evs, placeholder: '', 'aria-label': 'EVS clip number', inputmode: 'numeric', autocomplete: 'off' });
