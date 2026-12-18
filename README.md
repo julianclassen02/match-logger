@@ -16,7 +16,7 @@ Each row is marked + (positive), − (negative) or neither, worked out from the 
 
 The score sits in the match name at the top left. It counts rows described as a goal for that player's or team's side (an own goal counts for the other side); goals during penalties show as the shoot-out score. Delete or edit the row and the score follows.
 
-Hotkeys (bottom bar): `1` Goal, `2` Own goal, `3` Red card, `4` Penalty conceded fill the description and wait for the name; `5` starts the next period (Kick off, 2nd half, extra time, penalties) and `6` ends it (Half time, Full time, ...). Numbers 1 to 6 are always hotkeys, even while typing a name; only the Clip and Filter boxes take digits (hold Option (Alt) there to use a hotkey). Typing a letter starts a name in Who.
+Hotkeys (bottom bar): `1` starts the next period (Kick off, 2nd half, extra time, penalties) and `6` ends it (Half time, Full time, ...; after the last period `6` is End session). `2` Goal, `3` Own goal, `4` Red card, `5` Penalty conceded fill the description and wait for the name. Numbers 1 to 6 are always hotkeys, even while typing a name; only the Clip and Filter boxes take digits (hold Option (Alt) there to use a hotkey). Typing a letter starts a name in Who.
 
 Delete a session: open the match menu (top left) and click the × beside it, then confirm.
 

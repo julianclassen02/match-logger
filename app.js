@@ -62,7 +62,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 23;  /* bump on every push */
+  var APP_VERSION = 24;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -847,11 +847,12 @@
       var box = $(id); box.textContent = '';
       if (!m) { box.appendChild(h('div', { class: 'ghost' }, h('span', { class: 'dot t' + ti }), h('span', { text: ti ? 'Away lineup' : 'Home lineup' }))); return; }
       var team = t[ti];
-      box.appendChild(h('div', { class: 'sidehead' },
-        h('div', { class: 'tname' }, h('span', { class: 'dot t' + ti }), h('span', { class: 'nm', text: team.name }), team.formation ? h('span', { class: 'form', text: team.formation }) : null),
-        h('button', { class: 'btn sm quiet', text: 'Import', onclick: openImport })));
+      var sc = L.scoreOf(S.events), goals = ti ? sc.a : sc.h, pk = ti ? sc.pa : sc.ph;
+      box.appendChild(h('div', { class: 'bigh ' + (ti ? 'away' : 'home') },
+        h('span', { class: 'dot t' + ti }), h('span', { class: 'nm', text: team.name }),
+        h('span', { class: 'sc' }, String(goals), (sc.ph || sc.pa) ? h('span', { class: 'pk', text: '(' + pk + ')' }) : null)));
       if (ui.loading[m.id] && !team.players.length) { box.appendChild(h('div', { class: 'ghost loading' }, h('span', { class: 'spin sm' }), h('span', { text: 'Reading lineup\u2026' }))); return; }
-      if (!team.players.length) { box.appendChild(h('div', { class: 'noline' }, h('button', { class: 'btn sm', text: 'Import lineups', onclick: openImport }))); return; }
+      if (!team.players.length) { box.appendChild(h('div', { class: 'noline' }, h('button', { class: 'btn sm', text: 'Add lineups in Settings', onclick: openSettings }))); return; }
       var starters = team.players.filter(function (p) { return p.starter; }), bench = team.players.filter(function (p) { return !p.starter; });
       var placed = L.layout(starters), placedSet = placed.map(function (x) { return x.player; });
       var pitch = h('div', { class: 'pitch s' + ti }, h('div', { class: 'mk half' }), h('div', { class: 'mk circle' }), h('div', { class: 'mk box' }), h('div', { class: 'mk six' }));
@@ -877,7 +878,7 @@
     });
   }
   /* Fixed number hotkeys. Plain numbers work when no box has the cursor; hold Option (Alt) while typing. */
-  var EVENT_KEYS = [['1', 'goal', 'Goal'], ['2', 'own goal', 'Own goal'], ['3', 'red card', 'Red card'], ['4', 'penalty conceded', 'Penalty conceded']];
+  var EVENT_KEYS = [['2', 'goal', 'Goal'], ['3', 'own goal', 'Own goal'], ['4', 'red card', 'Red card'], ['5', 'penalty conceded', 'Penalty conceded']];
   function clockKey(kind) {
     var m = match(), step = m && !m.ended_at ? L.nextStep(m.periods || {}, { et: m.has_et, pens: m.has_pens }) : null;
     return step && step.action === kind ? step : null;
@@ -894,26 +895,17 @@
     }
     return { start: start, end: end };
   }
-  /* The header button is key 5: it always offers the next period start (Kick off, 2nd half, ...). */
-  function renderKick(m) {
-    var b = $('kickBtn');
-    b.style.visibility = !m || m.ended_at ? 'hidden' : 'visible';
-    if (!m || m.ended_at) return;
-    var peek = peekLabels(m), start = clockKey('start');
-    $('kickLbl').textContent = start ? start.label : peek.start || 'Match over';
-    b.disabled = !start; b.classList.toggle('go', !!start);
-  }
   function renderHotbar() {
-    var bar = $('hotbar'), m = match(); bar.textContent = ''; renderKick(m);
+    var bar = $('hotbar'), m = match(); bar.textContent = '';
     bar.hidden = !m || !!m.ended_at;
     if (bar.hidden) return;
     function key(n, label, cls, disabled) {
       return h('button', { class: 'hkb' + (cls ? ' ' + cls : ''), 'data-key': n, disabled: !!disabled, title: 'Key ' + n, onclick: function () { runHotkey(n); } },
         h('kbd', { text: n }), h('span', { text: label }));
     }
-    EVENT_KEYS.forEach(function (k) { bar.appendChild(key(k[0], k[2])); });
     var peek = peekLabels(m), start = clockKey('start'), end = clockKey('end');
-    bar.appendChild(key('5', start ? start.label : peek.start || 'Match over', start ? 'go' : '', !start));
+    bar.appendChild(key('1', start ? start.label : peek.start || 'Match over', start ? 'go' : '', !start));
+    EVENT_KEYS.forEach(function (k) { bar.appendChild(key(k[0], k[2])); });
     if (!end && canEnd(m)) bar.appendChild(key('6', ui.endArmed ? 'Confirm end' : 'End session', 'endsess' + (ui.endArmed ? ' armed' : '')));
     else bar.appendChild(key('6', end ? end.label : peek.end || 'Half time', end ? 'stop' : '', !end));
   }
@@ -923,18 +915,16 @@
     if (b) { b.classList.add('hit'); setTimeout(function () { b.classList.remove('hit'); }, 180); }
     var ev = EVENT_KEYS.filter(function (k) { return k[0] === n; })[0];
     if (ev) { fireHotkey(ev[1]); return; }
-    if (n === '5' && clockKey('start')) doStep();
+    if (n === '1' && clockKey('start')) doStep();
     if (n === '6') { if (clockKey('end')) doStep(); else if (canEnd(match())) endSession(); }
   }
   function renderTop() {
     var m = match();
-    $('board').hidden = !m;
     document.querySelector('.composer').hidden = !m || !!m.ended_at;
     if (!m) { document.title = 'Match Logger'; return; }
     var sc = L.scoreOf(S.events), was = m.score || {};
     /* keep the saved score in step with the log so the match list can show it */
     if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
-    $('bHome').textContent = m.home; $('bAway').textContent = m.away; $('bScore').textContent = L.scoreText(sc);
     document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
   }
   function renderAll() { applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
@@ -947,10 +937,32 @@
     if (footer) { var f = h('div', { class: 'mf' }); footer.forEach(function (b) { f.appendChild(b); }); m.appendChild(f); }
     $('modalScrim').hidden = false;
   }
-  function closeModal() { $('modalScrim').hidden = true; clearShots(); }
+  function closeModal() { $('modalScrim').hidden = true; }
 
   function openSettings() { renderSettings(); $('settingsScrim').hidden = false; }
   function closeSettings() { $('settingsScrim').hidden = true; renderAll(); }
+  /* The same click-or-drag box as the New match pop-up. Dropping screenshots here re-reads the lineups for this match. */
+  function bbcLink() {
+    return h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }));
+  }
+  function lineupBox(m) {
+    var file = h('input', { type: 'file', id: 'stFile', accept: 'image/*', multiple: true, hidden: true });
+    var zone = h('label', { class: 'dz', for: 'stFile' },
+      h('span', { class: 'dz1', text: 'Click to import lineups' }), h('span', { class: 'dz2', text: 'Or drag screenshots into this window.' }));
+    function take(files) {
+      var list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); }).slice(0, MAX_SHOTS);
+      if (!list.length) return;
+      var shots = list.map(function (f) { return { url: URL.createObjectURL(f) }; });
+      closeSettings();
+      loadLineups(m, function () { return fetchLineups(shots); }, 'always', function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); });
+    }
+    file.addEventListener('change', function () { take(file.files); file.value = ''; });
+    var win = $('settings');
+    win.ondragover = function (e) { e.preventDefault(); zone.classList.add('over'); };
+    win.ondragleave = function (e) { if (!win.contains(e.relatedTarget)) zone.classList.remove('over'); };
+    win.ondrop = function (e) { e.preventDefault(); zone.classList.remove('over'); take(e.dataTransfer.files); };
+    return h('div', null, zone, file, bbcLink());
+  }
   function renderSettings() {
     var d = $('settings'), st = settings(), m = match(); d.textContent = '';
     d.appendChild(h('div', { class: 'mh' }, h('h2', { text: 'Settings' }), h('button', { class: 'btn sm quiet', text: 'Done', onclick: closeSettings })));
@@ -976,6 +988,7 @@
       d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'This match' }), h('div', { class: 'two', style: 'gap:8px' }, hn, an),
         h('div', { class: 'two', style: 'gap:8px' }, cs(0, 'Home team colour'), cs(1, 'Away team colour')),
         compFields(m, function () { saveMatch(m); }),
+        lineupBox(m),
         h('div', null, twoStep('Delete match', function () {
           S.matches = S.matches.filter(function (x) { return x.id !== m.id; });
           queue('matches', 'del', m.id);
@@ -996,30 +1009,6 @@
 
   /* ================= lineup import ================= */
   var MAX_SHOTS = 4;
-  var imp = { step: 'input', draft: null, shots: [], text: '' };
-  function clearShots() { (imp.shots || []).forEach(function (s) { URL.revokeObjectURL(s.url); }); imp.shots = []; }
-  function openImport() { clearShots(); imp = { step: 'input', draft: null, shots: [], text: '' }; renderImport(); }
-  function addImages(files) {
-    var list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); });
-    if (!list.length) return;
-    var room = MAX_SHOTS - imp.shots.length;
-    if (list.length > room) toast('Up to ' + MAX_SHOTS + ' screenshots');
-    list.slice(0, Math.max(0, room)).forEach(function (f) { imp.shots.push({ blob: f, url: URL.createObjectURL(f) }); });
-    renderImport();
-  }
-  function removeShot(i) { URL.revokeObjectURL(imp.shots[i].url); imp.shots.splice(i, 1); renderImport(); }
-  function useDraft(parsed) {
-    var t = teams();
-    if (!parsed || !parsed.teams || !parsed.teams.some(function (x) { return x.players && x.players.length; })) { toast('No players found'); return false; }
-    imp.draft = [0, 1].map(function (i) {
-      var x = parsed.teams[i] || { name: t[i].name, players: [] };
-      return { name: x.name || t[i].name, formation: String(x.formation || t[i].formation || ''), players: (x.players || []).map(function (p) {
-        var pos = String(p.position || '').toUpperCase();
-        return { number: p.number == null ? '' : String(p.number), name: String(p.name || ''), starter: p.starter !== false, position: L.POSITIONS.indexOf(pos) >= 0 ? pos : '' };
-      }) };
-    });
-    imp.step = 'review'; renderImport(); return true;
-  }
   function shrink(shot) {
     return new Promise(function (res, rej) {
       var img = new Image();
@@ -1045,12 +1034,27 @@
     var c = e && e.message;
     return c === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : c === 'rate_limited' ? 'Busy, try again in a moment' : 'Could not read that screenshot';
   }
-  /* Puts read lineups on a match. Team names only change when asked (import) or when the AP left them blank (new match). */
+  /* Puts read lineups on a match. Only teams that actually came back with players are replaced; the other side is left alone.
+     A single team goes to the side whose name matches, otherwise to its own position (first = home). */
   function applyLineups(m, lu, nameMode) {
-    var old = Array.isArray(m.lineups) ? m.lineups : [];
-    m.lineups = lu.map(function (t, i) { return { ct: old[i] && old[i].ct, formation: t.formation, players: t.players }; });
-    if (nameMode === 'always' || nameMode && nameMode.blankHome) m.home = lu[0].name || m.home;
-    if (nameMode === 'always' || nameMode && nameMode.blankAway) m.away = lu[1].name || m.away;
+    m.lineups = Array.isArray(m.lineups) ? m.lineups : [{ players: [] }, { players: [] }];
+    var old = m.lineups;
+    var full = lu.filter(function (t) { return t.players.length; });
+    function slotByName(name) {
+      var n = L.norm(name || ''), hm = L.norm(m.home), aw = L.norm(m.away);
+      if (!n) return -1;
+      if (hm && (n.indexOf(hm) >= 0 || hm.indexOf(n) >= 0)) return 0;
+      if (aw && (n.indexOf(aw) >= 0 || aw.indexOf(n) >= 0)) return 1;
+      return -1;
+    }
+    lu.forEach(function (t, i) {
+      if (!t.players.length) return;
+      var slot = full.length === 1 ? (slotByName(t.name) >= 0 ? slotByName(t.name) : i) : i;
+      var cur = old[slot] || { players: [] };
+      m.lineups[slot] = { ct: cur.ct, formation: t.formation, players: t.players };
+      var rename = nameMode === 'always' || (nameMode && (slot ? nameMode.blankAway : nameMode.blankHome));
+      if (rename && t.name) { if (slot) m.away = t.name; else m.home = t.name; }
+    });
     saveMatch(m);
   }
   /* Reads in the background; the lineup panels show a loading state until it lands. src: {shots} or {parsed} or {promiseOf: fn returning parsed}. */
@@ -1063,15 +1067,6 @@
     delete ui.loading[m.id]; if (cleanup) cleanup();
     if (S.matchId === m.id) renderAll();
   }
-  async function readScreenshot(btn) {
-    if (!imp.shots.length) return;
-    btn.disabled = true; btn.textContent = 'Reading\u2026';
-    try {
-      var out = await fetchLineups(imp.shots);
-      if (useDraft(out)) return;
-    } catch (e) { toast(readErrorText(e)); }
-    btn.disabled = false; btn.textContent = 'Read';
-  }
   /* Parsed reader output to the stored shape: [{name, formation, players:[{number,name,starter,position}]}] x2, or null if no players. */
   function lineupsFromParsed(parsed) {
     if (!parsed || !parsed.teams || !parsed.teams.some(function (x) { return x.players && x.players.length; })) return null;
@@ -1083,98 +1078,14 @@
       }) };
     });
   }
-  function renderImport() {
-    if (imp.step === 'input') {
-      var ta = h('textarea', { class: 'ta', placeholder: 'Paste the team sheet', 'aria-label': 'Team sheet text', spellcheck: 'false' });
-      ta.value = imp.text; ta.addEventListener('input', function () { imp.text = ta.value; });
-      var file = h('input', { type: 'file', accept: 'image/*', multiple: true, id: 'impFile', style: 'position:absolute;left:-9999px' });
-      file.addEventListener('change', function () { addImages(file.files); file.value = ''; });
-      var drop;
-      if (!imp.shots.length) {
-        drop = h('label', { class: 'drop', for: 'impFile' }, h('span', { text: 'Drop, paste or choose screenshots (up to ' + MAX_SHOTS + ')' }));
-      } else {
-        drop = h('div', { class: 'drop shots' });
-        imp.shots.forEach(function (s, i) {
-          drop.appendChild(h('div', { class: 'shot' }, h('img', { src: s.url, alt: 'Screenshot ' + (i + 1) }),
-            h('button', { class: 'shotx', 'aria-label': 'Remove screenshot ' + (i + 1), text: '\u00d7', onclick: function () { removeShot(i); } })));
-        });
-        if (imp.shots.length < MAX_SHOTS) drop.appendChild(h('label', { class: 'shot add', for: 'impFile', text: '+ Add' }));
-      }
-      ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
-      ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
-      drop.addEventListener('drop', function (e) { addImages(e.dataTransfer.files); });
-      var readBtn = h('button', { class: 'btn primary', text: 'Read' });
-      readBtn.addEventListener('click', function () {
-        var m = match(); if (!m) return;
-        if (imp.shots.length) {
-          /* copies, because closing this pop-up releases its screenshot links */
-          var shots = imp.shots.map(function (x) { return { blob: x.blob, url: URL.createObjectURL(x.blob) }; });
-          closeModal();
-          loadLineups(m, function () { return fetchLineups(shots); }, 'always', function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); });
-        } else if (ta.value.trim()) {
-          var parsed = L.parseLineup(ta.value); closeModal();
-          loadLineups(m, function () { return Promise.resolve(parsed); }, 'always');
-        } else toast('Paste the team sheet or add a screenshot');
-      });
-      openModal('Import lineups', h('div', { class: 'mb' }, h('div', { class: 'two' }, ta, h('div', null, drop, file))),
-        [readBtn]);
-      setTimeout(function () { ta.focus(); }, 0);
-      return;
-    }
-    var cols = h('div', { class: 'two' });
-    imp.draft.forEach(function (t, ti) {
-      var col = h('div');
-      var nm = h('input', { value: t.name, 'aria-label': 'Team name', style: 'height:36px;padding:0 10px;flex:1;min-width:0;font-weight:600;margin-bottom:8px' });
-      nm.addEventListener('input', function () { t.name = nm.value; });
-      var fm = h('input', { value: t.formation, 'aria-label': 'Formation', placeholder: '4-3-3', class: 'mono', style: 'height:36px;padding:0 8px;width:84px;margin-bottom:8px' });
-      fm.addEventListener('input', function () { t.formation = fm.value.trim(); });
-      col.appendChild(h('div', { style: 'display:flex;align-items:center;gap:8px' }, h('span', { class: 'dot t' + ti }), nm, fm));
-      var list = h('div');
-      (function draw() {
-        list.textContent = '';
-        t.players.forEach(function (p, pi) {
-          var no = h('input', { value: p.number, inputmode: 'numeric', 'aria-label': 'Shirt number', class: 'mono' });
-          var na = h('input', { value: p.name, 'aria-label': 'Player name' });
-          var st = h('select', { 'aria-label': 'Position or bench' });
-          L.POSITIONS.forEach(function (x) { st.appendChild(h('option', { value: x, text: x })); });
-          st.appendChild(h('option', { value: 'XI', text: 'Starting' })); st.appendChild(h('option', { value: 'BENCH', text: 'Bench' }));
-          st.value = !p.starter ? 'BENCH' : p.position || 'XI';
-          no.addEventListener('input', function () { p.number = no.value.replace(/\D/g, ''); });
-          na.addEventListener('input', function () { p.name = na.value; });
-          st.addEventListener('change', function () { p.starter = st.value !== 'BENCH'; p.position = L.POSITIONS.indexOf(st.value) >= 0 ? st.value : ''; });
-          list.appendChild(h('div', { class: 'rt' }, no, na, st, h('button', { class: 'del', 'aria-label': 'Remove player', text: '\u00d7', onclick: function () { t.players.splice(pi, 1); draw(); } })));
-        });
-        list.appendChild(h('button', { class: 'btn sm quiet', text: '+ Player', onclick: function () { t.players.push({ number: '', name: '', starter: false }); draw(); } }));
-      })();
-      col.appendChild(list); cols.appendChild(col);
-    });
-    openModal('Check lineups', h('div', { class: 'mb' }, cols), [
-      h('button', { class: 'btn quiet', text: 'Back', onclick: function () { imp.step = 'input'; renderImport(); } }),
-      h('button', { class: 'btn primary', text: 'Save', onclick: function () {
-        var m = match(); if (!m) return;
-        var oldLu = Array.isArray(m.lineups) ? m.lineups : [];
-        m.lineups = imp.draft.map(function (t, ti) {
-          return { ct: oldLu[ti] && oldLu[ti].ct, formation: t.formation || '', players: t.players.filter(function (p) { return p.name.trim(); }).map(function (p) { return { number: Number(p.number) || 0, name: p.name.trim(), starter: p.starter, position: p.starter ? p.position || '' : '' }; }) };
-        });
-        m.home = imp.draft[0].name.trim() || m.home; m.away = imp.draft[1].name.trim() || m.away;
-        saveMatch(m); closeModal(); renderAll(); whoInp.focus();
-      } })]);
-  }
-
   /* ================= global wiring ================= */
   function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden; }
   function bindGlobal() {
     $('authForm').addEventListener('submit', submitAuth);
     $('settingsBtn').addEventListener('click', openSettings);
-    $('kickBtn').addEventListener('click', function () { runHotkey('5'); });
     $('settingsScrim').addEventListener('mousedown', function (e) { if (e.target === $('settingsScrim')) closeSettings(); });
     $('modalScrim').addEventListener('mousedown', function (e) { if (e.target === $('modalScrim')) closeModal(); });
     $('search').addEventListener('input', renderLog);
-    document.addEventListener('paste', function (e) {
-      if ($('modalScrim').hidden || imp.step !== 'input') return;
-      var f = e.clipboardData && e.clipboardData.files;
-      if (f && f.length && /^image\//.test(f[0].type)) { e.preventDefault(); addImages(f); }
-    });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (!$('modalScrim').hidden) { closeModal(); return; }
