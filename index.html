@@ -129,7 +129,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .lr{display:grid;grid-template-columns:var(--cols);gap:8px;align-items:center;min-height:46px;padding:0 16px;border-bottom:1px solid var(--rowline)}
 .lr:hover{background:var(--rowhov)}
 .lh{display:grid;grid-template-columns:var(--cols);gap:8px;align-items:center;height:30px;padding:0 16px;position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.lh .r{text-align:right;padding-right:8px}
+.lh .r{text-align:left;padding-left:13px}
 .lr.new{animation:flash 1.2s ease-out}
 @keyframes flash{from{background:var(--accent-bg)}to{background:transparent}}
 .lr .c-tc{font:500 15px var(--mono);color:var(--accent)}
@@ -159,7 +159,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .chip.pos[aria-pressed="true"]{border-color:var(--posbd);background:var(--posbg);color:var(--poscol)}
 .chip.neg[aria-pressed="true"]{border-color:var(--negbd);background:var(--negbg);color:var(--negcol)}
 .chip.pos[aria-pressed="true"] b,.chip.neg[aria-pressed="true"] b{color:inherit}
-.evs{height:32px;width:100%;padding:0 8px;text-align:right;font:500 15px var(--mono);background:none;border-color:transparent}
+.evs{height:32px;width:100%;padding:0 12px;text-align:left;font:500 15px var(--mono);background:none;border-color:transparent}
 .evs:hover{border-color:var(--line)}
 .evs:focus{background:var(--raise)}
 .evs.has{color:var(--ok)}
@@ -309,7 +309,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .tag:hover{background:var(--line2)}
 .tag.empty{color:var(--faint);font-weight:400}
 .dedit{flex:1;min-width:0;height:30px;padding:0 9px;background:var(--raise);border:1px solid var(--accent);border-radius:5px;outline:0}
-.composer #evs{text-align:right;padding:0 8px}
 .hkrow{display:flex;align-items:center;gap:10px;margin-top:8px}
 .hkrow kbd{flex:none;font:700 13px var(--mono);width:28px;height:28px;display:grid;place-items:center;border-radius:5px;background:var(--bg);border:1px solid var(--line2);color:var(--muted)}
 .hint{margin-top:10px;font-size:12px;line-height:1.4;color:var(--muted)}
@@ -370,8 +369,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218233624"></script>
-<script src="logic.js?v=20261218233624"></script>
-<script src="app.js?v=20261218233624"></script>
+<script src="config.js?v=20261218234021"></script>
+<script src="logic.js?v=20261218234021"></script>
+<script src="app.js?v=20261218234021"></script>
 </body>
 </html>
