@@ -162,6 +162,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .drop{border:1.5px dashed var(--line2);border-radius:8px;min-height:220px;display:grid;place-items:center;text-align:center;padding:14px;color:var(--muted)}
 .drop.over{border-color:var(--accent);color:var(--text)}
 .drop img{max-width:100%;max-height:200px;border-radius:6px}
+.drop.shots{display:grid;grid-template-columns:1fr 1fr;gap:8px;place-items:stretch;padding:8px;align-content:start}
+.shot{position:relative;height:100px;border-radius:6px;overflow:hidden;background:var(--raise)}
+.shot img{width:100%;height:100%;max-height:none;object-fit:cover;object-position:top;border-radius:0}
+.shot.add{display:grid;place-items:center;border:1px dashed var(--line2);color:var(--muted);cursor:pointer;background:none}
+.shot.add:hover{color:var(--text);border-color:var(--accent)}
+.shotx{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;background:#000c;color:#fff;font-size:15px;line-height:1}
 .mf{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
 .rt{display:grid;grid-template-columns:48px 1fr 92px 28px;gap:6px;margin-bottom:4px}
 .rt input,.rt select{height:32px;padding:0 8px}

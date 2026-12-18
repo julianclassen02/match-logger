@@ -605,7 +605,7 @@
     if (footer) { var f = h('div', { class: 'mf' }); footer.forEach(function (b) { f.appendChild(b); }); m.appendChild(f); }
     $('modalScrim').hidden = false;
   }
-  function closeModal() { $('modalScrim').hidden = true; if (imp.url) { URL.revokeObjectURL(imp.url); imp.url = null; } }
+  function closeModal() { $('modalScrim').hidden = true; clearShots(); }
 
   function openSettings() { renderSettings(); $('settingsScrim').hidden = false; }
   function closeSettings() { $('settingsScrim').hidden = true; renderAll(); }
@@ -686,13 +686,19 @@
   }
 
   /* ================= lineup import ================= */
-  var imp = { step: 'input', draft: null, blob: null, url: null, text: '' };
-  function openImport() { imp = { step: 'input', draft: null, blob: null, url: null, text: '' }; renderImport(); }
-  function setImage(file) {
-    if (!file || !/^image\//.test(file.type)) return;
-    if (imp.url) URL.revokeObjectURL(imp.url);
-    imp.blob = file; imp.url = URL.createObjectURL(file); renderImport();
+  var MAX_SHOTS = 4;
+  var imp = { step: 'input', draft: null, shots: [], text: '' };
+  function clearShots() { (imp.shots || []).forEach(function (s) { URL.revokeObjectURL(s.url); }); imp.shots = []; }
+  function openImport() { clearShots(); imp = { step: 'input', draft: null, shots: [], text: '' }; renderImport(); }
+  function addImages(files) {
+    var list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); });
+    if (!list.length) return;
+    var room = MAX_SHOTS - imp.shots.length;
+    if (list.length > room) toast('Up to ' + MAX_SHOTS + ' screenshots');
+    list.slice(0, Math.max(0, room)).forEach(function (f) { imp.shots.push({ blob: f, url: URL.createObjectURL(f) }); });
+    renderImport();
   }
+  function removeShot(i) { URL.revokeObjectURL(imp.shots[i].url); imp.shots.splice(i, 1); renderImport(); }
   function useDraft(parsed) {
     var t = teams();
     if (!parsed || !parsed.teams || !parsed.teams.some(function (x) { return x.players && x.players.length; })) { toast('No players found'); return false; }
@@ -702,7 +708,7 @@
     });
     imp.step = 'review'; renderImport(); return true;
   }
-  function shrink(blob) {
+  function shrink(shot) {
     return new Promise(function (res, rej) {
       var img = new Image();
       img.onload = function () {
@@ -711,15 +717,15 @@
         var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
         res(c.toDataURL('image/jpeg', 0.88).split(',')[1]);
       };
-      img.onerror = rej; img.src = imp.url;
+      img.onerror = rej; img.src = shot.url;
     });
   }
   async function readScreenshot(btn) {
-    if (!imp.blob) return;
+    if (!imp.shots.length) return;
     btn.disabled = true; btn.textContent = 'Reading\u2026';
     try {
-      var data = await shrink(imp.blob);
-      var r = await sb.functions.invoke('read-lineup', { body: { image: data, type: 'image/jpeg' } });
+      var images = await Promise.all(imp.shots.map(shrink));
+      var r = await sb.functions.invoke('read-lineup', { body: { images: images, type: 'image/jpeg' } });
       var out = r.data;
       if (r.error) {
         try { out = await r.error.context.json(); } catch (e) { out = { error: 'failed' }; }
@@ -728,22 +734,32 @@
         toast(out.error === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : out.error === 'rate_limited' ? 'Busy, try again in a moment' : 'Could not read that screenshot');
       } else if (useDraft(out)) return;
     } catch (e) { toast('Could not read that screenshot'); }
-    btn.disabled = false; btn.textContent = 'Read screenshot';
+    btn.disabled = false; btn.textContent = imp.shots.length > 1 ? 'Read screenshots' : 'Read screenshot';
   }
   function renderImport() {
     if (imp.step === 'input') {
       var ta = h('textarea', { class: 'ta', placeholder: 'Paste the team sheet', 'aria-label': 'Team sheet text', spellcheck: 'false' });
       ta.value = imp.text; ta.addEventListener('input', function () { imp.text = ta.value; });
-      var file = h('input', { type: 'file', accept: 'image/*', id: 'impFile', style: 'position:absolute;left:-9999px' });
-      file.addEventListener('change', function () { setImage(file.files[0]); });
-      var drop = h('label', { class: 'drop', for: 'impFile' }, imp.url ? h('img', { src: imp.url, alt: 'Team sheet screenshot' }) : h('span', { text: 'Drop, paste or choose a screenshot' }));
+      var file = h('input', { type: 'file', accept: 'image/*', multiple: true, id: 'impFile', style: 'position:absolute;left:-9999px' });
+      file.addEventListener('change', function () { addImages(file.files); file.value = ''; });
+      var drop;
+      if (!imp.shots.length) {
+        drop = h('label', { class: 'drop', for: 'impFile' }, h('span', { text: 'Drop, paste or choose screenshots (up to ' + MAX_SHOTS + ')' }));
+      } else {
+        drop = h('div', { class: 'drop shots' });
+        imp.shots.forEach(function (s, i) {
+          drop.appendChild(h('div', { class: 'shot' }, h('img', { src: s.url, alt: 'Screenshot ' + (i + 1) }),
+            h('button', { class: 'shotx', 'aria-label': 'Remove screenshot ' + (i + 1), text: '\u00d7', onclick: function () { removeShot(i); } })));
+        });
+        if (imp.shots.length < MAX_SHOTS) drop.appendChild(h('label', { class: 'shot add', for: 'impFile', text: '+ Add' }));
+      }
       ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
       ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
-      drop.addEventListener('drop', function (e) { setImage(e.dataTransfer.files[0]); });
-      var readImg = h('button', { class: 'btn', text: 'Read screenshot', disabled: !imp.blob });
+      drop.addEventListener('drop', function (e) { addImages(e.dataTransfer.files); });
+      var readImg = h('button', { class: imp.shots.length ? 'btn primary' : 'btn', text: imp.shots.length > 1 ? 'Read screenshots' : 'Read screenshot', disabled: !imp.shots.length });
       readImg.addEventListener('click', function () { readScreenshot(readImg); });
       openModal('Import lineups', h('div', { class: 'mb' }, h('div', { class: 'two' }, ta, h('div', null, drop, file))),
-        [readImg, h('button', { class: 'btn primary', text: 'Read text', onclick: function () { useDraft(L.parseLineup(ta.value)); } })]);
+        [readImg, h('button', { class: imp.shots.length ? 'btn' : 'btn primary', text: 'Read text', onclick: function () { useDraft(L.parseLineup(ta.value)); } })]);
       setTimeout(function () { ta.focus(); }, 0);
       return;
     }
@@ -797,7 +813,7 @@
     document.addEventListener('paste', function (e) {
       if ($('modalScrim').hidden || imp.step !== 'input') return;
       var f = e.clipboardData && e.clipboardData.files;
-      if (f && f.length && /^image\//.test(f[0].type)) { e.preventDefault(); setImage(f[0]); }
+      if (f && f.length && /^image\//.test(f[0].type)) { e.preventDefault(); addImages(f); }
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
