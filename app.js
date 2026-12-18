@@ -256,12 +256,12 @@
   ];
   /* ================= team colours ================= */
   /* One number per team (0 to 1) along a track: black, then every hue, then white. Stored as lineups[i].ct. */
-  var HUE_MAX = 350, CT_LO = 0.1, CT_HI = 0.9, CT_L = 58;
+  var HUE_MAX = 350, CT_LO = 0.1, CT_HI = 0.9, CT_L = 62, CT_S = 58;
   function ctColor(t) {
     t = Math.max(0, Math.min(1, t));
-    if (t < CT_LO) return 'hsl(0,100%,' + (CT_L * t / CT_LO).toFixed(1) + '%)';
-    if (t > CT_HI) return 'hsl(' + HUE_MAX + ',100%,' + (CT_L + (100 - CT_L) * (t - CT_HI) / (1 - CT_HI)).toFixed(1) + '%)';
-    return 'hsl(' + ((t - CT_LO) / (CT_HI - CT_LO) * HUE_MAX).toFixed(1) + ',100%,' + CT_L + '%)';
+    if (t < CT_LO) return 'hsl(0,' + CT_S + '%,' + (CT_L * t / CT_LO).toFixed(1) + '%)';
+    if (t > CT_HI) return 'hsl(' + HUE_MAX + ',' + CT_S + '%,' + (CT_L + (100 - CT_L) * (t - CT_HI) / (1 - CT_HI)).toFixed(1) + '%)';
+    return 'hsl(' + ((t - CT_LO) / (CT_HI - CT_LO) * HUE_MAX).toFixed(1) + ',' + CT_S + '%,' + CT_L + '%)';
   }
   function ctFromHue(hue) { return CT_LO + hue / HUE_MAX * (CT_HI - CT_LO); }
   var DEF_CT = [ctFromHue(205), ctFromHue(348)];
@@ -343,8 +343,8 @@
     return h('div', { style: 'display:grid;gap:10px' }, h('div', { class: 'cfield' }, inp, menuEl),
       h('div', { class: 'checks cbar' },
         h('label', { for: 'cEt' }, et, 'Extra time'),
-        h('label', { for: 'cPens' }, pens, 'Penalties'),
-        extra || null));
+        h('label', { for: 'cPens' }, pens, 'Penalties')),
+      extra || null);
   }
   function newMatch(d) {
     var m = { id: uuid(), user_id: S.uid, home: d.home || 'Home', away: d.away || 'Away', competition: d.competition || '', has_et: !!d.has_et, has_pens: !!d.has_pens,
@@ -352,20 +352,52 @@
     S.matches.unshift(m); saveMatch(m); switchMatch(m.id);
   }
   function openNewMatch() {
-    var d = { competition: '', has_et: false, has_pens: false, ct: DEF_CT.slice() };
+    var d = { competition: '', has_et: false, has_pens: false, ct: DEF_CT.slice(), shots: [] };
     var hm = h('input', { id: 'nmHome', placeholder: 'Home team', autocomplete: 'off' });
     var aw = h('input', { id: 'nmAway', placeholder: 'Away team', autocomplete: 'off' });
-    function go(importAfter) {
+    function go() {
       if (!d.competition) { toast('Enter the competition'); return; }
       d.home = hm.value.trim(); d.away = aw.value.trim(); newMatch(d); closeModal();
-      if (importAfter === true) openImport(); else $('who').focus();
+      if (d.shots.length) { openImport(); imp.shots = d.shots; renderImport(); } else $('who').focus();
     }
     [hm, aw].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } }); });
-    var impBtn = h('button', { class: 'btn sm', id: 'nmImport', text: 'Import lineups', onclick: function () { go(true); } });
+    /* Screenshots dropped here are held until Create, then opened in the lineup reader. */
+    var zone = h('label', { class: 'dz', for: 'nmFile' });
+    var fileIn = h('input', { type: 'file', id: 'nmFile', accept: 'image/*', multiple: true, hidden: true });
+    function drawZone() {
+      zone.textContent = '';
+      if (!d.shots.length) {
+        zone.classList.remove('has');
+        zone.appendChild(h('span', { class: 'dz1', text: 'Drag lineup screenshots here, or click to choose' }));
+        zone.appendChild(h('span', { class: 'dz2', text: 'Up to ' + MAX_SHOTS + ' images. They open for reading as soon as the match is created.' }));
+        return;
+      }
+      zone.classList.add('has');
+      var strip = h('span', { class: 'dzs' });
+      d.shots.forEach(function (sh, i) {
+        strip.appendChild(h('span', { class: 'dzt' }, h('img', { src: sh.url, alt: 'Screenshot ' + (i + 1) }),
+          h('button', { type: 'button', class: 'shotx', 'aria-label': 'Remove screenshot ' + (i + 1), text: '\u00d7', onclick: function (e) { e.preventDefault(); e.stopPropagation(); URL.revokeObjectURL(sh.url); d.shots.splice(i, 1); drawZone(); } })));
+      });
+      zone.appendChild(strip);
+      zone.appendChild(h('span', { class: 'dz2', text: d.shots.length + (d.shots.length === 1 ? ' screenshot' : ' screenshots') + ' added' + (d.shots.length < MAX_SHOTS ? ' \u00b7 click or drop to add more' : '') }));
+    }
+    function addShots(files) {
+      var list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); });
+      if (!list.length) return;
+      var room = MAX_SHOTS - d.shots.length;
+      if (list.length > room) toast('Up to ' + MAX_SHOTS + ' screenshots');
+      list.slice(0, Math.max(0, room)).forEach(function (f) { d.shots.push({ blob: f, url: URL.createObjectURL(f) }); });
+      drawZone();
+    }
+    fileIn.addEventListener('change', function () { addShots(fileIn.files); fileIn.value = ''; });
+    ['dragenter', 'dragover'].forEach(function (ev) { zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove('over'); }); });
+    zone.addEventListener('drop', function (e) { addShots(e.dataTransfer.files); });
+    drawZone();
     var col = function (inp, i, label) { return h('div', null, inp, colorSlider(d.ct[i], label, null, function (t) { d.ct[i] = t; })); };
     openModal('New match', h('div', { class: 'mb sec', style: 'border:0' },
       h('div', { class: 'two', style: 'gap:8px;margin-bottom:12px' }, col(hm, 0, 'Home team colour'), col(aw, 1, 'Away team colour')),
-      compFields(d, null, impBtn)),
+      compFields(d, null, h('div', null, zone, fileIn))),
       [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create', onclick: function () { go(); } })]);
     $('modal').style.width = 'min(480px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
     hm.focus();
