@@ -63,6 +63,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .stepbtn.start{background:var(--go);color:#04140c}
 .stepbtn.end{background:var(--accent);color:var(--accent-ink)}
 .stepbtn:hover{filter:brightness(1.1)}
+.stepbtn.endsess{background:none;border:1px solid var(--bad);color:var(--bad)}
+.stepbtn.endsess[data-armed]{background:var(--bad);color:#1a0505}
 .undo{color:var(--muted);font-size:12px}
 .undo:hover{color:var(--text)}
 .tc{font:600 26px/1 var(--mono);color:var(--accent);letter-spacing:.01em}
@@ -247,6 +249,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
     <div class="clock">
       <div class="read"><span class="tc" id="tcNow">--:--:--:--</span><span class="min" id="minNow"></span><span class="per" id="perNow"></span></div>
       <button class="stepbtn start" id="stepBtn" hidden>Kick off</button>
+      <button class="stepbtn endsess" id="endBtn" hidden>End session</button>
     </div>
     <input class="search" id="search" type="search" placeholder="Filter" aria-label="Filter the log" autocomplete="off">
     <span class="sync" id="sync" title="Saved"></span>
@@ -280,8 +283,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218203418"></script>
-<script src="logic.js?v=20261218203418"></script>
-<script src="app.js?v=20261218203418"></script>
+<script src="config.js?v=20261218210247"></script>
+<script src="logic.js?v=20261218210247"></script>
+<script src="app.js?v=20261218210247"></script>
 </body>
 </html>

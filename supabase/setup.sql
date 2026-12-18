@@ -76,3 +76,6 @@ alter table public.events add constraint events_kind_check check (kind in ('play
 
 -- added later: positive / negative per row (null = worked out from the description)
 alter table public.events add column tone text check (tone in ('pos','neg','none'));
+
+-- added later: when the AP ended the session
+alter table public.matches add column ended_at timestamptz;

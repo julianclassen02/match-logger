@@ -110,7 +110,7 @@
   }
   function saveMatch(m) {
     m.updated_at = new Date().toISOString();
-    queue('matches', 'up', m.id, { id: m.id, user_id: S.uid, home: m.home, away: m.away, competition: m.competition || '', has_et: !!m.has_et, has_pens: !!m.has_pens, tc_offset_min: m.tc_offset_min || 0, lineups: m.lineups, periods: m.periods, created_at: m.created_at, updated_at: m.updated_at });
+    queue('matches', 'up', m.id, { id: m.id, user_id: S.uid, home: m.home, away: m.away, competition: m.competition || '', has_et: !!m.has_et, has_pens: !!m.has_pens, tc_offset_min: m.tc_offset_min || 0, ended_at: m.ended_at || null, lineups: m.lineups, periods: m.periods, created_at: m.created_at, updated_at: m.updated_at });
     writeCache();
   }
 
@@ -200,7 +200,7 @@
     var c = readCache();
     S.profile = c.profile || { id: S.uid, display_name: '', broadcaster: '', settings: {} };
     S.matches = c.matches || [];
-    S.matchId = c.matchId && S.matches.some(function (m) { return m.id === c.matchId; }) ? c.matchId : (S.matches[0] && S.matches[0].id) || null;
+    S.matchId = c.matchId && S.matches.some(function (m) { return m.id === c.matchId; }) ? c.matchId : 'matchId' in c ? null : (S.matches[0] && S.matches[0].id) || null;
     S.events = (c.events && c.events[S.matchId]) || [];
     renderAll(); $('who').focus();
     flush();
@@ -223,7 +223,7 @@
         var list = m.data.filter(function (x) { return !pm.del[x.id]; }).map(function (x) { return pm.up[x.id] ? local[x.id] || x : x; });
         S.matches.forEach(function (x) { if (pm.up[x.id] && !list.some(function (y) { return y.id === x.id; })) list.unshift(x); });
         S.matches = list.sort(function (a, b) { return b.created_at.localeCompare(a.created_at); });
-        if (!S.matches.some(function (x) { return x.id === S.matchId; })) S.matchId = S.matches[0] ? S.matches[0].id : null;
+        if (S.matchId && !S.matches.some(function (x) { return x.id === S.matchId; })) S.matchId = null;
       }
       await pullEvents();
       writeCache(); renderAll(); tick();
@@ -309,7 +309,7 @@
     var list = h('div', { class: 'mlist' });
     S.matches.forEach(function (m) {
       list.appendChild(h('button', { class: 'mrow' + (m.id === S.matchId ? ' on' : ''), onclick: function () { closePops(); switchMatch(m.id); $('who').focus(); } },
-        h('span', { text: m.home + ' v ' + m.away }), h('span', { class: 'd', text: [m.competition, fmtDate(m.created_at)].filter(Boolean).join(' \u00b7 ') })));
+        h('span', { text: m.home + ' v ' + m.away }), h('span', { class: 'd', text: [m.competition, fmtDate(m.created_at), m.ended_at ? 'Ended' : 'In progress'].filter(Boolean).join(' \u00b7 ') })));
     });
     pop.appendChild(list);
     pop.appendChild(h('div', { style: 'padding:6px 4px 2px' }, h('button', { class: 'btn sm', text: 'New match', onclick: function () { closePops(); openNewMatch(); } })));
@@ -325,12 +325,30 @@
     $('minNow').textContent = st.minVal == null ? '' : st.minLabel;
     $('perNow').textContent = m ? L.statusLabel(m.periods || {}) : '';
   }
+  function canEnd(m) {
+    var p = (m && m.periods) || {}, cur = L.currentPeriodKey(p);
+    return !!m && !m.ended_at && (cur === 'p' || ((cur === 'h2' || cur === 'e2') && p[cur].ended));
+  }
   function renderStep() {
-    var m = match(), b = $('stepBtn'), step = m ? L.nextStep(m.periods || {}, { et: m.has_et, pens: m.has_pens }) : null;
+    var m = match(), b = $('stepBtn'), e = $('endBtn'), step = m && !m.ended_at ? L.nextStep(m.periods || {}, { et: m.has_et, pens: m.has_pens }) : null;
     b.hidden = !step;
-    if (!step) return;
-    b.textContent = step.label;
-    b.className = 'stepbtn ' + (step.action === 'start' ? 'start' : 'end');
+    if (step) { b.textContent = step.label; b.className = 'stepbtn ' + (step.action === 'start' ? 'start' : 'end'); }
+    e.hidden = !canEnd(m);
+    if (e.hidden) { delete e.dataset.armed; e.textContent = 'End session'; }
+  }
+  function endSession() {
+    var e = $('endBtn'), m = match();
+    if (!canEnd(m)) return;
+    if (!e.dataset.armed) {
+      e.dataset.armed = '1'; e.textContent = 'Confirm end';
+      setTimeout(function () { if (e.dataset.armed) { delete e.dataset.armed; e.textContent = 'End session'; } }, 4000);
+      return;
+    }
+    delete e.dataset.armed; e.textContent = 'End session';
+    m.ended_at = new Date().toISOString(); saveMatch(m); flush();
+    var id = m.id;
+    switchMatch(null);
+    toast(m.home + ' v ' + m.away + ' saved to your matches', 'Undo', function () { m.ended_at = null; saveMatch(m); switchMatch(id); });
   }
   function addMarker(m, label, key, isEnd, st) {
     var ev = {
@@ -935,6 +953,7 @@
     $('authForm').addEventListener('submit', submitAuth);
     $('matchBtn').addEventListener('click', function (e) { e.stopPropagation(); if ($('matchPop').hidden) { closePops(); openMatchPop(); } else closePops(); });
     $('stepBtn').addEventListener('click', doStep);
+    $('endBtn').addEventListener('click', endSession);
     document.addEventListener('mousedown', function (e) { if (!e.target.closest('.pop') && !e.target.closest('#matchBtn')) closePops(); });
     $('settingsBtn').addEventListener('click', openSettings);
     $('settingsScrim').addEventListener('mousedown', function (e) { if (e.target === $('settingsScrim')) closeSettings(); });
