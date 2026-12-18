@@ -217,7 +217,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .cbar{align-items:center}
 .dz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:132px;padding:12px 16px;border:1.5px dashed var(--line2);border-radius:10px;color:var(--muted);text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
 .dz:hover,.dz.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent);color:var(--text)}
-.dz .dz1{font-size:15px;font-weight:500}
+.dzlink{margin-top:8px;font-size:13px;color:var(--muted)}
+.dzlink a{color:var(--accent);text-decoration:none}
+.dzlink a:hover{text-decoration:underline}
+.dz .dz1{max-width:360px;line-height:1.35;font-size:15px;font-weight:500}
 .dz .dz2{font-size:12px;color:var(--faint)}
 .dz.has .dz2{color:var(--muted)}
 .dzs{display:flex;gap:8px}
@@ -340,8 +343,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261218222051"></script>
-<script src="logic.js?v=20261218222051"></script>
-<script src="app.js?v=20261218222051"></script>
+<script src="config.js?v=20261218222413"></script>
+<script src="logic.js?v=20261218222413"></script>
+<script src="app.js?v=20261218222413"></script>
 </body>
 </html>

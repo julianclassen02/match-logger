@@ -368,8 +368,8 @@
       zone.textContent = '';
       if (!d.shots.length) {
         zone.classList.remove('has');
-        zone.appendChild(h('span', { class: 'dz1', text: 'Drag lineup screenshots here, or click to choose' }));
-        zone.appendChild(h('span', { class: 'dz2', text: 'Up to ' + MAX_SHOTS + ' images. They open for reading as soon as the match is created.' }));
+        zone.appendChild(h('span', { class: 'dz1', text: 'Click here or drag screenshot into here to import both team lineups (both starting formation and substitutes)' }));
+        zone.appendChild(h('span', { class: 'dz2', text: 'Up to ' + MAX_SHOTS + ' screenshots' }));
         return;
       }
       zone.classList.add('has');
@@ -397,7 +397,7 @@
     var col = function (inp, i, label) { return h('div', null, inp, colorSlider(d.ct[i], label, null, function (t) { d.ct[i] = t; })); };
     openModal('New match', h('div', { class: 'mb sec', style: 'border:0' },
       h('div', { class: 'two', style: 'gap:8px;margin-bottom:12px' }, col(hm, 0, 'Home team colour'), col(aw, 1, 'Away team colour')),
-      compFields(d, null, h('div', null, zone, fileIn))),
+      compFields(d, null, h('div', null, zone, fileIn, h('div', { class: 'dzlink' }, 'For lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }))))),
       [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create', onclick: function () { go(); } })]);
     $('modal').style.width = 'min(480px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
     hm.focus();
