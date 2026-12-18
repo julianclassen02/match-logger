@@ -62,7 +62,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 22;  /* bump on every push */
+  var APP_VERSION = 23;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -811,8 +811,34 @@
     renderLog(); renderFilters();
   }
   function shortName(n) { return String(n || '').replace(/^(\p{Lu}\.\s*)+/u, '') || n; }
-  function pickPlayer(ti, p) {
-    whoInp.value = p.name; comp.whoRef = { type: 'player', teamIdx: ti, name: p.name, number: p.number }; ensureStamp(); whatInp.focus();
+  /* Clicking a player opens a small editor to fix names or numbers the reader got wrong. It never logs anything. */
+  function editPlayer(ti, p) {
+    var m = match(); if (!m) return;
+    var oldName = p.name, oldNo = p.number;
+    var nm = h('input', { value: p.name, 'aria-label': 'Player name', autocomplete: 'off', spellcheck: 'false' });
+    var no = h('input', { value: p.number ? String(p.number) : '', 'aria-label': 'Shirt number', inputmode: 'numeric', autocomplete: 'off', class: 'mono' });
+    no.addEventListener('input', function () { no.value = no.value.replace(/\D/g, '').slice(0, 3); });
+    function save() {
+      var name = nm.value.trim();
+      if (!name) { toast('Enter a name'); return; }
+      p.name = name; p.number = Number(no.value) || 0;
+      /* keep rows already logged for this player in step with the correction */
+      S.events.forEach(function (r) {
+        if (r.kind === 'player' && r.team === ti && r.number === oldNo && r.who === oldName) { r.who = p.name; r.number = p.number; queue('events', 'up', r.id, r); }
+      });
+      saveMatch(m); writeCache(); closeModal(); renderAll();
+    }
+    function remove() {
+      var pl = m.lineups[ti].players, k = pl.indexOf(p);
+      if (k >= 0) pl.splice(k, 1);
+      saveMatch(m); closeModal(); renderAll();
+    }
+    [nm, no].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } }); });
+    openModal((ti ? m.away : m.home) + (p.position ? ' \u00b7 ' + p.position : p.starter ? '' : ' \u00b7 Bench'),
+      h('div', { class: 'mb pedit' }, h('div', { class: 'pe-no' }, h('div', { class: 'label', text: 'Number' }), no), h('div', { class: 'pe-nm' }, h('div', { class: 'label', text: 'Name' }), nm)),
+      [h('button', { class: 'btn quiet danger', style: 'margin-right:auto', text: 'Remove player', onclick: remove }), h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Save', onclick: save })]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+    setTimeout(function () { nm.focus(); nm.select(); }, 0);
   }
   function renderSides() {
     var t = teams(), m = match();
@@ -831,7 +857,7 @@
       var pitch = h('div', { class: 'pitch s' + ti }, h('div', { class: 'mk half' }), h('div', { class: 'mk circle' }), h('div', { class: 'mk box' }), h('div', { class: 'mk six' }));
       placed.forEach(function (x) {
         var p = x.player, n = counts[ti + ':' + p.number];
-        var el = h('button', { class: 'pp', title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { pickPlayer(ti, p); } },
+        var el = h('button', { class: 'pp', title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { editPlayer(ti, p); } },
           h('span', { class: 'disc', text: String(p.number) }, n ? h('span', { class: 'cnt', text: String(n) }) : null),
           h('span', { class: 'pn', text: shortName(p.name) }));
         pitch.appendChild(el);
@@ -842,7 +868,7 @@
         box.appendChild(h('div', { class: 'grp label', text: label }));
         players.forEach(function (p) {
           var n = counts[ti + ':' + p.number];
-          box.appendChild(h('button', { class: 'pl', onclick: function () { pickPlayer(ti, p); } },
+          box.appendChild(h('button', { class: 'pl', onclick: function () { editPlayer(ti, p); } },
             h('span', { class: 'n', text: String(p.number) }), h('span', { text: p.name }), n ? h('span', { class: 'k', text: String(n) }) : h('span')));
         });
       }
