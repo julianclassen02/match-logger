@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 40;  /* bump on every push */
+  var APP_VERSION = 41;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1111,7 +1111,6 @@
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur(); e.stopPropagation(); });
       hkSec.appendChild(h('div', { class: 'hkrow' }, h('kbd', { text: n }), inp));
     });
-    hkSec.appendChild(h('div', { class: 'hint', text: 'Keys 1 and 6 run the match clock and stay fixed. Goals count towards the score by name, so keep \u201cgoal\u201d or \u201cown goal\u201d in those two.' }));
     d.appendChild(hkSec);
     d.appendChild(h('div', { class: 'ver', text: 'Version ' + APP_VERSION }));
   }
