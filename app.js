@@ -626,17 +626,18 @@
     function chip(label, on, count, onclick, cls) {
       return h('button', { class: 'chip' + (cls ? ' ' + cls : ''), 'aria-pressed': String(on), onclick: onclick }, label, h('b', { text: String(count) }));
     }
-    [0, 1].forEach(function (ti) {
+    function teamChip(ti) {
       var n = rows.filter(function (r) { return r.team === ti; }).length;
-      box.appendChild(chip(h('span', { class: 'dot t' + ti }), ui.teams.indexOf(ti) >= 0, n, function () { toggle(ui.teams, ti); }));
-      box.lastChild.insertBefore(document.createTextNode(t[ti].name), box.lastChild.lastChild);
-    });
-    box.appendChild(h('span', { class: 'sep' }));
-    [['pos', 'Positive'], ['neg', 'Negative']].forEach(function (x) {
-      var n = rows.filter(function (r) { return (ui.teams.length ? ui.teams.indexOf(r.team) >= 0 : true) && toneOfRow(r) === x[0]; }).length;
-      box.appendChild(chip(x[1], ui.tones.indexOf(x[0]) >= 0, n, function () { toggle(ui.tones, x[0]); }, x[0]));
-    });
-    if (ui.teams.length || ui.tones.length) box.appendChild(h('button', { class: 'btn sm quiet', text: 'Clear', onclick: function () { ui.teams = []; ui.tones = []; renderLog(); renderFilters(); } }));
+      var c = chip(h('span', { class: 'dot t' + ti }), ui.teams.indexOf(ti) >= 0, n, function () { toggle(ui.teams, ti); }, 'team s' + ti);
+      c.insertBefore(h('span', { class: 'cn', text: t[ti].name }), c.lastChild);
+      return c;
+    }
+    function toneChip(key, label) {
+      var n = rows.filter(function (r) { return (ui.teams.length ? ui.teams.indexOf(r.team) >= 0 : true) && toneOfRow(r) === key; }).length;
+      return chip(label, ui.tones.indexOf(key) >= 0, n, function () { toggle(ui.tones, key); }, key);
+    }
+    /* home far left, away far right, tone in the middle */
+    [teamChip(0), toneChip('pos', 'Positive'), toneChip('neg', 'Negative'), teamChip(1)].forEach(function (c) { box.appendChild(c); });
   }
   function toggle(list, v) {
     var i = list.indexOf(v);

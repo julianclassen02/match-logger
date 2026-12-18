@@ -92,12 +92,16 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .mi .fz{margin-left:auto;color:var(--accent);font-size:12px}
 
 /* ---------- filter line ---------- */
-.filters{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
-.chip{flex:none;height:28px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--muted)}
-.chip b{font:600 12px var(--mono);color:var(--text)}
-.chip:hover{color:var(--text)}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.chip{height:44px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);font-size:15px;font-weight:600;color:var(--muted);min-width:0;white-space:nowrap;overflow:hidden}
+.chip b{font:600 14px var(--mono);color:var(--text)}
+.chip .cn{overflow:hidden;text-overflow:ellipsis}
+.chip:hover{color:var(--text);border-color:#41515d}
 .chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
 .chip[aria-pressed="true"] b{color:var(--accent)}
+.chip.team.s0[aria-pressed="true"]{border-color:var(--home);background:#10263a;color:var(--home)}
+.chip.team.s1[aria-pressed="true"]{border-color:var(--away);background:#3a1620;color:var(--away)}
+.chip.team[aria-pressed="true"] b{color:inherit}
 .sep{width:1px;height:18px;background:var(--line2);margin:0 4px;flex:none}
 
 /* ---------- three columns: home | log | away ---------- */
@@ -276,8 +280,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=202612182031"></script>
-<script src="logic.js?v=202612182031"></script>
-<script src="app.js?v=202612182031"></script>
+<script src="config.js?v=20261218203418"></script>
+<script src="logic.js?v=20261218203418"></script>
+<script src="app.js?v=20261218203418"></script>
 </body>
 </html>
