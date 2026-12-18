@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 29;  /* bump on every push */
+  var APP_VERSION = 30;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -595,7 +595,9 @@
     if (!q.trim()) return tags.slice().sort(function (a, b) { return b.uses - a.uses; }).slice(0, 8).map(function (t) { return { label: t.name, sub: t.group }; });
     return L.suggestWhat(q, tags).items.map(function (s) { return { label: s.tag.name, sub: s.tag.group, fuzzy: s.kind === 'fuzzy', kind: s.kind }; });
   }
-  function pickWho(it) { whoInp.value = it.label; comp.whoRef = it.ref; whoMenu.hide(); ensureStamp(); whatInp.focus(); }
+  /* After the name: skip the description when a hotkey already filled it in and go to the clip box. */
+  function afterWho() { if (whatInp.value.trim()) evsInp.focus(); else whatInp.focus(); }
+  function pickWho(it) { whoInp.value = it.label; comp.whoRef = it.ref; whoMenu.hide(); ensureStamp(); afterWho(); }
   function pickWhat(it) { whatInp.value = it.label; whatMenu.hide(); ensureStamp(); }
   function resolveWho(text) {
     if (!text) return { who: '', kind: 'other', team: null, number: null };
@@ -648,7 +650,7 @@
       else if (e.key === 'Escape') { e.preventDefault(); clearComposer(); }
       else if ((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') {
         if (whoMenu.open() && whoInp.value.trim()) { e.preventDefault(); pickWho(whoMenu.current() || whoMenu.items[0]); }
-        else if (e.key === 'Enter') { e.preventDefault(); whatInp.focus(); }
+        else if (e.key === 'Enter') { e.preventDefault(); afterWho(); }
       }
     });
     function showWhat() { whatMenu.set(whatItems(whatInp.value)); }
