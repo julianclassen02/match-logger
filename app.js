@@ -348,17 +348,28 @@
   }
   function newMatch(d) {
     var m = { id: uuid(), user_id: S.uid, home: d.home || 'Home', away: d.away || 'Away', competition: d.competition || '', has_et: !!d.has_et, has_pens: !!d.has_pens,
-      lineups: [{ players: [], ct: (d.ct || DEF_CT)[0] }, { players: [], ct: (d.ct || DEF_CT)[1] }], periods: {}, created_at: new Date().toISOString() };
+      lineups: [0, 1].map(function (i) { var l = d.lineups && d.lineups[i]; return { players: l ? l.players : [], formation: l ? l.formation : '', ct: (d.ct || DEF_CT)[i] }; }), periods: {}, created_at: new Date().toISOString() };
     S.matches.unshift(m); saveMatch(m); switchMatch(m.id);
   }
   function openNewMatch() {
-    var d = { competition: '', has_et: false, has_pens: false, ct: DEF_CT.slice(), shots: [] };
+    var d = { competition: '', has_et: false, has_pens: false, ct: DEF_CT.slice(), shots: [], read: { status: 'idle' } };
     var hm = h('input', { id: 'nmHome', placeholder: 'Home team', autocomplete: 'off' });
     var aw = h('input', { id: 'nmAway', placeholder: 'Away team', autocomplete: 'off' });
-    function go() {
+    var createBtn;
+    async function go() {
       if (!d.competition) { toast('Enter the competition'); return; }
-      d.home = hm.value.trim(); d.away = aw.value.trim(); newMatch(d); closeModal();
-      if (d.shots.length) autoRead(d.shots); else $('who').focus();
+      if (d.busy) return;
+      if (d.read.status === 'reading') {
+        d.busy = true; createBtn.disabled = true; createBtn.textContent = 'Reading lineups\u2026';
+        while (d.read.status === 'reading') { try { await d.read.promise; } catch (e) {} }
+        d.busy = false;
+      }
+      d.home = hm.value.trim(); d.away = aw.value.trim();
+      var lu = d.read.status === 'done' ? d.read.lineups : null;
+      if (lu) { d.lineups = lu; if (!d.home) d.home = lu[0].name; if (!d.away) d.away = lu[1].name; }
+      else if (d.shots.length) toast('Could not read the screenshots. Import lineups from the side panel.');
+      d.shots.forEach(function (x) { URL.revokeObjectURL(x.url); });
+      newMatch(d); closeModal(); $('who').focus();
     }
     [hm, aw].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } }); });
     /* Screenshots dropped here are held until Create, then opened in the lineup reader. */
@@ -376,10 +387,38 @@
       var strip = h('span', { class: 'dzs' });
       d.shots.forEach(function (sh, i) {
         strip.appendChild(h('span', { class: 'dzt' }, h('img', { src: sh.url, alt: 'Screenshot ' + (i + 1) }),
-          h('button', { type: 'button', class: 'shotx', 'aria-label': 'Remove screenshot ' + (i + 1), text: '\u00d7', onclick: function (e) { e.preventDefault(); e.stopPropagation(); URL.revokeObjectURL(sh.url); d.shots.splice(i, 1); drawZone(); } })));
+          h('button', { type: 'button', class: 'shotx', 'aria-label': 'Remove screenshot ' + (i + 1), text: '\u00d7', onclick: function (e) { e.preventDefault(); e.stopPropagation(); URL.revokeObjectURL(sh.url); d.shots.splice(i, 1); readShots(); drawZone(); } })));
       });
       zone.appendChild(strip);
-      zone.appendChild(h('span', { class: 'dz2', text: d.shots.length + (d.shots.length === 1 ? ' screenshot' : ' screenshots') + ' added' + (d.shots.length < MAX_SHOTS ? ' \u00b7 click or drag more in' : '') }));
+      var r = d.read, line;
+      if (r.status === 'reading') line = h('span', { class: 'dz2 busy' }, h('span', { class: 'spin sm' }), 'Reading lineups\u2026');
+      else if (r.status === 'done') line = h('span', { class: 'dz2 ok' }, '\u2713 ' + r.lineups.map(function (t) { return (t.name || 'Team') + ' ' + t.players.length; }).join(' \u00b7 ') + (d.shots.length < MAX_SHOTS ? ' \u00b7 click or drag more in' : ''));
+      else if (r.status === 'fail') line = h('span', { class: 'dz2 bad' }, r.msg + ' \u00b7 click or drag to try again');
+      else line = h('span', { class: 'dz2' }, d.shots.length + ' added');
+      zone.appendChild(line);
+    }
+    /* Reading starts as soon as screenshots are added (a short pause lets several drops count as one). */
+    var readT;
+    function readShots() {
+      clearTimeout(readT);
+      var token = d.read.token = (d.read.token || 0) + 1;
+      if (d.read.resolve) d.read.resolve();
+      if (!d.shots.length) { d.read = { status: 'idle', token: token }; return; }
+      var shots = d.shots.slice();
+      var resolve;
+      if (d.read.resolve) d.read.resolve();
+      d.read = { status: 'reading', token: token, promise: new Promise(function (r) { resolve = r; }) };
+      d.read.resolve = resolve;
+      readT = setTimeout(function () {
+        fetchLineups(shots).then(function (out) {
+          if (d.read.token !== token) return;
+          var lu = lineupsFromParsed(out);
+          d.read = lu ? { status: 'done', token: token, lineups: lu } : { status: 'fail', token: token, msg: 'No players found' };
+        }).catch(function (e) {
+          if (d.read.token !== token) return;
+          d.read = { status: 'fail', token: token, msg: readErrorText(e) };
+        }).then(function () { resolve(); drawZone(); });
+      }, 350);
     }
     function addShots(files) {
       var list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); });
@@ -387,7 +426,7 @@
       var room = MAX_SHOTS - d.shots.length;
       if (list.length > room) toast('Up to ' + MAX_SHOTS + ' screenshots');
       list.slice(0, Math.max(0, room)).forEach(function (f) { d.shots.push({ blob: f, url: URL.createObjectURL(f) }); });
-      drawZone();
+      readShots(); drawZone();
     }
     fileIn.addEventListener('change', function () { addShots(fileIn.files); fileIn.value = ''; });
     ['dragenter', 'dragover'].forEach(function (ev) { zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add('over'); }); });
@@ -398,7 +437,7 @@
     openModal('New match', h('div', { class: 'mb sec', style: 'border:0' },
       h('div', { class: 'two', style: 'gap:8px;margin-bottom:12px' }, col(hm, 0, 'Home team colour'), col(aw, 1, 'Away team colour')),
       compFields(d, null, h('div', null, zone, fileIn, h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }))))),
-      [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create', onclick: function () { go(); } })]);
+      [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), (createBtn = h('button', { class: 'btn primary', text: 'Create', onclick: function () { go(); } }))]);
     $('modal').style.width = 'min(480px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
     /* the whole window takes dropped screenshots (set after openModal, which clears old handlers) */
     var win = $('modal');
@@ -1033,30 +1072,38 @@
       img.onerror = rej; img.src = shot.url;
     });
   }
+  /* Sends screenshots to the reader; resolves to {teams:[...]} or throws an Error whose message is a short code. */
+  async function fetchLineups(shots) {
+    var images = await Promise.all(shots.map(shrink));
+    var r = await sb.functions.invoke('read-lineup', { body: { images: images, type: 'image/jpeg' } });
+    var out = r.data;
+    if (r.error) { try { out = await r.error.context.json(); } catch (e) { out = { error: 'failed' }; } }
+    if (out && out.error) throw new Error(out.error);
+    return out;
+  }
+  function readErrorText(e) {
+    var c = e && e.message;
+    return c === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : c === 'rate_limited' ? 'Busy, try again in a moment' : 'Could not read that screenshot';
+  }
   async function readScreenshot(btn) {
     if (!imp.shots.length) return;
     btn.disabled = true; btn.textContent = 'Reading\u2026';
     try {
-      var images = await Promise.all(imp.shots.map(shrink));
-      var r = await sb.functions.invoke('read-lineup', { body: { images: images, type: 'image/jpeg' } });
-      var out = r.data;
-      if (r.error) {
-        try { out = await r.error.context.json(); } catch (e) { out = { error: 'failed' }; }
-      }
-      if (out && out.error) {
-        toast(out.error === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : out.error === 'rate_limited' ? 'Busy, try again in a moment' : 'Could not read that screenshot');
-      } else if (useDraft(out)) return;
-    } catch (e) { toast('Could not read that screenshot'); }
+      var out = await fetchLineups(imp.shots);
+      if (useDraft(out)) return;
+    } catch (e) { toast(readErrorText(e)); }
     btn.disabled = false; btn.textContent = 'Read';
   }
-  /* Screenshots added in the New match pop-up are read straight away; the input pop-up only appears if reading fails. */
-  async function autoRead(shots) {
-    clearShots();
-    imp = { step: 'input', draft: null, shots: shots, text: '' };
-    openModal('Reading lineups', h('div', { class: 'mb reading' }, h('div', { class: 'spin' }), h('div', { text: 'Reading the team sheets\u2026' })));
-    $('modal').style.width = 'min(420px,calc(100% - 32px))';
-    await readScreenshot({});
-    if (imp.step !== 'review') renderImport();
+  /* Parsed reader output to the stored shape: [{name, formation, players:[{number,name,starter,position}]}] x2, or null if no players. */
+  function lineupsFromParsed(parsed) {
+    if (!parsed || !parsed.teams || !parsed.teams.some(function (x) { return x.players && x.players.length; })) return null;
+    return [0, 1].map(function (i) {
+      var x = parsed.teams[i] || { players: [] };
+      return { name: String(x.name || ''), formation: String(x.formation || ''), players: (x.players || []).filter(function (p) { return p && String(p.name || '').trim(); }).map(function (p) {
+        var pos = String(p.position || '').toUpperCase(), st = p.starter !== false;
+        return { number: Number(p.number) || 0, name: String(p.name).trim(), starter: st, position: st && L.POSITIONS.indexOf(pos) >= 0 ? pos : '' };
+      }) };
+    });
   }
   function renderImport() {
     if (imp.step === 'input') {
