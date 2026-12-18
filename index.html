@@ -127,7 +127,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .teamtag{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .desc{display:flex;align-items:center;gap:8px;min-width:0}
 .tag{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border-radius:5px;background:var(--raise2);font-weight:500}
-.tone{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 14px/1 var(--mono);border:1px solid var(--line2);color:var(--faint)}
+.tone{flex:none;position:relative;width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);color:var(--faint)}
+.tone::before,.tone::after{content:"";position:absolute;left:50%;top:50%;background:currentColor;border-radius:1px;transform:translate(-50%,-50%)}
+.tone::before{width:10px;height:2px}
+.tone.pos::after{width:2px;height:10px}
+.tone.none::before{width:4px;height:4px;border-radius:50%}
 .tone.pos{background:#123a26;border-color:#2b7a50;color:#5fe39a}
 .tone.neg{background:#3a1616;border-color:#7a2b2b;color:#ff8080}
 .tone:hover{filter:brightness(1.3)}

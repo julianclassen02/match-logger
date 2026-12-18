@@ -615,7 +615,6 @@
   function toneBtn(r) {
     var t = toneOfRow(r);
     return h('button', { class: 'tone ' + t, title: 'Positive, negative or neither (click to change)', 'aria-label': t === 'pos' ? 'Positive' : t === 'neg' ? 'Negative' : 'Neither',
-      text: t === 'pos' ? '+' : t === 'neg' ? '\u2212' : '\u00b7',
       onclick: function () { r.tone = TONE_NEXT[t]; queue('events', 'up', r.id, r); writeCache(); renderLog(); renderFilters(); } });
   }
   function renderFilters() {
