@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 54;  /* bump on every push */
+  var APP_VERSION = 55;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -446,6 +446,9 @@
     ['dragleave', 'drop'].forEach(function (ev) { zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove('over'); }); });
     zone.addEventListener('drop', function (e) { e.stopPropagation(); addShots(e.dataTransfer.files); });
     drawZone();
+    /* Tab goes Home team > Away team > Competition (the colour sliders are skipped on the way). */
+    hm.addEventListener('keydown', function (e) { if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); aw.focus(); } });
+    aw.addEventListener('keydown', function (e) { var c = $('cComp'); if (e.key === 'Tab' && !e.shiftKey && c) { e.preventDefault(); c.focus(); } });
     var col = function (inp, i, label) { return h('div', null, inp, colorSlider(d.ct[i], label, null, function (t) { d.ct[i] = t; })); };
     openModal('New match', h('div', { class: 'mb sec', style: 'border:0' },
       h('div', { class: 'two', style: 'gap:8px;margin-bottom:12px' }, col(hm, 0, 'Home team colour'), col(aw, 1, 'Away team colour')),
