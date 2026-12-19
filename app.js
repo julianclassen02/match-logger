@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 78;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 79;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -175,7 +175,7 @@
   var authMode = 'in';
   function renderAuth() {
     var up = authMode === 'up';
-    $('nameRow').hidden = !up; $('codeRow').hidden = !up;
+    $('codeRow').hidden = !up;
     $('authGo').textContent = up ? 'Create account' : 'Sign in';
     $('aPass').autocomplete = up ? 'new-password' : 'current-password';
     var sw = $('authSwitch'); sw.textContent = '';
@@ -190,12 +190,10 @@
     go.disabled = true;
     try {
       if (authMode === 'up') {
-        var name = $('aName').value.trim();
-        if (!name) { err.textContent = 'Add your name.'; return; }
         var code = $('aCode').value.trim().toUpperCase();
         if (!code) { err.textContent = 'Enter your access code. Ask Julian for one.'; return; }
         if (pass.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
-        var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { display_name: name, access_code: code }, emailRedirectTo: location.origin + location.pathname } });
+        var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: code }, emailRedirectTo: location.origin + location.pathname } });
         if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? 'Invalid code' : r.error.message; return; }
         if (!r.data.session) { authMode = 'in'; renderAuth(); err.style.color = 'var(--ok)'; err.textContent = 'Check your email to confirm, then sign in.'; }
       } else {
@@ -1338,10 +1336,7 @@
     d.appendChild(h('div', { class: 'mh' }, h('h2', { text: 'Settings' }), h('button', { class: 'btn sm quiet', text: 'Done', onclick: closeSettings })));
 
     // account
-    var nm = h('input', { value: S.profile.display_name || '', 'aria-label': 'Name', placeholder: 'Name' });
-    function saveProfile() { S.profile.display_name = nm.value.trim(); setSettings({}); }
-    nm.addEventListener('change', saveProfile);
-    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Account' }), nm,
+    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Account' }),
       h('div', { class: 'line' }, h('span', { class: 'mono', style: 'color:var(--muted);font-size:13px', text: S.email }),
         h('button', { class: 'btn sm', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } }))));
 
@@ -1396,7 +1391,7 @@
       toast('Match deleted');
     }
     drawPast();
-    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Past matches' }), pastWrap));
+    var pastSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Past matches' }), pastWrap); d.appendChild(pastSec);
     var thm = h('div', { class: 'thm', role: 'group', 'aria-label': 'Appearance' });
     function drawTheme() {
       thm.textContent = '';
@@ -1406,7 +1401,7 @@
       });
     }
     drawTheme();
-    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Appearance' }), thm));
+    var thmSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Appearance' }), thm); d.appendChild(thmSec);
     var useHk = h('input', { type: 'checkbox', class: 'switch', id: 'cUseHk' }); useHk.checked = settings().useHk;
     useHk.addEventListener('change', function () { setSettings({ useHk: useHk.checked }); renderAll(); });
     var curM = match(), hkLocked = !!(curM && !curM.ended_at && curM.periods && L.currentPeriodKey(curM.periods));
@@ -1434,9 +1429,8 @@
       useSec.appendChild(h('div', { class: 'label', text: 'Usage' }));
       if (!a.admin) {
         var left = Math.max(0, a.limit - a.used), pc = a.limit ? Math.min(100, Math.round(a.used / a.limit * 100)) : 100;
-        useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: left === 1 ? ' session left this month' : ' sessions left this month' })));
+        useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: (left === 1 ? ' session left this month' : ' sessions left this month') + ' \u00b7 resets ' + resetIn(a.resets) })));
         useSec.appendChild(h('div', { class: 'ubar' + (left === 0 ? ' full' : '') }, h('i', { style: 'width:' + pc + '%' })));
-        useSec.appendChild(h('div', { class: 'usub', text: a.used + ' of ' + a.limit + ' used \u00b7 resets ' + resetIn(a.resets) }));
         return;
       }
       var full = a.topup_usd || a.balance_usd, pct = full > 0 ? Math.max(0, Math.min(100, Math.round(a.remaining_usd / full * 100))) : 0;
@@ -1459,7 +1453,8 @@
       useSec.appendChild(h('div', { class: 'ubal' }, bal, setBtn));
     }
     var fbSec;
-    function showUsage(a) { useSec.hidden = false; drawUsage(a); if (a.admin && fbSec) fbSec.hidden = true; }
+    var isAdm = false;
+    function showUsage(a) { useSec.hidden = false; drawUsage(a); isAdm = !!a.admin; if (fbSec) fbSec.hidden = isAdm; }
     /* Show the last known figures straight away, then refresh them in the background. */
     var seen = readUsageCache();
     if (seen) showUsage(seen);
@@ -1490,7 +1485,10 @@
     });
     fbSec.appendChild(fbText);
     fbSec.appendChild(h('div', { class: 'fbfoot' }, fbMsg, fbCount, fbBtn));
+    fbSec.hidden = isAdm;
     d.appendChild(fbSec);
+    /* order: Account, (This match), Appearance, Hotkeys, Past matches, Usage, Feedback */
+    [thmSec, hkSec, pastSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
     d.appendChild(h('div', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }));
   }
 
