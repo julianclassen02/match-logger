@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 84;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 85;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1334,10 +1334,9 @@
   }
   function renderSettings() {
     var d = $('settings'), st = settings(), m = match(); d.textContent = '';
-    d.appendChild(h('div', { class: 'mh' }, h('h2', { text: 'Settings' }), h('button', { class: 'btn sm quiet', text: 'Done', onclick: closeSettings })));
 
     // account
-    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Account' }),
+    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'shead' }, h('div', { class: 'label', text: 'Account' }), h('button', { class: 'sx', 'aria-label': 'Close settings', title: 'Close', text: '\u00d7', onclick: closeSettings })),
       h('div', { class: 'line' }, h('span', { class: 'mono', style: 'color:var(--muted);font-size:13px', text: S.email }),
         h('button', { class: 'btn sm', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } }))));
 
@@ -1347,8 +1346,8 @@
       et.checked = !!m.has_et; pens.checked = !!m.has_pens;
       function readChecks() { m.has_et = et.checked; m.has_pens = pens.checked; saveMatch(m); renderAll(); }
       et.addEventListener('change', readChecks); pens.addEventListener('change', readChecks);
-      d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'This match' }),
-        h('div', { class: 'checks cbar' }, h('label', { for: 'cEt' }, et, 'Extra time'), h('label', { for: 'cPens' }, pens, 'Penalties')),
+      d.appendChild(h('div', { class: 'sec smatch' }, h('div', { class: 'shead' }, h('div', { class: 'label', text: 'This match' }),
+        h('div', { class: 'checks cbar' }, h('label', { for: 'cEt' }, et, 'Extra time'), h('label', { for: 'cPens' }, pens, 'Penalties'))),
         lineupBox(m)));
     }
     // past matches
@@ -1402,7 +1401,7 @@
       });
     }
     drawTheme();
-    var thmSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Appearance' }), thm); d.appendChild(thmSec);
+    var thmSec = h('div', { class: 'sec' }, h('div', { class: 'shead' }, h('div', { class: 'label', text: 'Appearance' }), thm)); d.appendChild(thmSec);
     var useHk = h('input', { type: 'checkbox', class: 'switch', id: 'cUseHk' }); useHk.checked = settings().useHk;
     useHk.addEventListener('change', function () { setSettings({ useHk: useHk.checked }); renderAll(); });
     var curM = match(), hkLocked = !!(curM && !curM.ended_at && curM.periods && L.currentPeriodKey(curM.periods));
@@ -1427,7 +1426,7 @@
     function usd(n) { return '$' + Number(n).toFixed(2); }
     function drawUsage(a) {
       useSec.textContent = '';
-      useSec.appendChild(h('div', { class: 'label', text: 'Usage' }));
+      useSec.appendChild(h('div', { class: 'shead' }, h('div', { class: 'label', text: 'Usage' }), a.admin ? h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }) : null));
       if (!a.admin) {
         var left = Math.max(0, a.limit - a.used), pc = a.limit ? Math.min(100, Math.round(a.used / a.limit * 100)) : 100;
         useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: (left === 1 ? ' session left this month' : ' sessions left this month') + ' \u00b7 resets ' + resetIn(a.resets) })));
@@ -1485,12 +1484,11 @@
       else { fbBtn.disabled = false; fbMsg.className = 'fbmsg bad'; fbMsg.textContent = why; }
     });
     fbSec.appendChild(fbText);
-    fbSec.appendChild(h('div', { class: 'fbfoot' }, fbMsg, fbCount, fbBtn));
+    fbSec.appendChild(h('div', { class: 'fbfoot' }, h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }), fbMsg, fbCount, fbBtn));
     fbSec.hidden = isAdm;
     d.appendChild(fbSec);
     /* order: Account, (This match), Appearance, Hotkeys, Past matches, Usage, Feedback */
     [thmSec, hkSec, pastSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
-    d.appendChild(h('div', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }));
   }
 
   /* ================= lineup import ================= */
