@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 82;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 83;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1574,6 +1574,10 @@
   function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden; }
   function bindGlobal() {
     $('authForm').addEventListener('submit', submitAuth);
+    $('pwEye').addEventListener('click', function () {
+      var p = $('aPass'), show = p.type === 'password';
+      p.type = show ? 'text' : 'password'; this.setAttribute('aria-pressed', String(show)); this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
     $('settingsBtn').addEventListener('click', openSettings);
     $('endBtn').addEventListener('click', confirmEnd);
     $('settingsScrim').addEventListener('mousedown', function (e) { if (e.target === $('settingsScrim')) closeSettings(); });
