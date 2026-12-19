@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 56;  /* bump on every push */
+  var APP_VERSION = 57;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -412,8 +412,7 @@
       });
       zone.appendChild(strip);
       var r = d.read, line;
-      if (r.status === 'reading') line = h('span', { class: 'dz2 busy' }, h('span', { class: 'spin sm' }), 'Reading lineups\u2026');
-      else if (r.status === 'done') line = h('span', { class: 'dz2 ok' }, '\u2713 ' + r.lineups.map(function (t) { return (t.name || 'Team') + ' ' + t.players.length; }).join(' \u00b7 ') + (d.shots.length < MAX_SHOTS ? ' \u00b7 click or drag more in' : ''));
+      if (r.status === 'reading' || r.status === 'done') line = h('span', { class: 'dz2 ok' }, '\u2713 Done' + (d.shots.length < MAX_SHOTS ? ' \u00b7 click or drag more in' : ''));
       else if (r.status === 'fail') line = h('span', { class: 'dz2 bad' }, r.msg + ' \u00b7 click or drag to try again');
       else line = h('span', { class: 'dz2' }, d.shots.length + ' added');
       zone.appendChild(line);
