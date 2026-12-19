@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 76;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 77;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -525,17 +525,17 @@
     m.ended_at = new Date().toISOString(); saveMatch(m); flush();
     var id = m.id;
     switchMatch(null);
-    toast(m.home + ' v ' + m.away + ' saved to your matches', 'Undo', function () { m.ended_at = null; saveMatch(m); switchMatch(id); });
+    toast('Logs saved to Past matches', 'Undo', function () { m.ended_at = null; saveMatch(m); switchMatch(id); });
   }
   /* The red x next to Settings: ends the open match at any point, after a confirmation. */
   function confirmEnd() {
     var m = match(); if (!m || m.ended_at) return;
-    openModal('End this session?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: m.home + ' v ' + m.away + ' will be saved to Past matches and the screen clears for the next match.' })),
+    openModal('End this session?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'Logs will be saved to Past matches.' })),
       [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn danger', text: 'End session', onclick: function () {
         closeModal(); ui.endArmed = false; clearTimeout(ui.endT);
         m.ended_at = new Date().toISOString(); saveMatch(m); flush();
         var id = m.id; switchMatch(null);
-        toast(m.home + ' v ' + m.away + ' saved to your matches', 'Undo', function () { m.ended_at = null; saveMatch(m); switchMatch(id); });
+        toast('Logs saved to Past matches', 'Undo', function () { m.ended_at = null; saveMatch(m); switchMatch(id); });
       } })]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
   }
@@ -775,7 +775,8 @@
         recent.forEach(function (m) {
           list.appendChild(h('div', { class: 'rrow' },
             h('span', { class: 'rn', text: m.home + ' ' + L.scoreText(m.score) + ' ' + m.away }),
-            h('span', { class: 'rd', text: [m.competition, fmtDate(m.created_at)].filter(Boolean).join(' \u00b7 ') })));
+            h('span', { class: 'rd', text: [m.competition, fmtDate(m.created_at)].filter(Boolean).join(' \u00b7 ') }),
+            h('button', { class: 'rview', title: 'View log', 'aria-label': 'View log', onclick: function () { openSummary(m); } }, eyeIcon())));
         });
         /* soft fade on whichever edge has more to scroll to */
         function fade() {
@@ -783,7 +784,7 @@
           list.classList.toggle('more-down', list.scrollTop + list.clientHeight < list.scrollHeight - 4);
         }
         list.addEventListener('scroll', fade);
-        hero.appendChild(h('div', { class: 'recent' }, h('div', { class: 'label', text: 'Previous sessions' }), list));
+        hero.appendChild(h('div', { class: 'recent' }, h('div', { class: 'label', text: 'Past matches' }), list));
         setTimeout(fade, 0);
       }
       box.appendChild(hero);
@@ -945,6 +946,11 @@
   }
 
   /* ================= substitutions: drag a bench player onto a starter ================= */
+  function eyeIcon() {
+    var e = document.createElement('span'); e.className = 'eyeic';
+    e.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    return e;
+  }
   function swapIcon() {
     var e = document.createElement('span'); e.className = 'swic';
     e.innerHTML = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6"/><path d="M18 2.5v4.2h-4.2M6 21.5v-4.2h4.2"/></svg>';

@@ -180,7 +180,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .rlist.more-up.more-down{-webkit-mask-image:linear-gradient(transparent 0,#000 30%,#000 60%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 30%,#000 60%,transparent 100%)}
 .rrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:0 4px;height:36px;color:var(--text)}
 .rrow .rn{font-weight:500}
-.rrow .rd{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow .rd{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:auto}
+.rview{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:6px;color:var(--muted)}
+.rview:hover{color:var(--text);background:var(--hov)}
+.eyeic{display:grid}
 .ghost{height:100%;margin:0 14px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--faint);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
 .ghost.loading{flex-direction:column;gap:10px;height:320px;animation:pulse 1.4s ease-in-out infinite;color:var(--muted);text-transform:none;letter-spacing:0;font-size:14px;margin:0 14px}
 @keyframes pulse{50%{opacity:.45}}
@@ -453,8 +456,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219132613"></script>
-<script src="logic.js?v=20261219132613"></script>
-<script src="app.js?v=20261219132613"></script>
+<script src="config.js?v=20261219152728"></script>
+<script src="logic.js?v=20261219152728"></script>
+<script src="app.js?v=20261219152728"></script>
 </body>
 </html>
