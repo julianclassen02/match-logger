@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<script>try{var t=localStorage.getItem('ml:theme');if(t==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
+<script>try{var t=localStorage.getItem('ml:theme');if(t!=='light'&&t!=='dark')t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';if(t==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
 <style>
 :root{
   --side:272px;--cols:118px 58px minmax(120px,1fr) minmax(120px,1.2fr) 84px 64px;
@@ -403,8 +403,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219120417"></script>
-<script src="logic.js?v=20261219120417"></script>
-<script src="app.js?v=20261219120417"></script>
+<script src="config.js?v=20261219120529"></script>
+<script src="logic.js?v=20261219120529"></script>
+<script src="app.js?v=20261219120529"></script>
 </body>
 </html>

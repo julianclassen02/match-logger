@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 55;  /* bump on every push */
+  var APP_VERSION = 56;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -76,7 +76,7 @@
   function settings() {
     var s = (S.profile && S.profile.settings) || {};
     return {
-      theme: s.theme === 'light' ? 'light' : 'dark',
+      theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : '',
       hk: (s.hk && typeof s.hk === 'object') ? s.hk : {},
       hotkeys: !!s.hotkeys,
       keys: Array.isArray(s.keys) ? s.keys : clone(DEFAULT_SETTINGS.keys),
@@ -84,11 +84,19 @@
       removedTags: Array.isArray(s.removedTags) ? s.removedTags : []
     };
   }
+  /* No saved choice = follow the device (light or dark). Choosing in Settings pins it. */
+  function sysTheme() { try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch (e) { return 'dark'; } }
+  function effTheme() { var t = S.profile && S.profile.settings && S.profile.settings.theme; return t === 'light' || t === 'dark' ? t : sysTheme(); }
   function applyTheme(t) {
     if (t === 'light') document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme');
-    try { localStorage.setItem('ml:theme', t === 'light' ? 'light' : 'dark'); } catch (e) {}
   }
-  function syncTheme() { var t = S.profile && S.profile.settings && S.profile.settings.theme; if (t) applyTheme(t); }
+  function chooseTheme(t) { try { localStorage.setItem('ml:theme', t); } catch (e) {} applyTheme(t); }
+  function syncTheme() {
+    var t = S.profile && S.profile.settings && S.profile.settings.theme;
+    if (t === 'light' || t === 'dark') chooseTheme(t);
+    else { try { localStorage.removeItem('ml:theme'); } catch (e) {} applyTheme(sysTheme()); }
+  }
+  try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', function () { var t = S.profile && S.profile.settings && S.profile.settings.theme; if (t !== 'light' && t !== 'dark') { applyTheme(sysTheme()); } }); } catch (e) {}
   function setSettings(patch) {
     var s = Object.assign(settings(), patch);
     S.profile.settings = s;
@@ -1185,8 +1193,8 @@
     function drawTheme() {
       thm.textContent = '';
       ['dark', 'light'].forEach(function (t) {
-        thm.appendChild(h('button', { text: t === 'dark' ? 'Dark' : 'Light', 'aria-pressed': String(settings().theme === t),
-          onclick: function () { setSettings({ theme: t }); applyTheme(t); drawTheme(); } }));
+        thm.appendChild(h('button', { text: t === 'dark' ? 'Dark' : 'Light', 'aria-pressed': String(effTheme() === t),
+          onclick: function () { setSettings({ theme: t }); chooseTheme(t); drawTheme(); } }));
       });
     }
     drawTheme();
