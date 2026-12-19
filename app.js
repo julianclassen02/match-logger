@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 49;  /* bump on every push */
+  var APP_VERSION = 50;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -966,14 +966,38 @@
     if (n === '6') { if (clockKey('end')) doStep(); else if (canEnd(match())) endSession(); }
   }
   /* Team name, colour dot and score sit in the top panel, directly above each lineup. */
+  /* Tap a big team name to rename it in place: Enter or clicking away saves, Esc cancels. */
+  function editTeamName(ti) {
+    var m = match(); if (!m) return;
+    var el = $(ti ? 'hAway' : 'hHome'), nm = el.querySelector('.nm');
+    var inp = h('input', { class: 'nm nmedit', value: ti ? m.away : m.home, maxlength: '30', 'aria-label': ti ? 'Away team name' : 'Home team name', autocomplete: 'off', spellcheck: 'false' });
+    var done = false;
+    ui.editingName = true;
+    function finish(save) {
+      if (done) return; done = true; ui.editingName = false;
+      var v = inp.value.trim();
+      if (save && v && v !== (ti ? m.away : m.home)) {
+        if (ti) m.away = v; else m.home = v;
+        saveMatch(m); renderAll(); return;
+      }
+      renderHeads(match());
+    }
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+      e.stopPropagation();
+    });
+    inp.addEventListener('blur', function () { finish(true); });
+    nm.replaceWith(inp); inp.focus(); inp.select();
+  }
   function renderHeads(m) {
+    if (ui.editingName) return;
     var t = teams(), sc = L.scoreOf(S.events);
     [['hHome', 0], ['hAway', 1]].forEach(function (x) {
       var el = $(x[0]), ti = x[1]; el.textContent = '';
       if (!m) return;
       var goals = ti ? sc.a : sc.h, pk = ti ? sc.pa : sc.ph;
       el.appendChild(h('span', { class: 'dot t' + ti }));
-      el.appendChild(h('span', { class: 'nm', text: t[ti].name }));
+      el.appendChild(h('button', { class: 'nm editable', title: 'Tap to rename', 'aria-label': 'Rename ' + (ti ? 'away' : 'home') + ' team', text: t[ti].name, onclick: function () { editTeamName(ti); } }));
       el.appendChild(h('span', { class: 'sc' }, String(goals), (sc.ph || sc.pa) ? h('span', { class: 'pk', text: '(' + pk + ')' }) : null));
     });
   }
@@ -1091,14 +1115,12 @@
 
     // match
     if (m) {
-      var hn = h('input', { value: m.home, 'aria-label': 'Home team' }), an = h('input', { value: m.away, 'aria-label': 'Away team' });
-      function ren() { m.home = hn.value.trim() || 'Home'; m.away = an.value.trim() || 'Away'; saveMatch(m); renderTop(); }
-      hn.addEventListener('change', ren); an.addEventListener('change', ren);
-      function lu(i) { m.lineups = Array.isArray(m.lineups) ? m.lineups : [{ players: [] }, { players: [] }]; m.lineups[i] = m.lineups[i] || { players: [] }; return m.lineups[i]; }
-      function cs(i, label) { return colorSlider(teamCt(m, i), label, function (t) { lu(i).ct = t; applyColors(); }, function () { saveMatch(m); renderAll(); }); }
-      d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'This match' }), h('div', { class: 'two', style: 'gap:8px' }, hn, an),
-        h('div', { class: 'two', style: 'gap:8px' }, cs(0, 'Home team colour'), cs(1, 'Away team colour')),
-        compFields(m, function () { saveMatch(m); }),
+      var et = h('input', { type: 'checkbox', class: 'switch', id: 'cEt' }), pens = h('input', { type: 'checkbox', class: 'switch', id: 'cPens' });
+      et.checked = !!m.has_et; pens.checked = !!m.has_pens;
+      function readChecks() { m.has_et = et.checked; m.has_pens = pens.checked; saveMatch(m); renderAll(); }
+      et.addEventListener('change', readChecks); pens.addEventListener('change', readChecks);
+      d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'This match' }),
+        h('div', { class: 'checks cbar' }, h('label', { for: 'cEt' }, et, 'Extra time'), h('label', { for: 'cPens' }, pens, 'Penalties')),
         lineupBox(m)));
     }
     // past matches
@@ -1176,14 +1198,13 @@
       useSec.appendChild(h('div', { class: 'label', text: 'Usage' }));
       if (!a.admin) {
         var left = Math.max(0, a.limit - a.used), pc = a.limit ? Math.min(100, Math.round(a.used / a.limit * 100)) : 100;
-        var rs = new Date(a.resets);
-        useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: ' lineup imports left this month' })));
+        useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: left === 1 ? ' session left this month' : ' sessions left this month' })));
         useSec.appendChild(h('div', { class: 'ubar' + (left === 0 ? ' full' : '') }, h('i', { style: 'width:' + pc + '%' })));
-        useSec.appendChild(h('div', { class: 'usub', text: a.used + ' of ' + a.limit + ' used \u00b7 resets ' + rs.getUTCDate() + ' ' + rs.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' }) }));
+        useSec.appendChild(h('div', { class: 'usub', text: a.used + ' of ' + a.limit + ' used \u00b7 resets ' + resetIn(a.resets) }));
         return;
       }
       var pct = a.balance_usd > 0 ? Math.max(0, Math.min(100, Math.round(a.remaining_usd / a.balance_usd * 100))) : 0;
-      useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: ' lineup imports left' })));
+      useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: ' sessions left' })));
       useSec.appendChild(h('div', { class: 'ubar' }, h('i', { style: 'width:' + pct + '%' })));
       useSec.appendChild(h('div', { class: 'usub', text: usd(a.remaining_usd) + ' left of ' + usd(a.balance_usd) + ' \u00b7 about ' + usd(a.avg_cost_usd) + ' per import' }));
       if (a.users.length) {
@@ -1261,9 +1282,15 @@
     if (out && out.error) throw new Error(out.error);
     return out;
   }
+  /* Days until the monthly allowance resets (1st of next month, UTC). */
+  function daysToReset(iso) {
+    var end = iso ? Date.parse(iso) : Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1);
+    return Math.max(1, Math.ceil((end - Date.now()) / 86400000));
+  }
+  function resetIn(iso) { var n = daysToReset(iso); return 'in ' + n + ' day' + (n === 1 ? '' : 's'); }
   function readErrorText(e) {
     var c = e && e.message;
-    return c === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : c === 'rate_limited' ? 'Busy, try again in a moment' : c === 'monthly_limit' ? 'Monthly lineup import limit reached. It resets on the 1st' : 'Could not read that screenshot';
+    return c === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : c === 'rate_limited' ? 'Busy, try again in a moment' : c === 'monthly_limit' ? 'Monthly session limit reached. Limit resets ' + resetIn() + '.' : 'Could not read that screenshot';
   }
   /* Puts read lineups on a match. Only teams that actually came back with players are replaced; the other side is left alone.
      A single team goes to the side whose name matches, otherwise to its own position (first = home). */
