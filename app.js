@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 81;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 82;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -190,11 +190,12 @@
     go.disabled = true;
     try {
       if (authMode === 'up') {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Invalid email'; return; }
         var code = $('aCode').value.trim().toUpperCase();
         if (!code) { err.textContent = 'Enter your access code.'; return; }
         if (pass.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
         var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: code }, emailRedirectTo: location.origin + location.pathname } });
-        if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? 'Invalid code' : r.error.message; return; }
+        if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? 'Invalid code' : /email/i.test(r.error.message) && /valid|format/i.test(r.error.message) ? 'Invalid email' : r.error.message; return; }
         if (!r.data.session) { authMode = 'in'; renderAuth(); err.style.color = 'var(--ok)'; err.textContent = 'Check your email to confirm, then sign in.'; }
       } else {
         var r2 = await sb.auth.signInWithPassword({ email: email, password: pass });
