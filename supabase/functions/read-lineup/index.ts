@@ -34,7 +34,12 @@ Deno.serve(async (req) => {
     if (!who.ok) return json({ error: "not_signed_in" }, 401);
     const user = await who.json();
 
-    // Monthly cap on imports for everyone except admins (admins table). The cap lives in admin_config.monthly_limit.
+    const b = await req.json();
+    // One session = one match. Every read for the same match (adding a screenshot, re-importing) shares its session id,
+    // so the monthly cap counts matches, not uploads.
+    const session = String(b.session || "").slice(0, 64) || crypto.randomUUID();
+
+    // Monthly cap on sessions for everyone except admins (admins table). The cap lives in admin_config.monthly_limit.
     const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (svc) {
       const sh = { apikey: svc, Authorization: "Bearer " + svc };
@@ -43,15 +48,15 @@ Deno.serve(async (req) => {
         const cfg = (await (await fetch(`${SB}/rest/v1/admin_config?select=monthly_limit&id=eq.1`, { headers: sh })).json())[0];
         const limit = Number(cfg?.monthly_limit ?? 30);
         const n = new Date(), monthStart = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1)).toISOString();
-        const used = (await (await fetch(`${SB}/rest/v1/lineup_reads?select=id&user_id=eq.${user.id}&created_at=gte.${encodeURIComponent(monthStart)}`, { headers: sh })).json()).length;
-        if (used >= limit) return json({ error: "monthly_limit", limit }, 429);
+        const rows: { session_id: string }[] = await (await fetch(`${SB}/rest/v1/lineup_reads?select=session_id&user_id=eq.${user.id}&created_at=gte.${encodeURIComponent(monthStart)}`, { headers: sh })).json();
+        const sessions = new Set(rows.map((r) => r.session_id));
+        if (!sessions.has(session) && sessions.size >= limit) return json({ error: "monthly_limit", limit }, 429);
       }
     }
 
     const key = Deno.env.get("ANTHROPIC_API_KEY");
     if (!key) return json({ error: "no_key" }, 500);
 
-    const b = await req.json();
     const images: string[] = (Array.isArray(b.images) ? b.images : b.image ? [b.image] : []).map((x: unknown) => String(x || ""));
     const type = ["image/jpeg", "image/png", "image/webp"].includes(b.type) ? b.type : "image/jpeg";
     if (!images.length || images.length > 4 || images.some((i) => !i)) return json({ error: "bad_request" }, 400);
@@ -82,7 +87,7 @@ Deno.serve(async (req) => {
         await fetch(SB + "/rest/v1/lineup_reads", {
           method: "POST",
           headers: { apikey: svc, Authorization: "Bearer " + svc, "Content-Type": "application/json", Prefer: "return=minimal" },
-          body: JSON.stringify({ user_id: user.id, email: user.email || "", images: images.length, input_tokens: inTok, output_tokens: outTok, cost_usd: (inTok * 2 + outTok * 10) / 1e6 }),
+          body: JSON.stringify({ user_id: user.id, email: user.email || "", session_id: session, images: images.length, input_tokens: inTok, output_tokens: outTok, cost_usd: (inTok * 2 + outTok * 10) / 1e6 }),
         });
       }
     } catch (_e) { /* logging must never break a lineup read */ }

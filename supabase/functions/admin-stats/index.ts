@@ -26,7 +26,8 @@ Deno.serve(async (req) => {
     const n = new Date(), monthStart = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1)).toISOString();
     const resets = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 1)).toISOString();
     if (!isAdmin) {
-      const used = (await (await fetch(`${SB}/rest/v1/lineup_reads?select=id&user_id=eq.${user.id}&created_at=gte.${encodeURIComponent(monthStart)}`, { headers: h })).json()).length;
+      const mine: { session_id: string }[] = await (await fetch(`${SB}/rest/v1/lineup_reads?select=session_id&user_id=eq.${user.id}&created_at=gte.${encodeURIComponent(monthStart)}`, { headers: h })).json();
+      const used = new Set(mine.map((r) => r.session_id)).size;
       return json({ ok: true, admin: false, used, limit: Number(cfg.monthly_limit), resets });
     }
 
@@ -40,26 +41,36 @@ Deno.serve(async (req) => {
       });
     }
     if (b.action === "set_balance") Object.assign(cfg, (await (await fetch(`${SB}/rest/v1/admin_config?select=*&id=eq.1`, { headers: h })).json())[0]);
-    const rows: { email: string; created_at: string; cost_usd: number }[] =
-      await (await fetch(`${SB}/rest/v1/lineup_reads?select=email,created_at,cost_usd&order=created_at.desc&limit=10000`, { headers: h })).json();
-    const since = rows.filter((r) => r.created_at >= cfg.balance_set_at);
-    const spent = since.reduce((t, r) => t + Number(r.cost_usd), 0) ; 
-    const recent = rows.slice(0, 20);
-    const avg = recent.length ? recent.reduce((t, r) => t + Number(r.cost_usd), 0) / recent.length : 0.02;
+    const rows: { email: string; created_at: string; cost_usd: number; session_id: string }[] =
+      await (await fetch(`${SB}/rest/v1/lineup_reads?select=email,created_at,cost_usd,session_id&order=created_at.desc&limit=10000`, { headers: h })).json();
+    // Everything is counted per session (one match), however many screenshot reads it took.
+    type Sess = { email: string; first: string; cost: number };
+    const sess = new Map<string, Sess>();
+    for (const r of rows) {
+      const k = r.session_id || r.created_at;
+      const x = sess.get(k);
+      if (x) { x.cost += Number(r.cost_usd); if (r.created_at < x.first) x.first = r.created_at; }
+      else sess.set(k, { email: r.email || "unknown", first: r.created_at, cost: Number(r.cost_usd) });
+    }
+    const all = [...sess.values()].sort((x, y) => (x.first < y.first ? 1 : -1));
+    const spent = rows.filter((r) => r.created_at >= cfg.balance_set_at).reduce((t, r) => t + Number(r.cost_usd), 0);
+    const since = all.filter((x) => x.first >= cfg.balance_set_at);
+    const recent = all.slice(0, 20);
+    const avg = recent.length ? recent.reduce((t, x) => t + x.cost, 0) / recent.length : 0.02;
     const remaining = Math.max(0, Number(cfg.balance_usd) - spent);
     const week = Date.now() - 7 * 86400_000;
     const users: Record<string, { email: string; reads: number; week: number; cost: number }> = {};
-    for (const r of rows) {
-      const u = (users[r.email || "unknown"] ||= { email: r.email || "unknown", reads: 0, week: 0, cost: 0 });
-      u.reads++; u.cost += Number(r.cost_usd);
-      if (Date.parse(r.created_at) >= week) u.week++;
+    for (const x of all) {
+      const u = (users[x.email] ||= { email: x.email, reads: 0, week: 0, cost: 0 });
+      u.reads++; u.cost += x.cost;
+      if (Date.parse(x.first) >= week) u.week++;
     }
     return json({
       ok: true, admin: true, limit: Number(cfg.monthly_limit),
       balance_usd: Number(cfg.balance_usd), topup_usd: Number(cfg.topup_usd) || Number(cfg.balance_usd), balance_set_at: cfg.balance_set_at,
       spent_usd: spent, remaining_usd: remaining, avg_cost_usd: avg,
       imports_left: avg > 0 ? Math.floor(remaining / avg) : null,
-      imports_since: since.length, imports_total: rows.length,
+      imports_since: since.length, imports_total: all.length,
       users: Object.values(users).sort((x, y) => y.reads - x.reads),
     });
   } catch (_e) {

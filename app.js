@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 77;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 78;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -382,13 +382,13 @@
       extra || null);
   }
   function newMatch(d) {
-    var m = { id: uuid(), user_id: S.uid, home: d.home || 'Home', away: d.away || 'Away', competition: d.competition || '', has_et: !!d.has_et, has_pens: !!d.has_pens,
+    var m = { id: d.id || uuid(), user_id: S.uid, home: d.home || 'Home', away: d.away || 'Away', competition: d.competition || '', has_et: !!d.has_et, has_pens: !!d.has_pens,
       lineups: [0, 1].map(function (i) { var l = d.lineups && d.lineups[i]; return { players: l ? l.players : [], formation: l ? l.formation : '', ct: (d.ct || DEF_CT)[i] }; }), periods: {}, created_at: new Date().toISOString() };
     S.matches.unshift(m); saveMatch(m); switchMatch(m.id);
     return m;
   }
   function openNewMatch() {
-    var d = { competition: '', has_et: false, has_pens: false, ct: DEF_CT.slice(), shots: [], read: { status: 'idle' } };
+    var d = { id: uuid(), competition: '', has_et: false, has_pens: false, ct: DEF_CT.slice(), shots: [], read: { status: 'idle' } };
     var hm = h('input', { id: 'nmHome', placeholder: 'Home team', autocomplete: 'off' });
     var aw = h('input', { id: 'nmAway', placeholder: 'Away team', autocomplete: 'off' });
     function go() {
@@ -448,7 +448,7 @@
       d.read = { status: 'reading', token: token, promise: new Promise(function (r) { resolve = r; }) };
       d.read.resolve = resolve;
       readT = setTimeout(function () {
-        fetchLineups(shots).then(function (out) {
+        fetchLineups(shots, d.id).then(function (out) {
           if (d.read.token !== token) return;
           var lu = lineupsFromParsed(out);
           d.read = lu ? { status: 'done', token: token, lineups: lu } : { status: 'fail', token: token, msg: 'No players found' };
@@ -1324,7 +1324,7 @@
       if (!list.length) return;
       var shots = list.map(function (f) { return { url: URL.createObjectURL(f) }; });
       closeSettings();
-      loadLineups(m, function () { return fetchLineups(shots); }, 'always', function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); });
+      loadLineups(m, function () { return fetchLineups(shots, m.id); }, 'always', function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); });
     }
     file.addEventListener('change', function () { take(file.files); file.value = ''; });
     var win = $('settings');
@@ -1442,7 +1442,7 @@
       var full = a.topup_usd || a.balance_usd, pct = full > 0 ? Math.max(0, Math.min(100, Math.round(a.remaining_usd / full * 100))) : 0;
       useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: ' sessions left' })));
       useSec.appendChild(h('div', { class: 'ubar' }, h('i', { style: 'width:' + pct + '%' })));
-      useSec.appendChild(h('div', { class: 'usub', text: usd(a.remaining_usd) + ' left of ' + usd(full).replace(/\.00$/, '') + ' \u00b7 about ' + usd(a.avg_cost_usd) + ' per import' }));
+      useSec.appendChild(h('div', { class: 'usub', text: usd(a.remaining_usd) + ' left of ' + usd(full).replace(/\.00$/, '') + ' \u00b7 about ' + usd(a.avg_cost_usd) + ' per session' }));
       if (a.users.length) {
         var t = h('div', { class: 'utab' }, h('div', { class: 'ur uh' }, h('span', { text: 'User' }), h('span', { text: '7 days' }), h('span', { text: 'Total' }), h('span', { text: 'Cost' })));
         a.users.forEach(function (u) { t.appendChild(h('div', { class: 'ur' }, h('span', { class: 'ue', text: u.email }), h('span', { text: String(u.week) }), h('span', { text: String(u.reads) }), h('span', { text: usd(u.cost) }))); });
@@ -1509,9 +1509,9 @@
     });
   }
   /* Sends screenshots to the reader; resolves to {teams:[...]} or throws an Error whose message is a short code. */
-  async function fetchLineups(shots) {
+  async function fetchLineups(shots, session) {
     var images = await Promise.all(shots.map(shrink));
-    var r = await sb.functions.invoke('read-lineup', { body: { images: images, type: 'image/jpeg' } });
+    var r = await sb.functions.invoke('read-lineup', { body: { images: images, type: 'image/jpeg', session: session || '' } });
     var out = r.data;
     if (r.error) { try { out = await r.error.context.json(); } catch (e) { out = { error: 'failed' }; } }
     if (out && out.error) throw new Error(out.error);
