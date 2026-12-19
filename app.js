@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 58;  /* bump on every push */
+  var APP_VERSION = 59;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -462,7 +462,7 @@
     var col = function (inp, i, label) { return h('div', null, inp, colorSlider(d.ct[i], label, null, function (t) { d.ct[i] = t; })); };
     openModal('New match', h('div', { class: 'mb sec', style: 'border:0' },
       h('div', { class: 'two', style: 'gap:8px;margin-bottom:12px' }, col(hm, 0, 'Home team colour'), col(aw, 1, 'Away team colour')),
-      compFields(d, null, h('div', null, zone, fileIn, h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }))))),
+      compFields(d, null, h('div', null, zone, fileIn, h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }), ' \u00b7 ', h('a', { href: '#', text: 'Click here to see example', onclick: function (e) { e.preventDefault(); $('exScrim').hidden = false; $('exClose').focus(); } }))))),
       [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create', onclick: go })]);
     $('modal').style.width = 'min(480px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
     /* the whole window takes dropped screenshots (set after openModal, which clears old handlers) */
@@ -1368,6 +1368,11 @@
     $('settingsBtn').addEventListener('click', openSettings);
     $('settingsScrim').addEventListener('mousedown', function (e) { if (e.target === $('settingsScrim')) closeSettings(); });
     $('modalScrim').addEventListener('mousedown', function (e) { if (e.target === $('modalScrim')) closeModal(); });
+    /* example screenshots sit above the New match pop-up; Esc or click outside closes only them */
+    function closeEx() { $('exScrim').hidden = true; }
+    $('exClose').addEventListener('click', closeEx);
+    $('exScrim').addEventListener('mousedown', function (e) { if (e.target === $('exScrim')) closeEx(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('exScrim').hidden) { e.preventDefault(); e.stopPropagation(); closeEx(); } }, true);
     $('search').addEventListener('input', renderLog);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {

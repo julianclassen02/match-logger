@@ -241,6 +241,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .dzlink{margin-top:10px;font-size:13px;color:var(--muted)}
 .dzlink a{color:var(--accent);text-decoration:none}
 .dzlink a:hover{text-decoration:underline}
+.exs{z-index:70}.modal.exm{width:min(1300px,calc(100% - 32px))}.exb{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 16px 16px;align-items:start}.exb img{width:100%;height:auto;border-radius:8px;border:1px solid var(--line2);background:#fff}.exn{margin:0;padding:6px 16px 14px;font-size:13px;color:var(--muted)}
 .dz .dz1{max-width:360px;line-height:1.35;font-size:15px;font-weight:500}
 .dz .dz2{font-size:12px;color:var(--faint)}
 .dz.has .dz2{color:var(--muted)}
@@ -399,12 +400,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 </div>
 
 <div class="scrim" id="settingsScrim" hidden><div class="drawer" id="settings" role="dialog" aria-label="Settings"></div></div>
+<div class="scrim exs" id="exScrim" hidden><div class="modal exm" role="dialog" aria-label="Example screenshots"><div class="mh"><h2>Example screenshots</h2><button class="btn sm quiet xbtn" id="exClose" aria-label="Close">&times;</button></div><div class="exb"><img src="examples/lineups-example.jpg" alt="Example of a lineup screenshot"><img src="examples/subs-example.jpg" alt="Example of a substitutes screenshot"></div></div></div>
 <div class="scrim" id="modalScrim" hidden><div class="modal" id="modal" role="dialog"></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219120816"></script>
-<script src="logic.js?v=20261219120816"></script>
-<script src="app.js?v=20261219120816"></script>
+<script src="config.js?v=20261219121204"></script>
+<script src="logic.js?v=20261219121204"></script>
+<script src="app.js?v=20261219121204"></script>
 </body>
 </html>
