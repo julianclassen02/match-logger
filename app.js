@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 48;  /* bump on every push */
+  var APP_VERSION = 49;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -991,13 +991,67 @@
 
   /* ================= modal + drawer ================= */
   function openModal(title, body, footer) {
-    var m = $('modal'); m.textContent = ''; m.style.width = ''; m.style.overflow = ''; m.ondragover = m.ondragleave = m.ondrop = null;
+    var m = $('modal'); m.className = 'modal'; m.textContent = ''; m.style.width = ''; m.style.overflow = ''; m.ondragover = m.ondragleave = m.ondrop = null;
     m.appendChild(h('div', { class: 'mh' }, h('h2', { text: title }), h('button', { class: 'btn sm quiet', text: 'Close', onclick: closeModal })));
     m.appendChild(body);
     if (footer) { var f = h('div', { class: 'mf' }); footer.forEach(function (b) { f.appendChild(b); }); m.appendChild(f); }
     $('modalScrim').hidden = false;
   }
-  function closeModal() { $('modalScrim').hidden = true; }
+  function closeModal() { $('modalScrim').hidden = true; summaryOpen = false; }
+  /* Read-only review of a past match, shown over whatever screen the AP was on. Close with the x (or Esc) to return there. */
+  var summaryOpen = false;
+  function openSummary(x) {
+    closeSettings();
+    var body = h('div', { class: 'sum' }, h('div', { class: 'blank', text: 'Loading\u2026' }));
+    openModal(x.home + ' ' + L.scoreText(x.score) + ' ' + x.away, body);
+    var m = $('modal'); m.className = 'modal big'; summaryOpen = true;
+    [0, 1].forEach(function (i) { m.style.setProperty(i ? '--away' : '--home', ctColor(teamCt(x, i))); });
+    var xb = m.querySelector('.mh button'); xb.textContent = '\u00d7'; xb.className = 'btn quiet xbtn'; xb.setAttribute('aria-label', 'Close');
+    xb.addEventListener('click', function () { summaryOpen = false; });
+    function paint(events) {
+      body.textContent = '';
+      var sc = L.scoreOf(events), rows = events.filter(function (r) { return r.kind !== 'marker'; });
+      var pos = rows.filter(function (r) { return toneOfRow(r) === 'pos'; }).length, neg = rows.filter(function (r) { return toneOfRow(r) === 'neg'; }).length;
+      m.querySelector('.mh h2').textContent = x.home + ' ' + L.scoreText(sc) + ' ' + x.away;
+      body.appendChild(h('div', { class: 'sumhead' },
+        h('span', { class: 'usub', text: [x.competition, fmtDate(x.created_at), x.ended_at ? 'Finished' : 'Not ended'].filter(Boolean).join(' \u00b7 ') }),
+        h('span', { class: 'sumstats' },
+          h('span', { text: rows.length + ' logged' }), h('span', { text: pos + ' positive' }), h('span', { text: neg + ' negative' }),
+          h('span', {}, h('i', { class: 'dot t0' }), document.createTextNode(' ' + rows.filter(function (r) { return r.team === 0; }).length)),
+          h('span', {}, h('i', { class: 'dot t1' }), document.createTextNode(' ' + rows.filter(function (r) { return r.team === 1; }).length)))));
+      if (!events.length) { body.appendChild(h('div', { class: 'blank', text: 'Nothing was logged in this match' })); return; }
+      body.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Description' }), h('span', { text: 'Clip' }), h('span')));
+      events.forEach(function (r) {
+        if (r.kind === 'marker') {
+          var isEnd = r.min_label === L.BREAK[r.period] && r.period !== 'p';
+          body.appendChild(h('div', { class: 'lr marker' + (isEnd ? ' end' : '') }, h('div', { class: 'c-tc', text: L.fmtTC(r.tc) }), h('div', { class: 'c-min', text: isEnd ? '' : r.min_label }), h('div', { class: 'mlabel', text: r.what }), h('span'), h('span')));
+          return;
+        }
+        var who = h('div', { class: 'who' });
+        if (r.team === 0 || r.team === 1) who.appendChild(h('span', { class: 'dot t' + r.team }));
+        if (r.kind === 'player' && r.number != null) who.appendChild(h('span', { class: 'no', text: '#' + r.number }));
+        who.appendChild(h('span', { class: 'nm', text: r.who }));
+        if (r.kind === 'team') who.appendChild(h('span', { class: 'teamtag', text: 'Team' }));
+        body.appendChild(h('div', { class: 'lr' },
+          h('div', { class: 'c-tc' + (r.tc == null ? ' none' : ''), text: L.fmtTC(r.tc) }), h('div', { class: 'c-min', text: r.min_label }), who,
+          h('div', { class: 'desc' }, toneBtn(r), r.what ? h('span', { class: 'tag ro', text: r.what }) : null),
+          h('div', { class: 'roclip', text: r.evs || '' }), h('span')));
+      });
+    }
+    var c = readCache(), cached = (c.events && c.events[x.id]) || [];
+    if (x.id === S.matchId) cached = S.events;
+    if (cached.length) paint(cached.slice().sort(function (a, b) { return a.created_at.localeCompare(b.created_at); }));
+    (async function () {
+      try {
+        var r = await sb.from('events').select('*').eq('match_id', x.id).order('created_at');
+        if (!r.error && summaryOpen && $('modal').classList.contains('big')) paint(r.data);
+      } catch (e) { if (!cached.length && summaryOpen) { body.textContent = ''; body.appendChild(h('div', { class: 'blank', text: 'Could not load this match. Check your connection.' })); } }
+    })();
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && summaryOpen && !$('modalScrim').hidden) { summaryOpen = false; closeModal(); }
+  });
+
 
   function openSettings() { renderSettings(); $('settingsScrim').hidden = false; }
   function closeSettings() { $('settingsScrim').hidden = true; renderAll(); }
@@ -1065,7 +1119,7 @@
         var row = h('div', { class: 'pmrow' + (x.id === S.matchId ? ' on' : '') });
         function plain() {
           row.textContent = '';
-          row.appendChild(h('button', { class: 'pmpick', onclick: function () { closeSettings(); switchMatch(x.id); } },
+          row.appendChild(h('button', { class: 'pmpick', onclick: function () { openSummary(x); } },
             h('span', { class: 'pmt', text: matchText(x) }), h('span', { class: 'pmd', text: matchSub(x) })));
           row.appendChild(h('button', { class: 'pmx', 'aria-label': 'Remove match', text: '\u00d7', onclick: ask }));
         }
@@ -1112,40 +1166,49 @@
       hkSec.appendChild(h('div', { class: 'hkrow' }, h('kbd', { text: n }), inp));
     });
     d.appendChild(hkSec);
-    /* Admin usage counter: the server decides who is an admin; everyone else gets a refusal and sees nothing. */
-    var admSec = h('div', { class: 'sec', hidden: true });
-    d.appendChild(admSec);
-    function gbp(n) { return '\u00a3' + Number(n).toFixed(2); }
-    function drawAdmin(a) {
-      admSec.textContent = '';
-      admSec.appendChild(h('div', { class: 'label', text: 'Usage (admin)' }));
-      var pct = a.balance_gbp > 0 ? Math.max(0, Math.min(100, Math.round(a.remaining_gbp / a.balance_gbp * 100))) : 0;
-      admSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: ' lineup imports left' })));
-      admSec.appendChild(h('div', { class: 'ubar' }, h('i', { style: 'width:' + pct + '%' })));
-      admSec.appendChild(h('div', { class: 'usub', text: gbp(a.remaining_gbp) + ' left of ' + gbp(a.balance_gbp) + ' \u00b7 about ' + gbp(a.avg_cost_gbp) + ' per import \u00b7 ' + a.imports_since + ' import' + (a.imports_since === 1 ? '' : 's') + ' since the balance was set' }));
+    /* Usage: admins see the API balance and per-user counts; everyone else sees their own monthly import allowance.
+       The server decides who is an admin, so nothing leaks to other accounts. */
+    var useSec = h('div', { class: 'sec', hidden: true });
+    d.appendChild(useSec);
+    function usd(n) { return '$' + Number(n).toFixed(2); }
+    function drawUsage(a) {
+      useSec.textContent = '';
+      useSec.appendChild(h('div', { class: 'label', text: 'Usage' }));
+      if (!a.admin) {
+        var left = Math.max(0, a.limit - a.used), pc = a.limit ? Math.min(100, Math.round(a.used / a.limit * 100)) : 100;
+        var rs = new Date(a.resets);
+        useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: ' lineup imports left this month' })));
+        useSec.appendChild(h('div', { class: 'ubar' + (left === 0 ? ' full' : '') }, h('i', { style: 'width:' + pc + '%' })));
+        useSec.appendChild(h('div', { class: 'usub', text: a.used + ' of ' + a.limit + ' used \u00b7 resets ' + rs.getUTCDate() + ' ' + rs.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' }) }));
+        return;
+      }
+      var pct = a.balance_usd > 0 ? Math.max(0, Math.min(100, Math.round(a.remaining_usd / a.balance_usd * 100))) : 0;
+      useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: ' lineup imports left' })));
+      useSec.appendChild(h('div', { class: 'ubar' }, h('i', { style: 'width:' + pct + '%' })));
+      useSec.appendChild(h('div', { class: 'usub', text: usd(a.remaining_usd) + ' left of ' + usd(a.balance_usd) + ' \u00b7 about ' + usd(a.avg_cost_usd) + ' per import' }));
       if (a.users.length) {
         var t = h('div', { class: 'utab' }, h('div', { class: 'ur uh' }, h('span', { text: 'User' }), h('span', { text: '7 days' }), h('span', { text: 'Total' }), h('span', { text: 'Cost' })));
-        a.users.forEach(function (u) { t.appendChild(h('div', { class: 'ur' }, h('span', { class: 'ue', text: u.email }), h('span', { text: String(u.week) }), h('span', { text: String(u.reads) }), h('span', { text: gbp(u.cost) }))); });
-        admSec.appendChild(t);
+        a.users.forEach(function (u) { t.appendChild(h('div', { class: 'ur' }, h('span', { class: 'ue', text: u.email }), h('span', { text: String(u.week) }), h('span', { text: String(u.reads) }), h('span', { text: usd(u.cost) }))); });
+        useSec.appendChild(t);
       }
-      var bal = h('input', { type: 'number', step: '0.01', min: '0', placeholder: 'Balance in \u00a3', 'aria-label': 'Balance in pounds' });
+      var bal = h('input', { type: 'number', step: '0.01', min: '0', placeholder: 'Balance in $', 'aria-label': 'Balance in dollars' });
       bal.addEventListener('keydown', function (e) { e.stopPropagation(); });
       var setBtn = h('button', { class: 'btn sm', text: 'Set balance', onclick: async function () {
         var v = parseFloat(bal.value); if (!isFinite(v) || v < 0) return;
         setBtn.disabled = true;
-        try { var r = await sb.functions.invoke('admin-stats', { body: { action: 'set_balance', balance_gbp: v } }); if (!r.error && r.data && r.data.ok) { drawAdmin(r.data); return; } } catch (e) { /* fall through */ }
+        try { var r = await sb.functions.invoke('admin-stats', { body: { action: 'set_balance', balance_usd: v } }); if (!r.error && r.data && r.data.ok) { drawUsage(r.data); return; } } catch (e) { /* fall through */ }
         setBtn.disabled = false;
       } });
-      admSec.appendChild(h('div', { class: 'ubal' }, bal, setBtn));
-      admSec.appendChild(h('div', { class: 'usub', text: 'Estimated from token counts, not your Anthropic invoice. After a top-up, or to re-sync, enter the balance shown in the Anthropic Console.' }));
+      useSec.appendChild(h('div', { class: 'ubal' }, bal, setBtn));
     }
+    var fbSec;
     (async function () {
       try {
         var r = await sb.functions.invoke('admin-stats', { body: {} });
-        if (r && !r.error && r.data && r.data.ok) { admSec.hidden = false; drawAdmin(r.data); }
-      } catch (e) { /* not an admin or offline: stay hidden */ }
+        if (r && !r.error && r.data && r.data.ok) { useSec.hidden = false; drawUsage(r.data); if (r.data.admin && fbSec) fbSec.hidden = true; }
+      } catch (e) { /* offline: stay hidden */ }
     })();
-    var fbSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Feedback' }));
+    fbSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Feedback' }));
     var fbText = h('textarea', { class: 'fbtext', maxlength: '500', rows: '4', placeholder: 'Bugs, new ideas, general feedback', 'aria-label': 'Feedback' });
     var fbCount = h('span', { class: 'fbcount', text: '0 / 500' });
     var fbMsg = h('span', { class: 'fbmsg' });
@@ -1200,7 +1263,7 @@
   }
   function readErrorText(e) {
     var c = e && e.message;
-    return c === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : c === 'rate_limited' ? 'Busy, try again in a moment' : 'Could not read that screenshot';
+    return c === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : c === 'rate_limited' ? 'Busy, try again in a moment' : c === 'monthly_limit' ? 'Monthly lineup import limit reached. It resets on the 1st' : 'Could not read that screenshot';
   }
   /* Puts read lineups on a match. Only teams that actually came back with players are replaced; the other side is left alone.
      A single team goes to the side whose name matches, otherwise to its own position (first = home). */

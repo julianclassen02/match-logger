@@ -34,6 +34,20 @@ Deno.serve(async (req) => {
     if (!who.ok) return json({ error: "not_signed_in" }, 401);
     const user = await who.json();
 
+    // Monthly cap on imports for everyone except admins (admins table). The cap lives in admin_config.monthly_limit.
+    const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (svc) {
+      const sh = { apikey: svc, Authorization: "Bearer " + svc };
+      const isAdmin = (await (await fetch(`${SB}/rest/v1/admins?select=email&email=eq.${encodeURIComponent(String(user.email || "").toLowerCase())}`, { headers: sh })).json()).length > 0;
+      if (!isAdmin) {
+        const cfg = (await (await fetch(`${SB}/rest/v1/admin_config?select=monthly_limit&id=eq.1`, { headers: sh })).json())[0];
+        const limit = Number(cfg?.monthly_limit ?? 30);
+        const n = new Date(), monthStart = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1)).toISOString();
+        const used = (await (await fetch(`${SB}/rest/v1/lineup_reads?select=id&user_id=eq.${user.id}&created_at=gte.${encodeURIComponent(monthStart)}`, { headers: sh })).json()).length;
+        if (used >= limit) return json({ error: "monthly_limit", limit }, 429);
+      }
+    }
+
     const key = Deno.env.get("ANTHROPIC_API_KEY");
     if (!key) return json({ error: "no_key" }, 500);
 
@@ -64,7 +78,6 @@ Deno.serve(async (req) => {
     // Usage log for the admin counter (Sonnet 5.5 list price: $2 per million input tokens, $10 per million output tokens).
     try {
       const inTok = Number(j.usage?.input_tokens || 0), outTok = Number(j.usage?.output_tokens || 0);
-      const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       if (svc) {
         await fetch(SB + "/rest/v1/lineup_reads", {
           method: "POST",
