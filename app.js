@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 87;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 88;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1488,8 +1488,8 @@
     fbSec.appendChild(h('div', { class: 'fbfoot' }, h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }), fbMsg, fbCount, fbBtn));
     fbSec.hidden = isAdm;
     d.appendChild(fbSec);
-    /* order: Account, (This match), Appearance, Hotkeys, Past matches, Usage, Feedback */
-    [thmSec, hkSec, pastSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
+    /* order: Account, (This match), Hotkeys, Appearance, Past matches, Usage, Feedback */
+    [hkSec, thmSec, pastSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
   }
 
   /* ================= lineup import ================= */
