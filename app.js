@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 51;  /* bump on every push */
+  var APP_VERSION = 52;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -195,7 +195,8 @@
     S.profile = c.profile || { id: S.uid, display_name: '', settings: {} };
     syncTheme();
     S.matches = c.matches || [];
-    S.matchId = c.matchId && S.matches.some(function (m) { return m.id === c.matchId; }) ? c.matchId : 'matchId' in c ? null : (S.matches[0] && S.matches[0].id) || null;
+    /* Only a match that is still being logged can be the open one. A finished match goes back to the start screen (review it from Settings > Past matches). */
+    S.matchId = liveMatchId(c.matchId) || ('matchId' in c ? null : ((S.matches.filter(function (m) { return !m.ended_at; })[0] || {}).id || null));
     S.events = (c.events && c.events[S.matchId]) || [];
     renderAll(); $('who').focus();
     flush();
@@ -218,7 +219,7 @@
         var list = m.data.filter(function (x) { return !pm.del[x.id]; }).map(function (x) { return pm.up[x.id] ? local[x.id] || x : x; });
         S.matches.forEach(function (x) { if (pm.up[x.id] && !list.some(function (y) { return y.id === x.id; })) list.unshift(x); });
         S.matches = list.sort(function (a, b) { return b.created_at.localeCompare(a.created_at); });
-        if (S.matchId && !S.matches.some(function (x) { return x.id === S.matchId; })) S.matchId = null;
+        if (S.matchId && !liveMatchId(S.matchId)) S.matchId = null;
       }
       await pullEvents();
       writeCache(); renderAll(); tick();
@@ -237,6 +238,7 @@
   }
 
   /* ================= matches ================= */
+  function liveMatchId(id) { var m = id && S.matches.filter(function (x) { return x.id === id; })[0]; return m && !m.ended_at ? m.id : null; }
   function switchMatch(id) {
     S.matchId = id;
     var c = readCache();
@@ -1159,7 +1161,7 @@
       S.matches = S.matches.filter(function (x) { return x.id !== id; });
       queue('matches', 'del', id);
       try { var c = readCache(); if (c.events) { delete c.events[id]; localStorage.setItem(ck(), JSON.stringify(c)); } } catch (e) {}
-      if (S.matchId === id) { closeSettings(); switchMatch(S.matches[0] ? S.matches[0].id : null); }
+      if (S.matchId === id) { closeSettings(); switchMatch(null); }
       else { writeCache(); drawPast(); }
       toast('Match deleted');
     }
