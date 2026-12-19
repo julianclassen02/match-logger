@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 75;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 76;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -77,8 +77,8 @@
         var c = readCache(); c.events = c.events || {};
         c.profile = S.profile; c.matches = S.matches; c.matchId = S.matchId;
         if (S.matchId) c.events[S.matchId] = S.events;
-        /* the offline copy keeps a match's log for 90 days; older ones still load from the server when opened */
-        var cutoff = Date.now() - 90 * 864e5, byId = {};
+        /* the server holds every log; the laptop only keeps the open match and anything from the last 24 hours, so a dropped connection mid-session loses nothing */
+        var cutoff = Date.now() - 864e5, byId = {};
         S.matches.forEach(function (x) { byId[x.id] = x; });
         Object.keys(c.events).forEach(function (id) { var x = byId[id]; if (id !== S.matchId && (!x || Date.parse(x.created_at) < cutoff)) delete c.events[id]; });
         localStorage.setItem(ck(), JSON.stringify(c));
@@ -196,7 +196,7 @@
         if (!code) { err.textContent = 'Enter your access code. Ask Julian for one.'; return; }
         if (pass.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
         var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { display_name: name, access_code: code }, emailRedirectTo: location.origin + location.pathname } });
-        if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? 'That access code isn\u2019t valid or has already been used.' : r.error.message; return; }
+        if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? 'Invalid code' : r.error.message; return; }
         if (!r.data.session) { authMode = 'in'; renderAuth(); err.style.color = 'var(--ok)'; err.textContent = 'Check your email to confirm, then sign in.'; }
       } else {
         var r2 = await sb.auth.signInWithPassword({ email: email, password: pass });
@@ -912,10 +912,17 @@
     var nm = h('input', { value: p.name, 'aria-label': 'Player name', autocomplete: 'off', spellcheck: 'false' });
     var no = h('input', { value: p.number ? String(p.number) : '', 'aria-label': 'Shirt number', inputmode: 'numeric', autocomplete: 'off', class: 'mono' });
     no.addEventListener('input', function () { no.value = no.value.replace(/\D/g, '').slice(0, 3); });
+    /* starters can be given a position the pitch knows, which moves them from the list onto the pitch */
+    var posSel = null;
+    if (p.starter) {
+      posSel = h('select', { 'aria-label': 'Position' }, h('option', { value: '', text: 'No position' }));
+      L.POSITIONS.forEach(function (c) { var o = h('option', { value: c, text: c }); if (p.position === c) o.selected = true; posSel.appendChild(o); });
+    }
     function save() {
       var name = nm.value.trim();
       if (!name) { toast('Enter a name'); return; }
       p.name = name; p.number = Number(no.value) || 0;
+      if (posSel) p.position = posSel.value;
       (m.lineups[ti].subs || []).forEach(function (x) { if (x.off === oldNo) x.off = p.number; if (x.on === oldNo) x.on = p.number; });
       /* keep rows already logged for this player in step with the correction */
       S.events.forEach(function (r) {
@@ -931,7 +938,7 @@
     }
     [nm, no].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } }); });
     openModal((ti ? m.away : m.home) + (p.position ? ' \u00b7 ' + p.position : p.starter ? '' : ' \u00b7 Bench'),
-      h('div', { class: 'mb pedit' }, h('div', { class: 'pe-no' }, h('div', { class: 'label', text: 'Number' }), no), h('div', { class: 'pe-nm' }, h('div', { class: 'label', text: 'Name' }), nm)),
+      h('div', { class: 'mb pedit' }, h('div', { class: 'pe-no' }, h('div', { class: 'label', text: 'Number' }), no), h('div', { class: 'pe-nm' }, h('div', { class: 'label', text: 'Name' }), nm), posSel ? h('div', { class: 'pe-pos' }, h('div', { class: 'label', text: 'Position' }), posSel) : null),
       [h('button', { class: 'btn quiet danger', style: 'margin-right:auto', text: 'Remove player', onclick: remove }), (m.lineups[ti].subs || []).some(function (x) { return x.off === p.number || x.on === p.number; }) ? h('button', { class: 'btn quiet', text: 'Undo substitution', onclick: function () { var rs = m.lineups[ti].subs.filter(function (x) { return x.off === p.number || x.on === p.number; }), r = rs[rs.length - 1]; closeModal(); undoSub(ti, 0, r.off, r.on); } }) : null, h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Save', onclick: save })]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
     setTimeout(function () { nm.focus(); nm.select(); }, 0);
@@ -1120,7 +1127,7 @@
           var n = counts[ti + ':' + p.number], on = subOff[p.number], rd = reds[ti + ':' + p.number], gone = on && byNo(on.on), canDrag = !nopos && !on && rd == null;
           var row = h('button', { class: 'pl' + (on ? ' on' : '') + (canDrag ? ' drag' : '') + (nopos ? ' nopos' : '') + (rd != null ? ' redc' : ''), 'data-no': String(p.number), title: on ? 'Replaced by ' + (gone ? gone.name : '#' + on.on) + ' ' + on.min : canDrag ? 'Drag onto a starter to substitute' : nopos && rd == null ? 'Drag onto a bench player to substitute' : null,
             onclick: function () { if (row._dragged) return; editPlayer(ti, p); } },
-            h('span', { class: 'n', text: String(p.number) }), h('span', null, p.name, dupW(p)),
+            h('span', { class: 'n', text: String(p.number) }), h('span', null, p.name, dupW(p), nopos ? h('span', { class: 'dupw', title: 'No position. Click to add one.', text: '!' }) : null),
             h('span', { class: 'rt' }, on ? h('span', { class: 'schip' }, swapIcon(), on.min) : null, rd != null ? h('span', { class: 'schip red' }, h('span', { class: 'rcard' }), rd) : null, n ? h('span', { class: 'k', text: String(n) }) : null));
           if (canDrag) { row._p = p; wireSubDrag(row, ti, p); }
           if (nopos && rd == null) wirePitchDrag(row, ti, p);

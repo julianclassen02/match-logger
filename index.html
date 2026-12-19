@@ -277,7 +277,8 @@ body.dragsub .pp.sbd{opacity:.4}
 @keyframes spin{to{transform:rotate(360deg)}}
 .pedit{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px}
 .pedit .label{margin-bottom:6px}
-.pedit input{width:100%;height:42px;padding:0 12px;font-size:16px}
+.pedit input,.pedit select{width:100%;height:42px;padding:0 12px;font-size:16px}
+.pe-pos{grid-column:1/-1}
 .ver{margin-top:auto;padding:18px 18px 14px;font-size:11px;color:var(--faint);text-align:center}
 .dzlink{margin-top:10px;font-size:13px;color:var(--muted)}
 .dzlink a{color:var(--accent);text-decoration:none}
@@ -452,8 +453,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219131442"></script>
-<script src="logic.js?v=20261219131442"></script>
-<script src="app.js?v=20261219131442"></script>
+<script src="config.js?v=20261219132613"></script>
+<script src="logic.js?v=20261219132613"></script>
+<script src="app.js?v=20261219132613"></script>
 </body>
 </html>
