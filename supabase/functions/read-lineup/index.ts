@@ -1,6 +1,6 @@
 // Match Logger: reads one to four team sheet screenshots and returns both lineups.
 // Only signed-in APs can call it (it spends API credit).
-// Needs the secret ANTHROPIC_API_KEY. SUPABASE_URL and SUPABASE_ANON_KEY are automatic.
+// Needs the secret ANTHROPIC_API_KEY. Each read is also logged (tokens and estimated cost) in lineup_reads for the admin counter. SUPABASE_URL and SUPABASE_ANON_KEY are automatic.
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -32,6 +32,7 @@ Deno.serve(async (req) => {
     const auth = req.headers.get("Authorization") || "";
     const who = await fetch(SB + "/auth/v1/user", { headers: { apikey: ANON, Authorization: auth } });
     if (!who.ok) return json({ error: "not_signed_in" }, 401);
+    const user = await who.json();
 
     const key = Deno.env.get("ANTHROPIC_API_KEY");
     if (!key) return json({ error: "no_key" }, 500);
@@ -60,6 +61,18 @@ Deno.serve(async (req) => {
     if (r.status === 429) return json({ error: "rate_limited" }, 429);
     if (!r.ok) return json({ error: "upstream_error", status: r.status }, 502);
     const j = await r.json();
+    // Usage log for the admin counter (Sonnet 5.5 list price: $2 per million input tokens, $10 per million output tokens).
+    try {
+      const inTok = Number(j.usage?.input_tokens || 0), outTok = Number(j.usage?.output_tokens || 0);
+      const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (svc) {
+        await fetch(SB + "/rest/v1/lineup_reads", {
+          method: "POST",
+          headers: { apikey: svc, Authorization: "Bearer " + svc, "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({ user_id: user.id, email: user.email || "", images: images.length, input_tokens: inTok, output_tokens: outTok, cost_usd: (inTok * 2 + outTok * 10) / 1e6 }),
+        });
+      }
+    } catch (_e) { /* logging must never break a lineup read */ }
     const text = (j.content || []).map((c: { text?: string }) => c.text || "").join("");
     const m = text.match(/\{[\s\S]*\}/);
     if (!m) return json({ teams: [] });

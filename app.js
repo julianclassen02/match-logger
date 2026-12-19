@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 47;  /* bump on every push */
+  var APP_VERSION = 48;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1112,6 +1112,39 @@
       hkSec.appendChild(h('div', { class: 'hkrow' }, h('kbd', { text: n }), inp));
     });
     d.appendChild(hkSec);
+    /* Admin usage counter: the server decides who is an admin; everyone else gets a refusal and sees nothing. */
+    var admSec = h('div', { class: 'sec', hidden: true });
+    d.appendChild(admSec);
+    function gbp(n) { return '\u00a3' + Number(n).toFixed(2); }
+    function drawAdmin(a) {
+      admSec.textContent = '';
+      admSec.appendChild(h('div', { class: 'label', text: 'Usage (admin)' }));
+      var pct = a.balance_gbp > 0 ? Math.max(0, Math.min(100, Math.round(a.remaining_gbp / a.balance_gbp * 100))) : 0;
+      admSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: ' lineup imports left' })));
+      admSec.appendChild(h('div', { class: 'ubar' }, h('i', { style: 'width:' + pct + '%' })));
+      admSec.appendChild(h('div', { class: 'usub', text: gbp(a.remaining_gbp) + ' left of ' + gbp(a.balance_gbp) + ' \u00b7 about ' + gbp(a.avg_cost_gbp) + ' per import \u00b7 ' + a.imports_since + ' import' + (a.imports_since === 1 ? '' : 's') + ' since the balance was set' }));
+      if (a.users.length) {
+        var t = h('div', { class: 'utab' }, h('div', { class: 'ur uh' }, h('span', { text: 'User' }), h('span', { text: '7 days' }), h('span', { text: 'Total' }), h('span', { text: 'Cost' })));
+        a.users.forEach(function (u) { t.appendChild(h('div', { class: 'ur' }, h('span', { class: 'ue', text: u.email }), h('span', { text: String(u.week) }), h('span', { text: String(u.reads) }), h('span', { text: gbp(u.cost) }))); });
+        admSec.appendChild(t);
+      }
+      var bal = h('input', { type: 'number', step: '0.01', min: '0', placeholder: 'Balance in \u00a3', 'aria-label': 'Balance in pounds' });
+      bal.addEventListener('keydown', function (e) { e.stopPropagation(); });
+      var setBtn = h('button', { class: 'btn sm', text: 'Set balance', onclick: async function () {
+        var v = parseFloat(bal.value); if (!isFinite(v) || v < 0) return;
+        setBtn.disabled = true;
+        try { var r = await sb.functions.invoke('admin-stats', { body: { action: 'set_balance', balance_gbp: v } }); if (!r.error && r.data && r.data.ok) { drawAdmin(r.data); return; } } catch (e) { /* fall through */ }
+        setBtn.disabled = false;
+      } });
+      admSec.appendChild(h('div', { class: 'ubal' }, bal, setBtn));
+      admSec.appendChild(h('div', { class: 'usub', text: 'Estimated from token counts, not your Anthropic invoice. After a top-up, or to re-sync, enter the balance shown in the Anthropic Console.' }));
+    }
+    (async function () {
+      try {
+        var r = await sb.functions.invoke('admin-stats', { body: {} });
+        if (r && !r.error && r.data && r.data.ok) { admSec.hidden = false; drawAdmin(r.data); }
+      } catch (e) { /* not an admin or offline: stay hidden */ }
+    })();
     var fbSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Feedback' }));
     var fbText = h('textarea', { class: 'fbtext', maxlength: '500', rows: '4', placeholder: 'Bugs, new ideas, general feedback', 'aria-label': 'Feedback' });
     var fbCount = h('span', { class: 'fbcount', text: '0 / 500' });

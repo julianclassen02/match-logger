@@ -317,6 +317,21 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .fbmsg{flex:1;font-size:13px;color:var(--muted)}
 .fbmsg.ok{color:var(--ok)}.fbmsg.bad{color:var(--bad)}
 .fbcount{font:12px var(--mono);color:var(--faint)}
+.ubig{display:flex;align-items:baseline;gap:6px;margin-top:2px}
+.ubig b{font:700 30px var(--mono);color:var(--accent)}
+.ubig span{font-size:14px;color:var(--muted)}
+.ubar{height:6px;margin:10px 0 8px;border-radius:3px;background:var(--raise2);overflow:hidden}
+.ubar i{display:block;height:100%;background:var(--accent)}
+.usub{font-size:12px;line-height:1.45;color:var(--muted);margin-top:6px}
+.utab{margin-top:12px;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.ur{display:grid;grid-template-columns:1fr 44px 44px 58px;gap:6px;padding:7px 10px;font-size:12px;border-bottom:1px solid var(--line)}
+.ur:last-child{border-bottom:0}
+.ur span:nth-child(n+2){text-align:right;font-family:var(--mono)}
+.ur.uh{color:var(--faint);font-size:11px;background:var(--raise2)}
+.ur.uh span:nth-child(n+2){font-family:inherit}
+.ue{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ubal{display:flex;gap:8px;margin-top:12px}
+.ubal input{flex:1;min-width:0;height:34px;padding:0 10px}
 </style>
 </head>
 <body>
@@ -375,8 +390,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219113222"></script>
-<script src="logic.js?v=20261219113222"></script>
-<script src="app.js?v=20261219113222"></script>
+<script src="config.js?v=20261219113801"></script>
+<script src="logic.js?v=20261219113801"></script>
+<script src="app.js?v=20261219113801"></script>
 </body>
 </html>
