@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 70;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 71;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -905,7 +905,7 @@
     [nm, no].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } }); });
     openModal((ti ? m.away : m.home) + (p.position ? ' \u00b7 ' + p.position : p.starter ? '' : ' \u00b7 Bench'),
       h('div', { class: 'mb pedit' }, h('div', { class: 'pe-no' }, h('div', { class: 'label', text: 'Number' }), no), h('div', { class: 'pe-nm' }, h('div', { class: 'label', text: 'Name' }), nm)),
-      [h('button', { class: 'btn quiet danger', style: 'margin-right:auto', text: 'Remove player', onclick: remove }), (m.lineups[ti].subs || []).some(function (x) { return x.off === p.number || x.on === p.number; }) ? h('button', { class: 'btn quiet', text: 'Undo substitution', onclick: function () { m.lineups[ti].subs = m.lineups[ti].subs.filter(function (x) { return x.off !== p.number && x.on !== p.number; }); saveMatch(m); closeModal(); renderAll(); } }) : null, h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Save', onclick: save })]);
+      [h('button', { class: 'btn quiet danger', style: 'margin-right:auto', text: 'Remove player', onclick: remove }), (m.lineups[ti].subs || []).some(function (x) { return x.off === p.number || x.on === p.number; }) ? h('button', { class: 'btn quiet', text: 'Undo substitution', onclick: function () { var rs = m.lineups[ti].subs.filter(function (x) { return x.off === p.number || x.on === p.number; }), r = rs[rs.length - 1]; closeModal(); undoSub(ti, 0, r.off, r.on); } }) : null, h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Save', onclick: save })]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
     setTimeout(function () { nm.focus(); nm.select(); }, 0);
   }
@@ -924,16 +924,36 @@
     document.body.appendChild(el);
     subUndo.t = setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 200); }, 5000);
   }
+  function findP(ti, no) { return teams()[ti].players.filter(function (q) { return q.number === no; })[0]; }
+  /* The incoming player takes the other's place on the pitch; the other goes to the bench. */
+  function swapSquad(lu, off, on, toPitch) {
+    var pl = lu.players, i = pl.indexOf(off), j = pl.indexOf(on);
+    if (i >= 0 && j >= 0) { pl[i] = on; pl[j] = off; }
+  }
+  function undoSub(ti, no, offNo, onNo) {
+    var m = match(); if (!m) return;
+    var lu = m.lineups[ti], subs = lu.subs || [], k = -1;
+    subs.forEach(function (x, i) { if (x.off === offNo && x.on === onNo) k = i; });
+    if (k < 0) return;
+    if (subs.some(function (x, i) { return i > k && x.off === onNo; })) { toast('Undo the later substitution first'); return; }
+    var rec = subs[k], off = findP(ti, offNo), on = findP(ti, onNo);
+    if (rec.sw && off && on) {
+      swapSquad(lu, on, off);
+      off.starter = true; off.position = rec.pos || ''; on.starter = false; on.position = rec.onpos || '';
+    }
+    lu.subs = subs.filter(function (x, i) { return i !== k; });
+    saveMatch(m); renderSides();
+  }
   function doSub(ti, off, on) {
     var m = match(); if (!m) return;
     var st = L.stampAt(m.periods || {}, Date.now(), offset());
     if (!st.period) { toast('Substitutions can be added once the match has kicked off'); return false; }
-    var lu = m.lineups[ti]; lu.subs = (lu.subs || []).concat([{ off: off.number, on: on.number, min: st.minLabel }]);
+    var lu = m.lineups[ti], rec = { off: off.number, on: on.number, min: st.minLabel, sw: 1, pos: off.position || '', onpos: on.position || '' };
+    swapSquad(lu, off, on);
+    on.starter = true; on.position = off.position || ''; off.starter = false; off.position = '';
+    lu.subs = (lu.subs || []).concat([rec]);
     saveMatch(m); renderSides();
-    subUndo(ti, shortName(on.name) + ' on for ' + shortName(off.name) + ' ' + st.minLabel, function () {
-      lu.subs = (lu.subs || []).filter(function (x) { return !(x.off === off.number && x.on === on.number); });
-      saveMatch(m); renderSides();
-    });
+    subUndo(ti, shortName(on.name) + ' on for ' + shortName(off.name) + ' ' + st.minLabel, function () { undoSub(ti, 0, off.number, on.number); });
     return true;
   }
   function wireSubDrag(row, ti, p) {
@@ -1010,12 +1030,10 @@
       team.subs.forEach(function (x) { subOff[x.off] = x; subOn[x.on] = x; });
       function byNo(no) { return team.players.filter(function (q) { return q.number === no; })[0]; }
       placed.forEach(function (x) {
-        var p = x.player, n = counts[ti + ':' + p.number], sb = subOff[p.number], rd = reds[ti + ':' + p.number], came = sb && byNo(sb.on);
-        var el = h('button', { class: 'pp' + (sb ? ' sbd' : ''), 'data-no': String(p.number), title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { editPlayer(ti, p); } },
-          h('span', { class: 'disc', text: String(p.number) }, n ? h('span', { class: 'cnt', text: String(n) }) : null, rd != null ? h('span', { class: 'rcard' }) : null, sb ? h('span', { class: 'sbadge' }, swapIcon()) : null),
-          h('span', { class: 'pn', text: shortName(p.name) }),
-          sb ? h('span', { class: 'sbl' }, swapIcon(), h('span', { class: 'sbn', text: came ? shortName(came.name) : '#' + sb.on }), h('span', { class: 'sbm', text: sb.min })) : null,
-          rd != null ? h('span', { class: 'sbl red' }, h('span', { class: 'rcard' }), h('span', { class: 'sbm', text: rd || 'Red' })) : null);
+        var p = x.player, n = counts[ti + ':' + p.number], came = subOn[p.number], rd = reds[ti + ':' + p.number];
+        var el = h('button', { class: 'pp', 'data-no': String(p.number), title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { editPlayer(ti, p); } },
+          h('span', { class: 'disc', text: String(p.number) }, n ? h('span', { class: 'cnt', text: String(n) }) : null, rd != null ? h('span', { class: 'rcard' }) : null, came ? h('span', { class: 'sbadge' }, swapIcon()) : null),
+          h('span', { class: 'pn', text: shortName(p.name) }));
         pitch.appendChild(el);
       });
       box.appendChild(pitch);
@@ -1023,8 +1041,8 @@
         if (!players.length) return;
         box.appendChild(h('div', { class: 'grp label', text: label }));
         players.forEach(function (p) {
-          var n = counts[ti + ':' + p.number], on = subOn[p.number], rd = reds[ti + ':' + p.number], gone = on && byNo(on.off), canDrag = label === 'Bench' && !on;
-          var row = h('button', { class: 'pl' + (on ? ' on' : '') + (canDrag ? ' drag' : ''), title: on ? 'On for ' + (gone ? gone.name : '#' + on.off) + ' ' + on.min : canDrag ? 'Drag onto a starter to substitute' : null,
+          var n = counts[ti + ':' + p.number], on = subOff[p.number], rd = reds[ti + ':' + p.number], gone = on && byNo(on.on), canDrag = label === 'Bench' && !on;
+          var row = h('button', { class: 'pl' + (on ? ' on' : '') + (canDrag ? ' drag' : ''), title: on ? 'Replaced by ' + (gone ? gone.name : '#' + on.on) + ' ' + on.min : canDrag ? 'Drag onto a starter to substitute' : null,
             onclick: function () { if (row._dragged) return; editPlayer(ti, p); } },
             h('span', { class: 'n', text: String(p.number) }), h('span', { text: p.name }),
             h('span', { class: 'rt' }, on ? h('span', { class: 'schip' }, swapIcon(), on.min) : null, rd != null ? h('span', { class: 'schip red' }, h('span', { class: 'rcard' }), rd) : null, n ? h('span', { class: 'k', text: String(n) }) : null));
