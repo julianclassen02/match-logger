@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 65;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 66;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -914,7 +914,7 @@
       var box = $(id); box.textContent = '';
       if (!m) { box.appendChild(h('div', { class: 'ghost' }, h('span', { class: 'dot t' + ti }), h('span', { text: ti ? 'Away lineup' : 'Home lineup' }))); return; }
       var team = t[ti];
-      if (ui.loading[m.id] && !team.players.length) { box.appendChild(h('div', { class: 'ghost loading' }, h('span', { class: 'spin sm' }), h('span', { text: 'Reading lineup\u2026' }))); return; }
+      if (ui.loading[m.id] && !team.players.length) { box.appendChild(h('div', { class: 'ghost loading' }, h('span', { class: 'spin' }), h('span', { text: 'Formatting lineup\u2026' }), h('span', { class: 'gsub', text: 'This should only take a few seconds' }))); return; }
       if (!team.players.length) { box.appendChild(h('div', { class: 'noline' }, h('button', { class: 'btn sm', text: 'Add lineups in Settings', onclick: openSettings }))); return; }
       var starters = team.players.filter(function (p) { return p.starter; }), bench = team.players.filter(function (p) { return !p.starter; });
       var placed = L.layout(starters), placedSet = placed.map(function (x) { return x.player; });

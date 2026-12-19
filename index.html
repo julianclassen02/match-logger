@@ -182,7 +182,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .rrow .rn{font-weight:500}
 .rrow .rd{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ghost{height:100%;margin:0 14px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--faint);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
-.ghost.loading{height:320px;animation:pulse 1.4s ease-in-out infinite;color:var(--muted);text-transform:none;letter-spacing:0;font-size:14px;margin:0 14px}
+.ghost.loading{flex-direction:column;gap:10px;height:320px;animation:pulse 1.4s ease-in-out infinite;color:var(--muted);text-transform:none;letter-spacing:0;font-size:14px;margin:0 14px}
 @keyframes pulse{50%{opacity:.45}}
 .blank{display:grid;place-items:center;height:100%;min-height:240px;color:var(--muted);text-align:center;gap:12px;align-content:center}
 .side{overflow:auto;min-height:0;padding:14px 0}
@@ -231,6 +231,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .dz.has .dz2.busy{display:flex;align-items:center;gap:8px;color:var(--muted)}
 .dz.has .dz2.ok{color:var(--ok)}
 .dz.has .dz2.bad{color:var(--bad)}
+.ghost .gsub{font-size:12px;color:var(--faint)}
 .spin.sm{width:12px;height:12px;border-width:2px}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -405,8 +406,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219122114"></script>
-<script src="logic.js?v=20261219122114"></script>
-<script src="app.js?v=20261219122114"></script>
+<script src="config.js?v=20261219122429"></script>
+<script src="logic.js?v=20261219122429"></script>
+<script src="app.js?v=20261219122429"></script>
 </body>
 </html>
