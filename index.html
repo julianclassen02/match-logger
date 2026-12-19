@@ -24,7 +24,7 @@
 html[data-theme="light"]{
   --bg:#f6f6f5;--raise:#ffffff;--raise2:#ededeb;--line:#e2e2df;--line2:#cfcfcb;
   --text:#191919;--muted:#5e5e5a;--faint:#9f9f9a;
-  --accent:#9a7400;--accent-fill:#ecb92e;--accent-ink:#3a2a00;--accent-bg:#fbf0cc;
+  --accent:#9a7400;--accent-fill:#ecb92e;--link:#735600;--accent-ink:#3a2a00;--accent-bg:#fbf0cc;
   --go:#1fa862;--home:#1d78cf;--away:#d03a57;--ok:#1fa862;--warn:#9a7400;--bad:#cf3434;
   --hov:#d6d6d2;--rowline:#e8e8e5;--rowhov:#efefed;--pitchbg:#e3ece6;--mkline:#bcccc2;--shade:#fff;
   --posbg:#d9f3e4;--posbd:#59b585;--poscol:#126b3d;--negbg:#fbdede;--negbd:#d78a8a;--negcol:#a32222;--dangerbd:#e2b0b0;
@@ -288,8 +288,8 @@ body.dragsub .pp.sbd{opacity:.4}
 .pe-pos{grid-column:1/-1}
 .ver{font-size:11px;color:var(--faint);margin-right:auto;white-space:nowrap}
 .dzlink{margin-top:10px;font-size:13px;color:var(--muted)}
-.dzlink a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
-.dzlink a:hover{text-decoration-thickness:2px}
+.dzlink a{color:var(--link,var(--accent));font-weight:500;text-decoration:none;text-underline-offset:2px}
+.dzlink a:hover{text-decoration:underline}
 .exs{z-index:70;background:transparent}.modal.exm{width:min(760px,calc(100% - 32px),calc((100vh - 150px) / .86 + 32px))}.exb{display:flex;flex-direction:column;gap:16px;padding:16px}.exb img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line2);background:#fff}
 .dz .dz1{max-width:360px;line-height:1.35;font-size:15px;font-weight:500}
 .dz .dz2{font-size:12px;color:var(--faint)}
@@ -474,8 +474,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219230034"></script>
-<script src="logic.js?v=20261219230034"></script>
-<script src="app.js?v=20261219230034"></script>
+<script src="config.js?v=20261219230241"></script>
+<script src="logic.js?v=20261219230241"></script>
+<script src="app.js?v=20261219230241"></script>
 </body>
 </html>
