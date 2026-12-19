@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 67;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 68;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -108,7 +108,7 @@
     var m = match();
     if (!m) return [{ name: 'Home', players: [] }, { name: 'Away', players: [] }];
     var lu = Array.isArray(m.lineups) ? m.lineups : [];
-    return [0, 1].map(function (i) { return { name: i ? m.away : m.home, formation: (lu[i] && lu[i].formation) || '', players: (lu[i] && lu[i].players) || [] }; });
+    return [0, 1].map(function (i) { return { name: i ? m.away : m.home, formation: (lu[i] && lu[i].formation) || '', players: (lu[i] && lu[i].players) || [], subs: (lu[i] && lu[i].subs) || [] }; });
   }
   function saveMatch(m) {
     m.updated_at = new Date().toISOString();
@@ -889,6 +889,7 @@
       var name = nm.value.trim();
       if (!name) { toast('Enter a name'); return; }
       p.name = name; p.number = Number(no.value) || 0;
+      (m.lineups[ti].subs || []).forEach(function (x) { if (x.off === oldNo) x.off = p.number; if (x.on === oldNo) x.on = p.number; });
       /* keep rows already logged for this player in step with the correction */
       S.events.forEach(function (r) {
         if (r.kind === 'player' && r.team === ti && r.number === oldNo && r.who === oldName) { r.who = p.name; r.number = p.number; queue('events', 'up', r.id, r); }
@@ -898,18 +899,96 @@
     function remove() {
       var pl = m.lineups[ti].players, k = pl.indexOf(p);
       if (k >= 0) pl.splice(k, 1);
+      m.lineups[ti].subs = (m.lineups[ti].subs || []).filter(function (x) { return x.off !== p.number && x.on !== p.number; });
       saveMatch(m); closeModal(); renderAll();
     }
     [nm, no].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } }); });
     openModal((ti ? m.away : m.home) + (p.position ? ' \u00b7 ' + p.position : p.starter ? '' : ' \u00b7 Bench'),
       h('div', { class: 'mb pedit' }, h('div', { class: 'pe-no' }, h('div', { class: 'label', text: 'Number' }), no), h('div', { class: 'pe-nm' }, h('div', { class: 'label', text: 'Name' }), nm)),
-      [h('button', { class: 'btn quiet danger', style: 'margin-right:auto', text: 'Remove player', onclick: remove }), h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Save', onclick: save })]);
+      [h('button', { class: 'btn quiet danger', style: 'margin-right:auto', text: 'Remove player', onclick: remove }), (m.lineups[ti].subs || []).some(function (x) { return x.off === p.number || x.on === p.number; }) ? h('button', { class: 'btn quiet', text: 'Undo substitution', onclick: function () { m.lineups[ti].subs = m.lineups[ti].subs.filter(function (x) { return x.off !== p.number && x.on !== p.number; }); saveMatch(m); closeModal(); renderAll(); } }) : null, h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Save', onclick: save })]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
     setTimeout(function () { nm.focus(); nm.select(); }, 0);
+  }
+
+  /* ================= substitutions: drag a bench player onto a starter ================= */
+  function swapIcon() {
+    var e = document.createElement('span'); e.className = 'swic';
+    e.innerHTML = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6"/><path d="M18 2.5v4.2h-4.2M6 21.5v-4.2h4.2"/></svg>';
+    return e;
+  }
+  function doSub(ti, off, on) {
+    var m = match(); if (!m) return;
+    var st = L.stampAt(m.periods || {}, Date.now(), offset());
+    if (!st.period) { toast('Substitutions can be added once the match has kicked off'); return false; }
+    var lu = m.lineups[ti]; lu.subs = (lu.subs || []).concat([{ off: off.number, on: on.number, min: st.minLabel }]);
+    saveMatch(m); renderSides();
+    toast(shortName(on.name) + ' on for ' + shortName(off.name) + ' ' + st.minLabel, 'Undo', function () {
+      lu.subs = (lu.subs || []).filter(function (x) { return !(x.off === off.number && x.on === on.number); });
+      saveMatch(m); renderSides();
+    });
+    return true;
+  }
+  function wireSubDrag(row, ti, p) {
+    row.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || e.pointerType === 'mouse' && e.buttons !== 1) return;
+      var sx = e.clientX, sy = e.clientY, on = false, ghost, gw = 0, gh = 0, pps = [], hot = null, m = match();
+      function begin() {
+        on = true; row._dragged = true;
+        var t = teams()[ti];
+        pps = Array.prototype.slice.call(document.querySelectorAll('#' + (ti ? 'away' : 'home') + ' .pp'));
+        pps.forEach(function (el) { if (!el.classList.contains('sbd')) el.classList.add('elig'); });
+        document.body.classList.add('dragsub'); row.classList.add('lifted');
+        ghost = h('div', { class: 'subghost' }, h('span', { class: 'disc', style: 'background:var(' + (ti ? '--away' : '--home') + ')', text: String(p.number) }), h('span', { text: p.name }));
+        document.body.appendChild(ghost); gw = ghost.offsetWidth; gh = ghost.offsetHeight;
+        void t;
+      }
+      function nearest(x, y) {
+        var best = null, bd = 46;
+        pps.forEach(function (el) {
+          if (!el.classList.contains('elig')) return;
+          var r = el.querySelector('.disc').getBoundingClientRect(), d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+          if (d < bd) { bd = d; best = el; }
+        });
+        return best;
+      }
+      function move(ev) {
+        if (!on) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; begin(); }
+        ghost.style.transform = 'translate3d(' + (ev.clientX - gw / 2) + 'px,' + (ev.clientY - gh - 6) + 'px,0) rotate(-2deg)';
+        var t = nearest(ev.clientX, ev.clientY);
+        if (t !== hot) { if (hot) hot.classList.remove('hot'); if (t) t.classList.add('hot'); hot = t; }
+      }
+      function finish(commit) {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); window.removeEventListener('keydown', key, true);
+        setTimeout(function () { row._dragged = false; }, 60);
+        if (!on) return;
+        document.body.classList.remove('dragsub'); row.classList.remove('lifted');
+        pps.forEach(function (el) { el.classList.remove('elig', 'hot'); });
+        var target = commit ? hot : null, g = ghost;
+        g.style.transition = 'transform .18s cubic-bezier(.2,.8,.3,1), opacity .18s';
+        if (target) {
+          var r = target.querySelector('.disc').getBoundingClientRect();
+          g.style.transform = 'translate3d(' + (r.left + r.width / 2 - gw / 2) + 'px,' + (r.top + r.height / 2 - gh / 2) + 'px,0) scale(.35)'; g.style.opacity = '0';
+          var off = teams()[ti].players.filter(function (q) { return String(q.number) === target.getAttribute('data-no') && q.starter; })[0];
+          if (off) doSub(ti, off, p);
+        } else {
+          var rr = row.getBoundingClientRect();
+          g.style.transform = 'translate3d(' + rr.left + 'px,' + rr.top + 'px,0)'; g.style.opacity = '0';
+        }
+        setTimeout(function () { g.remove(); }, 220);
+      }
+      function up() { finish(true); }
+      function cancel() { finish(false); }
+      function key(ev) { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopPropagation(); finish(false); } }
+      if (!m) return;
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel); window.addEventListener('keydown', key, true);
+    });
   }
   function renderSides() {
     var t = teams(), m = match();
     var counts = L.countBy(S.events, function (r) { return r.kind === 'player' ? r.team + ':' + r.number : null; });
+    /* red cards are the Red card hotkey's text logged against a player */
+    var redWord = L.norm(eventKeys()[2][1]), reds = {};
+    S.events.forEach(function (r) { if (r.kind === 'player' && L.norm(r.what) === redWord && !reds[r.team + ':' + r.number]) reds[r.team + ':' + r.number] = r.min_label && r.min_label !== '-' ? r.min_label : ''; });
     ['home', 'away'].forEach(function (id, ti) {
       var box = $(id); box.textContent = '';
       if (!m) { box.appendChild(h('div', { class: 'ghost' }, h('span', { class: 'dot t' + ti }), h('span', { text: ti ? 'Away lineup' : 'Home lineup' }))); return; }
@@ -919,11 +998,16 @@
       var starters = team.players.filter(function (p) { return p.starter; }), bench = team.players.filter(function (p) { return !p.starter; });
       var placed = L.layout(starters), placedSet = placed.map(function (x) { return x.player; });
       var pitch = h('div', { class: 'pitch s' + ti }, h('div', { class: 'mk half' }), h('div', { class: 'mk circle' }), h('div', { class: 'mk box' }), h('div', { class: 'mk six' }));
+      var subOff = {}, subOn = {};
+      team.subs.forEach(function (x) { subOff[x.off] = x; subOn[x.on] = x; });
+      function byNo(no) { return team.players.filter(function (q) { return q.number === no; })[0]; }
       placed.forEach(function (x) {
-        var p = x.player, n = counts[ti + ':' + p.number];
-        var el = h('button', { class: 'pp', title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { editPlayer(ti, p); } },
-          h('span', { class: 'disc', text: String(p.number) }, n ? h('span', { class: 'cnt', text: String(n) }) : null),
-          h('span', { class: 'pn', text: shortName(p.name) }));
+        var p = x.player, n = counts[ti + ':' + p.number], sb = subOff[p.number], rd = reds[ti + ':' + p.number], came = sb && byNo(sb.on);
+        var el = h('button', { class: 'pp' + (sb ? ' sbd' : ''), 'data-no': String(p.number), title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { editPlayer(ti, p); } },
+          h('span', { class: 'disc', text: String(p.number) }, n ? h('span', { class: 'cnt', text: String(n) }) : null, rd != null ? h('span', { class: 'rcard' }) : null, sb ? h('span', { class: 'sbadge' }, swapIcon()) : null),
+          h('span', { class: 'pn', text: shortName(p.name) }),
+          sb ? h('span', { class: 'sbl' }, swapIcon(), h('span', { class: 'sbn', text: came ? shortName(came.name) : '#' + sb.on }), h('span', { class: 'sbm', text: sb.min })) : null,
+          rd != null ? h('span', { class: 'sbl red' }, h('span', { class: 'rcard' }), h('span', { class: 'sbm', text: rd || 'Red' })) : null);
         pitch.appendChild(el);
       });
       box.appendChild(pitch);
@@ -931,9 +1015,13 @@
         if (!players.length) return;
         box.appendChild(h('div', { class: 'grp label', text: label }));
         players.forEach(function (p) {
-          var n = counts[ti + ':' + p.number];
-          box.appendChild(h('button', { class: 'pl', onclick: function () { editPlayer(ti, p); } },
-            h('span', { class: 'n', text: String(p.number) }), h('span', { text: p.name }), n ? h('span', { class: 'k', text: String(n) }) : h('span')));
+          var n = counts[ti + ':' + p.number], on = subOn[p.number], rd = reds[ti + ':' + p.number], gone = on && byNo(on.off), canDrag = label === 'Bench' && !on;
+          var row = h('button', { class: 'pl' + (on ? ' on' : '') + (canDrag ? ' drag' : ''), title: on ? 'On for ' + (gone ? gone.name : '#' + on.off) + ' ' + on.min : canDrag ? 'Drag onto a starter to substitute' : null,
+            onclick: function () { if (row._dragged) return; editPlayer(ti, p); } },
+            h('span', { class: 'n', text: String(p.number) }), h('span', { text: p.name }),
+            h('span', { class: 'rt' }, on ? h('span', { class: 'schip' }, swapIcon(), on.min) : null, rd != null ? h('span', { class: 'schip red' }, h('span', { class: 'rcard' }), rd) : null, n ? h('span', { class: 'k', text: String(n) }) : null));
+          if (canDrag) wireSubDrag(row, ti, p);
+          box.appendChild(row);
         });
       }
       list('Starting, no position', starters.filter(function (p) { return placedSet.indexOf(p) < 0; }));
