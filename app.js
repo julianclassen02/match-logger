@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 64;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 65;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -462,7 +462,7 @@
     var col = function (inp, i, label) { return h('div', null, inp, colorSlider(d.ct[i], label, null, function (t) { d.ct[i] = t; })); };
     openModal('New match', h('div', { class: 'mb sec', style: 'border:0' },
       h('div', { class: 'two', style: 'gap:8px;margin-bottom:12px' }, col(hm, 0, 'Home team colour'), col(aw, 1, 'Away team colour')),
-      compFields(d, null, h('div', null, zone, fileIn, h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }), ' \u00b7 ', h('a', { href: '#', text: 'Click here to see example', onclick: function (e) { e.preventDefault(); $('exScrim').hidden = false; $('exClose').focus(); } }))))),
+      compFields(d, null, h('div', null, zone, fileIn, h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }), ' \u00b7 ', h('a', { href: '#', text: 'Click here to see example screenshots', onclick: function (e) { e.preventDefault(); $('exScrim').hidden = false; $('exClose').focus(); } }))))),
       [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create', onclick: go })]);
     $('modal').style.width = 'min(480px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
     /* the whole window takes dropped screenshots (set after openModal, which clears old handlers) */
