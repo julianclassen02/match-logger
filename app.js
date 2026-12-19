@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 53;  /* bump on every push */
+  var APP_VERSION = 54;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -957,6 +957,7 @@
   function renderHotbar() {
     var bar = $('hotbar'), m = match(); bar.textContent = '';
     bar.hidden = !m || !!m.ended_at;
+    var sr = $('search'); sr.disabled = !m; if (!m) sr.value = '';
     if (bar.hidden) return;
     function key(n, label, cls, disabled) {
       return h('button', { class: 'hkb' + (cls ? ' ' + cls : ''), 'data-key': n, disabled: !!disabled, title: 'Key ' + n, onclick: function () { runHotkey(n); } },
@@ -1371,7 +1372,7 @@
       if (e.key.length === 1 && /\p{L}/u.test(e.key)) {
         e.preventDefault(); whoInp.focus(); whoInp.value += e.key; whoInp.dispatchEvent(new Event('input')); return;
       }
-      if (e.key === '/') { e.preventDefault(); $('search').focus(); return; }
+      if (e.key === '/') { e.preventDefault(); if (!$('search').disabled) $('search').focus(); return; }
       if (e.key === 'Enter' && !(t && t.tagName === 'BUTTON')) { e.preventDefault(); whoInp.focus(); return; }
     });
   }
