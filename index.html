@@ -11,14 +11,14 @@
 <style>
 :root{
   --side:272px;--cols:118px 58px minmax(120px,1fr) minmax(120px,1.2fr) 84px 64px;
-  --bg:#262624;--raise:#2f2f2c;--raise2:#383835;--line:#3a3936;--line2:#4a4944;
-  --text:#ecebe6;--muted:#a3a097;--faint:#6e6b64;
-  --accent:#ffb224;--accent-ink:#1a1100;--accent-bg:#40331a;
-  --go:#2fd27a;--home:#62b4ff;--away:#ff8296;--ok:#4cc38a;--warn:#ffb224;--bad:#ff6b6b;
+  --bg:#191919;--raise:#212121;--raise2:#2a2a2a;--line:#2d2d2d;--line2:#3b3b3b;
+  --text:#ececec;--muted:#9c9c9c;--faint:#626262;
+  --accent:#f7ae2b;--accent-ink:#1a1100;--accent-bg:#33280f;
+  --go:#38c97b;--home:#62b4ff;--away:#ff8296;--ok:#4cc38a;--warn:#f7ae2b;--bad:#f26a6a;
   --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  --hov:#43423e;--rowline:#31312e;--rowhov:#2c2c29;--pitchbg:#2a2a28;--mkline:#3f3e3a;--shade:#000;
-  --posbg:#123a26;--posbd:#2b7a50;--poscol:#5fe39a;--negbg:#3a1616;--negbd:#7a2b2b;--negcol:#ff8080;--dangerbd:#5a2a2a;
+  --hov:#383838;--rowline:#242424;--rowhov:#1f1f1f;--pitchbg:#1e1e1e;--mkline:#333333;--shade:#000;
+  --posbg:#15311f;--posbd:#2c6e4a;--poscol:#62d995;--negbg:#351a1a;--negbd:#713030;--negcol:#f47d7d;--dangerbd:#552b2b;
   color-scheme:dark
 }
 html[data-theme="light"]{
@@ -215,9 +215,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .hkb kbd{flex:none;font:700 13px var(--mono);width:26px;height:26px;display:grid;place-items:center;border-radius:5px;background:var(--bg);border:1px solid var(--line2);color:var(--muted)}
 .hkb:hover{border-color:var(--hov)}
 .hkb.hit{border-color:var(--accent);background:var(--accent-bg)}
-.hkb.go{border-color:#1f6b45;color:var(--go)}.hkb.go kbd{color:var(--go)}
-.hkb.stop{border-color:#7a5a12;color:var(--accent)}.hkb.stop kbd{color:var(--accent)}
-.hkb.endsess{border-color:#7a2b2b;color:var(--bad)}.hkb.endsess kbd{color:var(--bad)}
+.hkb.go{border-color:#245f40;color:var(--go)}.hkb.go kbd{color:var(--go)}
+.hkb.stop{border-color:#6e5418;color:var(--accent)}.hkb.stop kbd{color:var(--accent)}
+.hkb.endsess{border-color:#713030;color:var(--bad)}.hkb.endsess kbd{color:var(--bad)}
 .hkb.endsess.armed{background:var(--bad);color:#1a0505}
 .hkb[disabled]{opacity:.35;cursor:default;border-color:var(--line2);color:var(--muted)}
 .hkb[disabled] kbd{color:var(--faint)}
@@ -471,8 +471,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219221435"></script>
-<script src="logic.js?v=20261219221435"></script>
-<script src="app.js?v=20261219221435"></script>
+<script src="config.js?v=20261219222400"></script>
+<script src="logic.js?v=20261219222400"></script>
+<script src="app.js?v=20261219222400"></script>
 </body>
 </html>
