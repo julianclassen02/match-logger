@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 59;  /* bump on every push */
+  var APP_VERSION = 60;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1281,7 +1281,7 @@
     fbSec.appendChild(fbText);
     fbSec.appendChild(h('div', { class: 'fbfoot' }, fbMsg, fbCount, fbBtn));
     d.appendChild(fbSec);
-    d.appendChild(h('div', { class: 'ver', text: 'Version ' + APP_VERSION }));
+    d.appendChild(h('div', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }));
   }
 
   /* ================= lineup import ================= */
