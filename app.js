@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 73;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 74;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -956,6 +956,59 @@
     toast('', 'Undo', function () { undoSub(ti, 0, off.number, on.number); }, $(ti ? 'away' : 'home'));
     return true;
   }
+
+  /* The other way round: drag a starter off the pitch onto a bench row. */
+  function wirePitchDrag(el, ti, p) {
+    el.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || !match()) return;
+      var sx = e.clientX, sy = e.clientY, on = false, ghost, gw = 0, gh = 0, rows = [], hot = null, panel = $(ti ? 'away' : 'home'), lastY = sy;
+      function begin() {
+        on = true; el._dragged = true;
+        rows = Array.prototype.slice.call(panel.querySelectorAll('.pl.drag'));
+        rows.forEach(function (r) { r.classList.add('elig'); });
+        document.body.classList.add('dragsub'); el.classList.add('lifted');
+        ghost = h('div', { class: 'subghost' }, h('span', { class: 'disc', style: 'background:var(' + (ti ? '--away' : '--home') + ')', text: String(p.number) }), h('span', { text: p.name }));
+        document.body.appendChild(ghost); gw = ghost.offsetWidth; gh = ghost.offsetHeight;
+      }
+      function rowAt(x, y) {
+        var pr = panel.getBoundingClientRect();
+        if (x < pr.left || x > pr.right || y < pr.top || y > pr.bottom) return null;
+        var best = null;
+        rows.forEach(function (r) { var b = r.getBoundingClientRect(); if (y >= b.top - 2 && y <= b.bottom + 2) best = r; });
+        return best;
+      }
+      function move(ev) {
+        if (!on) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; begin(); }
+        ghost.style.transform = 'translate3d(' + (ev.clientX - gw / 2) + 'px,' + (ev.clientY - gh - 6) + 'px,0) rotate(-2deg)';
+        var pr = panel.getBoundingClientRect();
+        if (ev.clientX >= pr.left && ev.clientX <= pr.right) { if (ev.clientY > pr.bottom - 40) panel.scrollTop += 10; else if (ev.clientY < pr.top + 40) panel.scrollTop -= 10; }
+        var t = rowAt(ev.clientX, ev.clientY);
+        if (t !== hot) { if (hot) hot.classList.remove('hot'); if (t) t.classList.add('hot'); hot = t; }
+      }
+      function finish(commit) {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); window.removeEventListener('keydown', key, true);
+        setTimeout(function () { el._dragged = false; }, 60);
+        if (!on) return;
+        document.body.classList.remove('dragsub'); el.classList.remove('lifted');
+        rows.forEach(function (r) { r.classList.remove('elig', 'hot'); });
+        var target = commit ? hot : null, g = ghost;
+        g.style.transition = 'transform .18s cubic-bezier(.2,.8,.3,1), opacity .18s'; g.style.opacity = '0';
+        if (target) {
+          var r = target.getBoundingClientRect();
+          g.style.transform = 'translate3d(' + (r.left + 20) + 'px,' + (r.top + r.height / 2 - gh / 2) + 'px,0) scale(.5)';
+          if (target._p) doSub(ti, p, target._p);
+        } else {
+          var rr = el.getBoundingClientRect();
+          g.style.transform = 'translate3d(' + (rr.left + rr.width / 2 - gw / 2) + 'px,' + (rr.top) + 'px,0)';
+        }
+        setTimeout(function () { g.remove(); }, 220);
+      }
+      function up() { finish(true); }
+      function cancel() { finish(false); }
+      function key(ev) { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopPropagation(); finish(false); } }
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel); window.addEventListener('keydown', key, true);
+    });
+  }
   function wireSubDrag(row, ti, p) {
     row.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || e.pointerType === 'mouse' && e.buttons !== 1) return;
@@ -1031,9 +1084,10 @@
       function byNo(no) { return team.players.filter(function (q) { return q.number === no; })[0]; }
       placed.forEach(function (x) {
         var p = x.player, n = counts[ti + ':' + p.number], came = subOn[p.number], rd = reds[ti + ':' + p.number];
-        var el = h('button', { class: 'pp', 'data-no': String(p.number), title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { editPlayer(ti, p); } },
+        var el = h('button', { class: 'pp', 'data-no': String(p.number), title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { if (el._dragged) return; editPlayer(ti, p); } },
           h('span', { class: 'disc', text: String(p.number) }, n ? h('span', { class: 'cnt', text: String(n) }) : null, rd != null ? h('span', { class: 'rcard' }) : null, came ? h('span', { class: 'sbadge' }, swapIcon()) : null),
           h('span', { class: 'pn', text: shortName(p.name) }));
+        wirePitchDrag(el, ti, p);
         pitch.appendChild(el);
       });
       box.appendChild(pitch);
@@ -1046,7 +1100,7 @@
             onclick: function () { if (row._dragged) return; editPlayer(ti, p); } },
             h('span', { class: 'n', text: String(p.number) }), h('span', { text: p.name }),
             h('span', { class: 'rt' }, on ? h('span', { class: 'schip' }, swapIcon(), on.min) : null, rd != null ? h('span', { class: 'schip red' }, h('span', { class: 'rcard' }), rd) : null, n ? h('span', { class: 'k', text: String(n) }) : null));
-          if (canDrag) wireSubDrag(row, ti, p);
+          if (canDrag) { row._p = p; wireSubDrag(row, ti, p); }
           box.appendChild(row);
         });
       }
@@ -1158,7 +1212,7 @@
     var m = $('modal'); m.className = 'modal'; m.textContent = ''; m.style.width = ''; m.style.overflow = ''; m.ondragover = m.ondragleave = m.ondrop = null;
     m.appendChild(h('div', { class: 'mh' }, h('h2', { text: title }), h('button', { class: 'btn sm quiet', text: 'Close', onclick: closeModal })));
     m.appendChild(body);
-    if (footer) { var f = h('div', { class: 'mf' }); footer.forEach(function (b) { f.appendChild(b); }); m.appendChild(f); }
+    if (footer) { var f = h('div', { class: 'mf' }); footer.forEach(function (b) { if (b) f.appendChild(b); }); m.appendChild(f); }
     $('modalScrim').hidden = false;
   }
   function closeModal() { $('modalScrim').hidden = true; summaryOpen = false; }
