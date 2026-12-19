@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 69;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 70;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -916,13 +916,21 @@
     e.innerHTML = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6"/><path d="M18 2.5v4.2h-4.2M6 21.5v-4.2h4.2"/></svg>';
     return e;
   }
+  /* A floating Undo at the bottom of the lineup panel the sub was made in, gone after 5 seconds. */
+  function subUndo(ti, msg, fn) {
+    var old = document.querySelector('.subundo'); if (old) old.remove(); clearTimeout(subUndo.t);
+    var r = $(ti ? 'away' : 'home').getBoundingClientRect();
+    var el = h('div', { class: 'subundo', style: 'left:' + (r.left + r.width / 2) + 'px' }, h('span', { text: msg }), h('button', { text: 'Undo', onclick: function () { el.remove(); clearTimeout(subUndo.t); fn(); } }));
+    document.body.appendChild(el);
+    subUndo.t = setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 200); }, 5000);
+  }
   function doSub(ti, off, on) {
     var m = match(); if (!m) return;
     var st = L.stampAt(m.periods || {}, Date.now(), offset());
     if (!st.period) { toast('Substitutions can be added once the match has kicked off'); return false; }
     var lu = m.lineups[ti]; lu.subs = (lu.subs || []).concat([{ off: off.number, on: on.number, min: st.minLabel }]);
     saveMatch(m); renderSides();
-    toast(shortName(on.name) + ' on for ' + shortName(off.name) + ' ' + st.minLabel, 'Undo', function () {
+    subUndo(ti, shortName(on.name) + ' on for ' + shortName(off.name) + ' ' + st.minLabel, function () {
       lu.subs = (lu.subs || []).filter(function (x) { return !(x.off === off.number && x.on === on.number); });
       saveMatch(m); renderSides();
     });
