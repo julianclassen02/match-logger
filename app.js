@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 68;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 69;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -764,7 +764,7 @@
     }
     var rows = visible();
     box.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Description' }), h('span', { class: 'r', text: 'Clip' }), h('span')));
-    if (!S.events.length) { box.appendChild(h('div', { class: 'blank' }, 'Nothing logged yet', match() ? h('div', { class: 'blank2', text: 'When game kicks off, press 1 to activate timecode and start logging' }) : null)); return; }
+    if (!S.events.length) { box.appendChild(h('div', { class: 'blank' }, 'Nothing logged yet', match() ? h('div', { class: 'blank2' }, 'When match kicks off, press 1 to activate timecode.', h('br'), h('br'), 'Then start typing a team or player names to start logging events.') : null)); return; }
     if (!rows.length) { box.appendChild(h('div', { class: 'blank', text: 'No rows match' })); return; }
     rows.forEach(function (r) {
       if (r.kind === 'marker') { box.appendChild(markerRow(r)); return; }
