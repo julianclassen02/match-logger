@@ -258,6 +258,19 @@ body.dragsub .pp.sbd{opacity:.4}
 .pp.lifted{opacity:.35}
 .pl.elig{box-shadow:inset 2px 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}
 .pl.hot{background:var(--accent-bg);box-shadow:inset 0 0 0 1px var(--accent)}
+.endx{color:var(--bad)}.endx:hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+#hotbar.nokeys kbd{display:none}#hotbar.nokeys .hkb{padding-left:14px;justify-content:center}
+.hkhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hkhead .checks{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px;cursor:pointer}
+.hknote{margin-top:6px;font-size:12px;color:var(--faint)}
+.hkrow input:disabled{opacity:.5}
+.dupw{display:inline-grid;place-items:center;width:13px;height:13px;margin:0 4px;border-radius:50%;background:var(--warn);color:#1a1100;font:700 9px/1 var(--sans);vertical-align:1px;flex:none}
+.pn .dupw{margin:0 3px 0 0;width:11px;height:11px;font-size:8px}
+.pl.nopos.elig{box-shadow:inset 2px 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}
+.pl.nopos.hot{background:var(--accent-bg);box-shadow:inset 0 0 0 1px var(--accent)}
+.pl.nopos:not(.redc),.pl.nopos:not(.redc) *{touch-action:none;user-select:none;-webkit-user-select:none}
+.pl.nopos:not(.redc){cursor:grab}
+.pp.redc{cursor:pointer}
 .ghost .gsub{font-size:12px;color:var(--faint)}
 .spin.sm{width:12px;height:12px;border-width:2px}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:spin .8s linear infinite}
@@ -386,6 +399,7 @@ body.dragsub .pp.sbd{opacity:.4}
   <form class="authcard" id="authForm" novalidate>
     <div class="brand"><span class="mono">00:00:00:00</span></div>
     <div class="row" id="nameRow" hidden><label class="label" for="aName">Name</label><input id="aName" autocomplete="name"></div>
+    <div class="row" id="codeRow" hidden><label class="label" for="aCode">Access code</label><input id="aCode" autocomplete="off" spellcheck="false" style="text-transform:uppercase" placeholder="Ask Julian for a code"></div>
     <div class="row"><label class="label" for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email"></div>
     <div class="row"><label class="label" for="aPass">Password</label><input id="aPass" type="password" autocomplete="current-password"></div>
     <div class="err" id="authErr" role="alert"></div>
@@ -407,6 +421,7 @@ body.dragsub .pp.sbd{opacity:.4}
         <button class="iconbtn" id="settingsBtn" aria-label="Settings">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
+        <button class="iconbtn endx" id="endBtn" aria-label="End session" title="End session" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
     <div class="th thr" id="hAway"></div>
@@ -437,8 +452,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219124606"></script>
-<script src="logic.js?v=20261219124606"></script>
-<script src="app.js?v=20261219124606"></script>
+<script src="config.js?v=20261219131442"></script>
+<script src="logic.js?v=20261219131442"></script>
+<script src="app.js?v=20261219131442"></script>
 </body>
 </html>
