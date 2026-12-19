@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 50;  /* bump on every push */
+  var APP_VERSION = 51;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1203,10 +1203,10 @@
         useSec.appendChild(h('div', { class: 'usub', text: a.used + ' of ' + a.limit + ' used \u00b7 resets ' + resetIn(a.resets) }));
         return;
       }
-      var pct = a.balance_usd > 0 ? Math.max(0, Math.min(100, Math.round(a.remaining_usd / a.balance_usd * 100))) : 0;
+      var full = a.topup_usd || a.balance_usd, pct = full > 0 ? Math.max(0, Math.min(100, Math.round(a.remaining_usd / full * 100))) : 0;
       useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: ' sessions left' })));
       useSec.appendChild(h('div', { class: 'ubar' }, h('i', { style: 'width:' + pct + '%' })));
-      useSec.appendChild(h('div', { class: 'usub', text: usd(a.remaining_usd) + ' left of ' + usd(a.balance_usd) + ' \u00b7 about ' + usd(a.avg_cost_usd) + ' per import' }));
+      useSec.appendChild(h('div', { class: 'usub', text: usd(a.remaining_usd) + ' left of ' + usd(full).replace(/\.00$/, '') + ' \u00b7 about ' + usd(a.avg_cost_usd) + ' per import' }));
       if (a.users.length) {
         var t = h('div', { class: 'utab' }, h('div', { class: 'ur uh' }, h('span', { text: 'User' }), h('span', { text: '7 days' }), h('span', { text: 'Total' }), h('span', { text: 'Cost' })));
         a.users.forEach(function (u) { t.appendChild(h('div', { class: 'ur' }, h('span', { class: 'ue', text: u.email }), h('span', { text: String(u.week) }), h('span', { text: String(u.reads) }), h('span', { text: usd(u.cost) }))); });

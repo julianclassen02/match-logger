@@ -36,9 +36,10 @@ Deno.serve(async (req) => {
       if (!isFinite(bal) || bal < 0 || bal > 100000) return json({ error: "bad_balance" }, 400);
       await fetch(`${SB}/rest/v1/admin_config?id=eq.1`, {
         method: "PATCH", headers: { ...h, Prefer: "return=minimal" },
-        body: JSON.stringify({ balance_usd: bal, balance_set_at: new Date().toISOString() }),
+        body: JSON.stringify({ balance_usd: bal, topup_usd: Math.max(Number(cfg.topup_usd) || 0, bal), balance_set_at: new Date().toISOString() }),
       });
     }
+    if (b.action === "set_balance") Object.assign(cfg, (await (await fetch(`${SB}/rest/v1/admin_config?select=*&id=eq.1`, { headers: h })).json())[0]);
     const rows: { email: string; created_at: string; cost_usd: number }[] =
       await (await fetch(`${SB}/rest/v1/lineup_reads?select=email,created_at,cost_usd&order=created_at.desc&limit=10000`, { headers: h })).json();
     const since = rows.filter((r) => r.created_at >= cfg.balance_set_at);
@@ -55,7 +56,7 @@ Deno.serve(async (req) => {
     }
     return json({
       ok: true, admin: true, limit: Number(cfg.monthly_limit),
-      balance_usd: Number(cfg.balance_usd), balance_set_at: cfg.balance_set_at,
+      balance_usd: Number(cfg.balance_usd), topup_usd: Number(cfg.topup_usd) || Number(cfg.balance_usd), balance_set_at: cfg.balance_set_at,
       spent_usd: spent, remaining_usd: remaining, avg_cost_usd: avg,
       imports_left: avg > 0 ? Math.floor(remaining / avg) : null,
       imports_since: since.length, imports_total: rows.length,
