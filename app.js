@@ -40,12 +40,20 @@
     });
   }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  function toast(msg, actionLabel, action) {
-    var t = $('toast'); t.textContent = '';
+  /* Every Undo in the app is this: the same box, 5 seconds, with a line running round it as the countdown.
+     Give an anchor element to show it centred at the bottom of that panel instead of the bottom middle. */
+  function toast(msg, actionLabel, action, anchor) {
+    var t = $('toast'); t.textContent = ''; t.className = 'toast' + (actionLabel ? ' undo' : '');
+    t.style.left = t.style.bottom = t.style.maxWidth = '';
+    if (anchor) { var r = anchor.getBoundingClientRect(); t.style.left = (r.left + r.width / 2) + 'px'; t.style.bottom = '18px'; t.style.maxWidth = (r.width - 24) + 'px'; }
     t.appendChild(h('span', { text: msg }));
-    if (actionLabel) t.appendChild(h('button', { text: actionLabel, onclick: function () { t.hidden = true; action(); } }));
+    if (actionLabel) {
+      t.appendChild(h('button', { text: actionLabel, onclick: function () { t.hidden = true; action(); } }));
+      var ns = 'http://www.w3.org/2000/svg', sv = document.createElementNS(ns, 'svg'), rc = document.createElementNS(ns, 'rect');
+      sv.setAttribute('class', 'ring'); rc.setAttribute('rx', '8'); rc.setAttribute('pathLength', '100'); sv.appendChild(rc); t.appendChild(sv);
+    }
     t.hidden = false; clearTimeout(toast.t);
-    toast.t = setTimeout(function () { t.hidden = true; }, actionLabel ? 7000 : 3500);
+    toast.t = setTimeout(function () { t.hidden = true; }, actionLabel ? 5000 : 3500);
   }
   function fmtDate(iso) {
     try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); } catch (e) { return ''; }
@@ -53,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 71;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 72;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -916,14 +924,6 @@
     e.innerHTML = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6"/><path d="M18 2.5v4.2h-4.2M6 21.5v-4.2h4.2"/></svg>';
     return e;
   }
-  /* A floating Undo at the bottom of the lineup panel the sub was made in, gone after 5 seconds. */
-  function subUndo(ti, msg, fn) {
-    var old = document.querySelector('.subundo'); if (old) old.remove(); clearTimeout(subUndo.t);
-    var r = $(ti ? 'away' : 'home').getBoundingClientRect();
-    var el = h('div', { class: 'subundo', style: 'left:' + (r.left + r.width / 2) + 'px' }, h('span', { text: msg }), h('button', { text: 'Undo', onclick: function () { el.remove(); clearTimeout(subUndo.t); fn(); } }));
-    document.body.appendChild(el);
-    subUndo.t = setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 200); }, 5000);
-  }
   function findP(ti, no) { return teams()[ti].players.filter(function (q) { return q.number === no; })[0]; }
   /* The incoming player takes the other's place on the pitch; the other goes to the bench. */
   function swapSquad(lu, off, on, toPitch) {
@@ -953,7 +953,7 @@
     on.starter = true; on.position = off.position || ''; off.starter = false; off.position = '';
     lu.subs = (lu.subs || []).concat([rec]);
     saveMatch(m); renderSides();
-    subUndo(ti, shortName(on.name) + ' on for ' + shortName(off.name) + ' ' + st.minLabel, function () { undoSub(ti, 0, off.number, on.number); });
+    toast(shortName(on.name) + ' on for ' + shortName(off.name) + ' ' + st.minLabel, 'Undo', function () { undoSub(ti, 0, off.number, on.number); }, $(ti ? 'away' : 'home'));
     return true;
   }
   function wireSubDrag(row, ti, p) {

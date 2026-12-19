@@ -254,14 +254,6 @@ body.dragsub,body.dragsub *{cursor:grabbing!important;user-select:none!important
 body.dragsub .pp.sbd{opacity:.4}
 .pp.elig .disc{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent);animation:eligpulse 1.1s ease-in-out infinite}
 .pp.hot .disc{transform:scale(1.28);box-shadow:0 0 0 3px var(--accent);animation:none}
-.subundo{position:fixed;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:12px;max-width:248px;padding:9px 10px 9px 14px;overflow:hidden;background:var(--raise2);border:1px solid var(--line2);border-radius:22px;box-shadow:0 10px 26px #0006;font-size:12.5px;animation:undoin .2s ease-out}
-.subundo.out{opacity:0;transition:opacity .2s}
-.subundo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.subundo button{flex:none;font-weight:600;color:var(--accent);padding:3px 8px;border-radius:12px}
-.subundo button:hover{background:var(--accent-bg)}
-.subundo::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--accent);transform-origin:left;animation:undobar 5s linear forwards}
-@keyframes undoin{from{opacity:0;transform:translate(-50%,8px)}}
-@keyframes undobar{to{transform:scaleX(0)}}
 .ghost .gsub{font-size:12px;color:var(--faint)}
 .spin.sm{width:12px;height:12px;border-width:2px}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:spin .8s linear infinite}
@@ -320,6 +312,10 @@ body.dragsub .pp.sbd{opacity:.4}
 .rt input,.rt select{height:32px;padding:0 8px;width:100%;min-width:0}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:90;background:var(--raise2);border:1px solid var(--line2);border-radius:8px;padding:9px 14px;display:flex;gap:14px;align-items:center;box-shadow:0 10px 30px #000a}
 .toast button{color:var(--accent);font-weight:600}
+.toast.undo{overflow:visible}
+.toast .ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.toast .ring rect{x:0;y:0;width:100%;height:100%;fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:100;stroke-dashoffset:0;animation:ringrun 5s linear forwards}
+@keyframes ringrun{to{stroke-dashoffset:100}}
 .pm{position:relative}
 .pmhead{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:36px;padding:0 10px;background:var(--raise2);border:1px solid var(--line2);border-radius:6px;color:var(--text);font:inherit;font-size:14px;cursor:pointer;text-align:left}
 .pmhead:hover{border-color:var(--hov)}
@@ -437,8 +433,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219123406"></script>
-<script src="logic.js?v=20261219123406"></script>
-<script src="app.js?v=20261219123406"></script>
+<script src="config.js?v=20261219124032"></script>
+<script src="logic.js?v=20261219124032"></script>
+<script src="app.js?v=20261219124032"></script>
 </body>
 </html>
