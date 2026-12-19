@@ -40,20 +40,20 @@
     });
   }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  /* Every Undo in the app is this: the same box, 5 seconds, with a line running round it as the countdown.
+  /* Every Undo in the app is this: the same box, 10 seconds, with a line running round it as the countdown.
      Give an anchor element to show it centred at the bottom of that panel instead of the bottom middle. */
   function toast(msg, actionLabel, action, anchor) {
     var t = $('toast'); t.textContent = ''; t.className = 'toast' + (actionLabel ? ' undo' : '');
     t.style.left = t.style.bottom = t.style.maxWidth = '';
     if (anchor) { var r = anchor.getBoundingClientRect(); t.style.left = (r.left + r.width / 2) + 'px'; t.style.bottom = '18px'; t.style.maxWidth = (r.width - 24) + 'px'; }
-    t.appendChild(h('span', { text: msg }));
+    if (msg) t.appendChild(h('span', { text: msg }));
     if (actionLabel) {
       t.appendChild(h('button', { text: actionLabel, onclick: function () { t.hidden = true; action(); } }));
       var ns = 'http://www.w3.org/2000/svg', sv = document.createElementNS(ns, 'svg'), rc = document.createElementNS(ns, 'rect');
       sv.setAttribute('class', 'ring'); rc.setAttribute('rx', '8'); rc.setAttribute('pathLength', '100'); sv.appendChild(rc); t.appendChild(sv);
     }
     t.hidden = false; clearTimeout(toast.t);
-    toast.t = setTimeout(function () { t.hidden = true; }, actionLabel ? 5000 : 3500);
+    toast.t = setTimeout(function () { t.hidden = true; }, actionLabel ? 10000 : 3500);
   }
   function fmtDate(iso) {
     try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); } catch (e) { return ''; }
@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 72;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 73;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -953,7 +953,7 @@
     on.starter = true; on.position = off.position || ''; off.starter = false; off.position = '';
     lu.subs = (lu.subs || []).concat([rec]);
     saveMatch(m); renderSides();
-    toast(shortName(on.name) + ' on for ' + shortName(off.name) + ' ' + st.minLabel, 'Undo', function () { undoSub(ti, 0, off.number, on.number); }, $(ti ? 'away' : 'home'));
+    toast('', 'Undo', function () { undoSub(ti, 0, off.number, on.number); }, $(ti ? 'away' : 'home'));
     return true;
   }
   function wireSubDrag(row, ti, p) {
