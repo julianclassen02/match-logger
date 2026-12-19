@@ -53,7 +53,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 52;  /* bump on every push */
+  var APP_VERSION = 53;  /* bump on every push */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -199,6 +199,7 @@
     S.matchId = liveMatchId(c.matchId) || ('matchId' in c ? null : ((S.matches.filter(function (m) { return !m.ended_at; })[0] || {}).id || null));
     S.events = (c.events && c.events[S.matchId]) || [];
     renderAll(); $('who').focus();
+    fetchUsage();
     flush();
     await pull();
   }
@@ -238,6 +239,15 @@
   }
 
   /* ================= matches ================= */
+  function usageKey() { return 'ml:usage:' + S.uid; }
+  function readUsageCache() { try { return JSON.parse(localStorage.getItem(usageKey())); } catch (e) { return null; } }
+  async function fetchUsage() {
+    try {
+      var r = await sb.functions.invoke('admin-stats', { body: {} });
+      if (r && !r.error && r.data && r.data.ok) { try { localStorage.setItem(usageKey(), JSON.stringify(r.data)); } catch (e) {} return r.data; }
+    } catch (e) { /* offline */ }
+    return null;
+  }
   function liveMatchId(id) { var m = id && S.matches.filter(function (x) { return x.id === id; })[0]; return m && !m.ended_at ? m.id : null; }
   function switchMatch(id) {
     S.matchId = id;
@@ -1225,12 +1235,11 @@
       useSec.appendChild(h('div', { class: 'ubal' }, bal, setBtn));
     }
     var fbSec;
-    (async function () {
-      try {
-        var r = await sb.functions.invoke('admin-stats', { body: {} });
-        if (r && !r.error && r.data && r.data.ok) { useSec.hidden = false; drawUsage(r.data); if (r.data.admin && fbSec) fbSec.hidden = true; }
-      } catch (e) { /* offline: stay hidden */ }
-    })();
+    function showUsage(a) { useSec.hidden = false; drawUsage(a); if (a.admin && fbSec) fbSec.hidden = true; }
+    /* Show the last known figures straight away, then refresh them in the background. */
+    var seen = readUsageCache();
+    if (seen) showUsage(seen);
+    fetchUsage().then(function (a) { if (a && JSON.stringify(a) !== JSON.stringify(seen)) { var ae = document.activeElement; if (!(ae && useSec.contains(ae))) showUsage(a); } });
     fbSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Feedback' }));
     var fbText = h('textarea', { class: 'fbtext', maxlength: '500', rows: '4', placeholder: 'Bugs, new ideas, general feedback', 'aria-label': 'Feedback' });
     var fbCount = h('span', { class: 'fbcount', text: '0 / 500' });
