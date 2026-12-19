@@ -37,8 +37,8 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ message, email: user.email || "" }),
     });
     if (!ins.ok) return json({ error: "save_failed" }, 500);
-
-    let emailed = false;
+    
+    let emailed = false, status = "no email secrets set";
     const key = Deno.env.get("RESEND_API_KEY"), to = Deno.env.get("FEEDBACK_TO");
     if (key && to) {
       const r = await fetch("https://api.resend.com/emails", {
@@ -53,7 +53,12 @@ Deno.serve(async (req) => {
         }),
       });
       emailed = r.ok;
+      status = r.ok ? "sent" : "resend " + r.status + ": " + (await r.text()).slice(0, 300);
     }
+    // note the outcome on the newest row of this account so the owner can see it in the table
+    await fetch(`${SB}/rest/v1/feedback?user_id=eq.${user.id}&message=eq.${encodeURIComponent(message)}&created_at=gte.${encodeURIComponent(since)}`, {
+      method: "PATCH", headers: { ...rest, Prefer: "return=minimal" }, body: JSON.stringify({ email_status: status }),
+    });
     return json({ ok: true, emailed });
   } catch (_e) {
     return json({ error: "server_error" }, 500);
