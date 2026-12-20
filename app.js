@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 144;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 145;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1502,7 +1502,7 @@
   function renderTut() {
     var box = $('tut'), p = TUT[tutI], last = tutI === TUT.length - 1;
     box.textContent = '';
-    box.appendChild(h('button', { class: 'sx tux', 'aria-label': 'Close', title: 'Close', text: '\u00d7', onclick: closeTutorial }));
+    box.appendChild(h('div', { class: 'mh tuh' }, h('h2', { text: 'How to use Timecode' }), h('button', { class: 'sx', 'aria-label': 'Close', title: 'Close', text: '\u00d7', onclick: closeTutorial })));
     var pic = h('div', { class: 'tupic' }); pic.innerHTML = p.pic; box.appendChild(pic);
     var body = h('div', { class: 'tubody' });
     body.appendChild(h('div', { class: 'tustep', text: (tutI + 1) + ' of ' + TUT.length }));
