@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 133;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 134;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -939,10 +939,11 @@
     return e;
   }
   /* a football per goal (red-tinted for an own goal), top right of the player's circle */
+  var BALL_SVG = "<svg viewBox='0 0 24 24' width='100%' height='100%' aria-hidden='true'><circle cx='12' cy='12' r='12' fill='#fff'/><circle cx='12' cy='12' r='9.4' fill='currentColor'/><clipPath id='bc'><circle cx='12' cy='12' r='9.4'/></clipPath><g clip-path='url(#bc)'><circle cx='12.2' cy='12.3' r='7.9' fill='#fff'/><g fill='currentColor'><polygon points='14.47,10.47 16.98,13.27 15.10,16.52 11.42,15.74 11.03,12.00'/><polygon points='15.88,0.98 18.16,4.12 15.88,7.26 12.19,6.06 12.19,2.18'/><polygon points='24.10,12.30 21.82,15.44 18.13,14.24 18.13,10.36 21.82,9.16'/><polygon points='15.88,23.62 12.19,22.42 12.19,18.54 15.88,17.34 18.16,20.48'/><polygon points='2.57,19.29 2.57,15.42 6.26,14.22 8.54,17.35 6.26,20.49'/><polygon points='2.57,5.31 6.26,4.11 8.54,7.25 6.26,10.38 2.57,9.18'/></g></g></svg>";
   function ballMarks(list, inline) {
     if (!list || !list.length) return null;
     var box = h('span', { class: 'balls' + (inline ? ' inl' : ''), title: list.map(function (g) { return g === 'own' ? 'Own goal' : 'Goal'; }).join(', ') });
-    list.slice(0, 3).forEach(function (g) { box.appendChild(h('span', { class: 'ball' + (g === 'own' ? ' og' : ''), text: '\u26bd' })); });
+    list.slice(0, 3).forEach(function (g) { var e = h('span', { class: 'ball' + (g === 'own' ? ' og' : '') }); e.innerHTML = BALL_SVG; box.appendChild(e); });
     if (list.length > 3) box.appendChild(h('span', { class: 'bmore', text: '+' + (list.length - 3) }));
     return box;
   }
