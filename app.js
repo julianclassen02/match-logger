@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 125;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 127;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -310,7 +310,16 @@
   function teamCt(m, i) { var t = m && m.lineups && m.lineups[i] && m.lineups[i].ct; return typeof t === 'number' ? t : DEF_CT[i]; }
   function applyColors() {
     var m = match(), st = document.documentElement.style;
-    [0, 1].forEach(function (i) { st.setProperty(i ? '--away' : '--home', ctColor(teamCt(m, i))); });
+    [0, 1].forEach(function (i) { var c = ctColor(teamCt(m, i)); st.setProperty(i ? '--away' : '--home', c); st.setProperty(i ? '--away-ink' : '--home-ink', inkFor(c)); });
+  }
+  /* white numbers on dark team colours, dark numbers on light ones */
+  function inkFor(c) {
+    var mm = /hsl\(([\d.]+),([\d.]+)%,([\d.]+)%\)/.exec(c); if (!mm) return '#0b0e11';
+    var hh = +mm[1] / 360, ss = +mm[2] / 100, ll = +mm[3] / 100;
+    function f(n) { var k = (n + hh * 12) % 12, a = ss * Math.min(ll, 1 - ll); return ll - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }
+    function lin(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    var lum = 0.2126 * lin(f(0)) + 0.7152 * lin(f(8)) + 0.0722 * lin(f(4));
+    return lum < 0.15 ? '#ffffff' : '#0b0e11';
   }
   function colorSlider(t0, label, onInput, onChange) {
     var t = t0, tr = h('div', { class: 'tr' }), th = h('div', { class: 'knob' });
@@ -961,16 +970,29 @@
   }
 
   /* The other way round: drag a starter off the pitch onto a bench row. */
-  function wirePitchDrag(el, ti, p) {
+  /* Swap two starters' places on the pitch (any two, goalkeeper included, red-carded players too). */
+  function swapPlaces(ti, a, b) {
+    var m = match(); if (!m || a === b) return;
+    var lu = m.lineups[ti], pl = lu.players, i = pl.indexOf(a), j = pl.indexOf(b);
+    if (i < 0 || j < 0) return;
+    function apply() { var pa = a.position || '', pb = b.position || ''; a.position = pb; b.position = pa; var x = pl.indexOf(a), y = pl.indexOf(b); pl[x] = b; pl[y] = a; }
+    apply(); saveMatch(m); renderSides();
+    toast('', 'Undo', function () { apply(); saveMatch(m); renderSides(); }, $(ti ? 'away' : 'home'));
+  }
+  /* A starter can be dragged onto a bench row (substitution) or onto another starter (swap places).
+     A red-carded player can only swap places. */
+  function wirePitchDrag(el, ti, p, isRed) {
     el.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || !match()) return;
-      var sx = e.clientX, sy = e.clientY, on = false, ghost, gw = 0, gh = 0, rows = [], hot = null, panel = $(ti ? 'away' : 'home'), lastY = sy;
+      var sx = e.clientX, sy = e.clientY, on = false, ghost, gw = 0, gh = 0, rows = [], mates = [], hot = null, panel = $(ti ? 'away' : 'home'), lastY = sy;
       function begin() {
         on = true; el._dragged = true;
-        rows = Array.prototype.slice.call(panel.querySelectorAll('.pl.drag'));
+        rows = isRed ? [] : Array.prototype.slice.call(panel.querySelectorAll('.pl.drag'));
         rows.forEach(function (r) { r.classList.add('elig'); });
+        mates = Array.prototype.slice.call(panel.querySelectorAll('.pp, .pl.nopos')).filter(function (x) { return x !== el; });
+        mates.forEach(function (x) { x.classList.add('swapok'); });
         document.body.classList.add('dragsub'); el.classList.add('lifted');
-        ghost = h('div', { class: 'subghost' }, h('span', { class: 'disc', style: 'background:var(' + (ti ? '--away' : '--home') + ')', text: String(p.number) }), h('span', { text: p.name }));
+        ghost = h('div', { class: 'subghost' }, h('span', { class: 'disc', style: 'background:var(' + (ti ? '--away' : '--home') + ');color:var(' + (ti ? '--away-ink' : '--home-ink') + ')', text: String(p.number) }), h('span', { text: p.name }));
         document.body.appendChild(ghost); gw = ghost.offsetWidth; gh = ghost.offsetHeight;
       }
       function rowAt(x, y) {
@@ -978,6 +1000,14 @@
         if (x < pr.left || x > pr.right || y < pr.top || y > pr.bottom) return null;
         var best = null;
         rows.forEach(function (r) { var b = r.getBoundingClientRect(); if (y >= b.top - 2 && y <= b.bottom + 2) best = r; });
+        if (best) return best;
+        /* nearest team-mate on the pitch (within reach), or a no-position row under the pointer */
+        var bd = 46;
+        mates.forEach(function (el2) {
+          var dc = el2.querySelector('.disc'), b = (dc || el2).getBoundingClientRect();
+          var d = dc ? Math.hypot(x - (b.left + b.width / 2), y - (b.top + b.height / 2)) : (x >= b.left && x <= b.right && y >= b.top - 2 && y <= b.bottom + 2 ? 0 : 1e9);
+          if (d < bd) { bd = d; best = el2; }
+        });
         return best;
       }
       function move(ev) {
@@ -994,12 +1024,14 @@
         if (!on) return;
         document.body.classList.remove('dragsub'); el.classList.remove('lifted');
         rows.forEach(function (r) { r.classList.remove('elig', 'hot'); });
+        mates.forEach(function (x) { x.classList.remove('swapok', 'hot'); });
         var target = commit ? hot : null, g = ghost;
         g.style.transition = 'transform .18s cubic-bezier(.2,.8,.3,1), opacity .18s'; g.style.opacity = '0';
         if (target) {
           var r = target.getBoundingClientRect();
           g.style.transform = 'translate3d(' + (r.left + 20) + 'px,' + (r.top + r.height / 2 - gh / 2) + 'px,0) scale(.5)';
-          if (target._p) doSub(ti, p, target._p);
+          if (target.classList.contains('pl') && target.classList.contains('drag') && target._p) doSub(ti, p, target._p);
+          else if (target._sp) swapPlaces(ti, p, target._sp);
         } else {
           var rr = el.getBoundingClientRect();
           g.style.transform = 'translate3d(' + (rr.left + rr.width / 2 - gw / 2) + 'px,' + (rr.top) + 'px,0)';
@@ -1022,7 +1054,7 @@
         pps = Array.prototype.slice.call(document.querySelectorAll('#' + (ti ? 'away' : 'home') + ' .pp, #' + (ti ? 'away' : 'home') + ' .pl.nopos'));
         pps.forEach(function (el) { if (!el.classList.contains('redc')) el.classList.add('elig'); });
         document.body.classList.add('dragsub'); row.classList.add('lifted');
-        ghost = h('div', { class: 'subghost' }, h('span', { class: 'disc', style: 'background:var(' + (ti ? '--away' : '--home') + ')', text: String(p.number) }), h('span', { text: p.name }));
+        ghost = h('div', { class: 'subghost' }, h('span', { class: 'disc', style: 'background:var(' + (ti ? '--away' : '--home') + ');color:var(' + (ti ? '--away-ink' : '--home-ink') + ')', text: String(p.number) }), h('span', { text: p.name }));
         document.body.appendChild(ghost); gw = ghost.offsetWidth; gh = ghost.offsetHeight;
         void t;
       }
@@ -1112,7 +1144,7 @@
         var el = h('button', { class: 'pp' + (rd != null ? ' redc' : ''), 'data-no': String(p.number), title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { if (el._dragged) return; editPlayer(ti, p); } },
           h('span', { class: 'disc', text: String(p.number) }, n ? h('span', { class: 'cnt', text: String(n) }) : null, rd != null ? h('span', { class: 'rcard' }) : null, came ? h('span', { class: 'sbadge' }, swapIcon()) : null),
           h('span', { class: 'pn' }, dupW(p), shortName(p.name)));
-        if (rd == null) wirePitchDrag(el, ti, p);
+        el._sp = p; wirePitchDrag(el, ti, p, rd != null);
         pitch.appendChild(el);
       });
       box.appendChild(pitch);
@@ -1126,7 +1158,7 @@
             h('span', { class: 'n', text: String(p.number) }), h('span', null, p.name, dupW(p), nopos ? h('span', { class: 'dupw', title: 'No position. Click to add one.', text: '!' }) : null),
             h('span', { class: 'rt' }, on ? h('span', { class: 'schip' }, swapIcon(), on.min) : null, rd != null ? h('span', { class: 'schip red' }, h('span', { class: 'rcard' }), rd) : null, n ? h('span', { class: 'k', text: String(n) }) : null));
           if (canDrag) { row._p = p; wireSubDrag(row, ti, p); }
-          if (nopos && rd == null) wirePitchDrag(row, ti, p);
+          if (nopos) { row._sp = p; wirePitchDrag(row, ti, p, rd != null); }
           box.appendChild(row);
         });
       }
@@ -1424,7 +1456,7 @@
     var body = h('div', { class: 'sum' }, h('div', { class: 'blank', text: 'Loading\u2026' }));
     openModal(x.home + ' ' + L.scoreText(x.score) + ' ' + x.away, body);
     var m = $('modal'); m.className = 'modal big'; summaryOpen = true;
-    [0, 1].forEach(function (i) { m.style.setProperty(i ? '--away' : '--home', ctColor(teamCt(x, i))); });
+    [0, 1].forEach(function (i) { var c = ctColor(teamCt(x, i)); m.style.setProperty(i ? '--away' : '--home', c); m.style.setProperty(i ? '--away-ink' : '--home-ink', inkFor(c)); });
     var xb = m.querySelector('.mh button'); xb.textContent = '\u00d7'; xb.className = 'btn quiet xbtn'; xb.setAttribute('aria-label', 'Close');
     xb.addEventListener('click', function () { summaryOpen = false; });
     function paint(events) {
