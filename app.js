@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 165;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 166;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1642,114 +1642,100 @@
     return h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }));
   }
   function renderSettings() {
-    var d = $('settings'), st = settings(), m = match(); d.textContent = '';
-
+    var d = $('settings'); d.textContent = '';
+    var ver = 'Version ' + (APP_VERSION / 10).toFixed(1) + ' \u00b7 \u00a9 2026 Julian Classen';
     d.appendChild(h('div', { class: 'mh' }, h('h2', { text: 'Settings' }), h('button', { class: 'sx', 'aria-label': 'Close settings', title: 'Close', text: '\u00d7', onclick: closeSettings })));
-    // account
-    d.appendChild(h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Account' }),
-      h('div', { class: 'line' }, h('span', { class: 'mono acct', text: S.email, title: S.email }),
-        h('button', { class: 'btn sm', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } }))));
+    var body = h('div', { class: 'setb' }); d.appendChild(body);
+    function seg(label, opts, cur, pick) {
+      var g = h('div', { class: 'thm', role: 'group', 'aria-label': label });
+      function draw(v) { g.textContent = ''; opts.forEach(function (o) { g.appendChild(h('button', { type: 'button', text: o[1], 'aria-pressed': String(v === o[0]), onclick: function () { pick(o[0]); draw(o[0]); } })); }); }
+      draw(cur); return g;
+    }
+    function head(label, note) { return h('div', { class: 'shead' }, h('div', { class: 'label', text: label }), note ? h('span', { class: 'snote', text: note }) : null); }
 
-    // past matches
-
-    var useHk = h('input', { type: 'checkbox', class: 'switch', id: 'cUseHk' }); useHk.checked = settings().useHk;
-    useHk.addEventListener('change', function () { setSettings({ useHk: useHk.checked }); renderAll(); });
+    /* Hotkeys: on/off, then the four names */
     var curM = match(), hkLocked = !!(curM && !curM.ended_at && curM.periods && L.currentPeriodKey(curM.periods));
-    var hkSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Edit hotkeys' }), h('div', { class: 'hkuse' }, h('label', { class: 'chip', for: 'cUseHk' }, useHk, 'Use hotkeys')),
-      hkLocked ? h('div', { class: 'hknote', text: 'Hotkeys can\u2019t be renamed during a match.' }) : null);
-    var hkGrid = h('div', { class: 'hkgrid' }); hkSec.appendChild(hkGrid);
+    var hkGrid = h('div', { class: 'hkgrid' + (settings().useHk ? '' : ' off') });
+    var hk = h('div', { class: 'sgrp' }, head('Hotkeys', hkLocked ? 'Names locked during a match' : ''),
+      seg('Hotkeys', [['on', 'On'], ['off', 'Off']], settings().useHk ? 'on' : 'off', function (v) { setSettings({ useHk: v === 'on' }); hkGrid.classList.toggle('off', v !== 'on'); renderAll(); }), hkGrid);
     ['2', '3', '4', '5'].forEach(function (n) {
       var cur = String(settings().hk[n] || '').trim();
       var inp = h('input', { value: cur || EVENT_DEFAULTS[n], maxlength: '16', 'aria-label': 'Hotkey ' + n, autocomplete: 'off', spellcheck: 'false', disabled: hkLocked });
       inp.addEventListener('change', function () {
-        var v = inp.value.trim(), hk = Object.assign({}, settings().hk);
-        if (!v || v.toLowerCase() === EVENT_DEFAULTS[n]) { delete hk[n]; inp.value = EVENT_DEFAULTS[n]; } else hk[n] = v;
-        setSettings({ hk: hk }); renderHotbar();
+        var v = inp.value.trim(), m2 = Object.assign({}, settings().hk);
+        if (!v || v.toLowerCase() === EVENT_DEFAULTS[n]) { delete m2[n]; inp.value = EVENT_DEFAULTS[n]; } else m2[n] = v;
+        setSettings({ hk: m2 }); renderHotbar();
       });
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur(); e.stopPropagation(); });
       hkGrid.appendChild(h('div', { class: 'hkrow' }, h('kbd', { text: n }), inp));
     });
-    d.appendChild(hkSec);
-    /* Usage: admins see the API balance and per-user counts; everyone else sees their own monthly import allowance.
+    body.appendChild(hk);
+
+    /* Appearance and Usage side by side */
+    var thm = h('div', { class: 'sgrp' }, head('Appearance'), seg('Appearance', [['dark', 'Dark'], ['light', 'Light']], effTheme(), function (t) { setSettings({ theme: t }); chooseTheme(t); }));
+    var useSec = h('div', { class: 'sgrp' });
+    body.appendChild(h('div', { class: 'srow2' }, thm, useSec));
+    /* Usage: admins see the API balance and per-user counts; everyone else sees their own monthly allowance.
        The server decides who is an admin, so nothing leaks to other accounts. */
-    var useSec = h('div', { class: 'sec', hidden: true });
-    d.appendChild(useSec);
+    var lower = h('div', { class: 'sgrp' }); body.appendChild(lower);
     function usd(n) { return '$' + Number(n).toFixed(2); }
     function drawUsage(a) {
       useSec.textContent = '';
-      useSec.appendChild(h('div', { class: 'shead' }, h('div', { class: 'label', text: 'Usage' }), a.admin ? h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) + ' · © 2026 Julian Classen' }) : null));
       if (!a.admin) {
         var left = Math.max(0, a.limit - a.used), pc = a.limit ? Math.min(100, Math.round(a.used / a.limit * 100)) : 100;
-        useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: (left === 1 ? ' session left this month' : ' sessions left this month') + ' \u00b7 resets ' + resetIn(a.resets) })));
+        useSec.appendChild(head('Usage', 'Resets ' + resetIn(a.resets)));
+        useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: left === 1 ? 'session left this month' : 'sessions left this month' })));
         useSec.appendChild(h('div', { class: 'ubar' + (left === 0 ? ' full' : '') }, h('i', { style: 'width:' + pc + '%' })));
-        return;
+        drawFeedback(); return;
       }
       var full = a.topup_usd || a.balance_usd, pct = full > 0 ? Math.max(0, Math.min(100, Math.round(a.remaining_usd / full * 100))) : 0;
-      useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: ' sessions left' })));
+      useSec.appendChild(head('Usage', usd(a.remaining_usd) + ' of ' + usd(full).replace(/\.00$/, '') + ' left'));
+      useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: 'sessions left \u00b7 ' + usd(a.avg_cost_usd) + ' each' })));
       useSec.appendChild(h('div', { class: 'ubar' }, h('i', { style: 'width:' + pct + '%' })));
-      useSec.appendChild(h('div', { class: 'usub', text: usd(a.remaining_usd) + ' left of ' + usd(full).replace(/\.00$/, '') + ' \u00b7 about ' + usd(a.avg_cost_usd) + ' per session' }));
-      if (a.users.length) {
-        var t = h('div', { class: 'utab' }, h('div', { class: 'ur uh' }, h('span', { text: 'User' }), h('span', { text: '7 days' }), h('span', { text: 'Total' }), h('span', { text: 'Cost' })));
-        a.users.forEach(function (u) { t.appendChild(h('div', { class: 'ur' }, h('span', { class: 'ue', text: u.email }), h('span', { text: String(u.week) }), h('span', { text: String(u.reads) }), h('span', { text: usd(u.cost) }))); });
-        useSec.appendChild(t);
-      }
+      /* admins get the per-user table and balance in place of Feedback */
+      lower.textContent = '';
+      lower.appendChild(head('Users'));
+      var t = h('div', { class: 'utab' }, h('div', { class: 'ur uh' }, h('span', { text: 'User' }), h('span', { text: '7 days' }), h('span', { text: 'Total' }), h('span', { text: 'Cost' })));
+      (a.users || []).forEach(function (u) { t.appendChild(h('div', { class: 'ur' }, h('span', { class: 'ue', text: u.email }), h('span', { text: String(u.week) }), h('span', { text: String(u.reads) }), h('span', { text: usd(u.cost) }))); });
+      lower.appendChild(t);
       var bal = h('input', { type: 'number', step: '0.01', min: '0', placeholder: 'Balance in $', 'aria-label': 'Balance in dollars' });
       bal.addEventListener('keydown', function (e) { e.stopPropagation(); });
-      var setBtn = h('button', { class: 'btn sm', text: 'Set balance', onclick: async function () {
+      var setBtn = h('button', { class: 'btn', text: 'Set balance', onclick: async function () {
         var v = parseFloat(bal.value); if (!isFinite(v) || v < 0) return;
         setBtn.disabled = true;
         try { var r = await sb.functions.invoke('admin-stats', { body: { action: 'set_balance', balance_usd: v } }); if (!r.error && r.data && r.data.ok) { drawUsage(r.data); return; } } catch (e) { /* fall through */ }
         setBtn.disabled = false;
       } });
-      useSec.appendChild(h('div', { class: 'ubal' }, bal, setBtn));
+      lower.appendChild(h('div', { class: 'srowin' }, bal, setBtn));
     }
-    var fbSec;
-    var isAdm = false;
-    function showUsage(a) { useSec.hidden = false; drawUsage(a); isAdm = !!a.admin; if (fbSec) fbSec.hidden = isAdm; }
-    /* Show the last known figures straight away, then refresh them in the background. */
-    var seen = readUsageCache();
-    if (seen) showUsage(seen);
-    fetchUsage().then(function (a) { if (a && JSON.stringify(a) !== JSON.stringify(seen)) { var ae = document.activeElement; if (!(ae && useSec.contains(ae))) showUsage(a); } });
-    fbSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Feedback' }));
-    var fbText = h('textarea', { class: 'fbtext', maxlength: '500', rows: '4', placeholder: 'Bugs, new ideas, general feedback', 'aria-label': 'Feedback' });
-    var fbCount = h('span', { class: 'fbcount', text: '0 / 500' });
-    var fbMsg = h('span', { class: 'fbmsg' });
-    var fbBtn = h('button', { class: 'btn sm', text: 'Send', disabled: true });
-    function fbCheck() { fbCount.textContent = fbText.value.length + ' / 500'; fbBtn.disabled = !fbText.value.trim(); fbMsg.textContent = ''; fbMsg.className = 'fbmsg'; }
-    fbText.addEventListener('input', fbCheck);
-    fbText.addEventListener('keydown', function (e) { e.stopPropagation(); });
-    fbBtn.addEventListener('click', async function () {
-      var text = fbText.value.trim().slice(0, 500);
-      if (!text) return;
-      fbBtn.disabled = true; fbText.disabled = true; fbMsg.className = 'fbmsg'; fbMsg.textContent = 'Sending\u2026';
-      var ok = false, why = '';
-      try {
-        var r = await sb.functions.invoke('send-feedback', { body: { message: text } });
-        if (r.error) {
-          why = 'Could not send. Check your connection and try again.';
-          try { var j = await r.error.context.json(); if (j && j.error === 'too_many') why = 'That is enough for now. Try again in an hour.'; } catch (e) { /* keep the default */ }
-        } else ok = true;
-      } catch (e) { why = 'Could not send. Check your connection and try again.'; }
-      fbText.disabled = false;
-      if (ok) { fbText.value = ''; fbCheck(); fbMsg.className = 'fbmsg ok'; fbMsg.textContent = 'Sent'; }
-      else { fbBtn.disabled = false; fbMsg.className = 'fbmsg bad'; fbMsg.textContent = why; }
-    });
-    fbSec.appendChild(fbText);
-    fbSec.appendChild(h('div', { class: 'fbfoot' }, h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) + ' · © 2026 Julian Classen' }), fbMsg, fbCount, fbBtn));
-    fbSec.hidden = isAdm;
-    d.appendChild(fbSec);
-    var thm = h('div', { class: 'thm', role: 'group', 'aria-label': 'Appearance' });
-    function drawTheme() {
-      thm.textContent = '';
-      ['dark', 'light'].forEach(function (t) {
-        thm.appendChild(h('button', { type: 'button', text: t === 'dark' ? 'Dark' : 'Light', 'aria-pressed': String(effTheme() === t),
-          onclick: function () { setSettings({ theme: t }); chooseTheme(t); drawTheme(); } }));
+    var fbDrawn = false;
+    function drawFeedback() {
+      if (fbDrawn) return; fbDrawn = true; lower.textContent = '';
+      var fb = h('input', { maxlength: '500', placeholder: 'Bugs, new ideas, general feedback', 'aria-label': 'Feedback', autocomplete: 'off' });
+      var send = h('button', { class: 'btn', text: 'Send', disabled: true });
+      fb.addEventListener('input', function () { send.disabled = !fb.value.trim(); });
+      fb.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter' && fb.value.trim()) send.click(); });
+      send.addEventListener('click', async function () {
+        var text = fb.value.trim().slice(0, 500); if (!text) return;
+        send.disabled = true; fb.disabled = true; send.textContent = 'Sending\u2026';
+        var ok = false, why = 'Could not send. Check your connection and try again.';
+        try {
+          var r = await sb.functions.invoke('send-feedback', { body: { message: text } });
+          if (r.error) { try { var j = await r.error.context.json(); if (j && j.error === 'too_many') why = 'That is enough for now. Try again in an hour.'; } catch (e) { /* keep the default */ } }
+          else ok = true;
+        } catch (e) { /* keep the default */ }
+        fb.disabled = false; send.textContent = 'Send';
+        if (ok) { fb.value = ''; toast('Feedback sent, thank you'); } else { send.disabled = false; toast(why); }
       });
+      lower.appendChild(head('Feedback'));
+      lower.appendChild(h('div', { class: 'srowin' }, fb, send));
     }
-    drawTheme();
-    var thmSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Appearance' }), thm);
-    /* order: Account, Hotkeys, Appearance, Usage, Feedback */
-    [hkSec, thmSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
+    /* last known figures straight away, then refresh in the background */
+    var seen = readUsageCache();
+    if (seen) drawUsage(seen); else drawFeedback();
+    fetchUsage().then(function (a) { if (a && JSON.stringify(a) !== JSON.stringify(seen)) { var ae = document.activeElement; if (!(ae && body.contains(ae) && ae.tagName === 'INPUT')) { if (a.admin) fbDrawn = false; drawUsage(a); } } });
+
+    d.appendChild(h('div', { class: 'mf' }, h('span', { class: 'ver', text: ver }), h('button', { class: 'btn', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } })));
   }
 
   /* ================= lineup import ================= */

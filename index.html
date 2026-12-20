@@ -450,7 +450,7 @@ body.dragsub .pp.sbd{opacity:.4}
 .shead .ver{margin-right:0}
 .shead .cbar{font-size:13px;color:var(--muted);gap:14px}
 .smatch .dz{height:64px;gap:2px}.smatch .dz .dz1{font-size:14px}
-.drawer .ubig b{font-size:24px}.drawer .ubar{margin:6px 0}.drawer .utab{margin-top:8px}.drawer .ubal{margin-top:8px}
+.drawer .ubig b{font-size:24px}.drawer .utab{margin-top:0;border-radius:8px}
 .shead .thm{width:150px}.shead .thm button{height:28px;font-size:13px}
 .sec input,.sec select{height:36px;padding:0 10px;width:100%}
 .line{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -629,6 +629,22 @@ body.dragsub .pp.sbd{opacity:.4}
 .drawer .shead{min-height:0}.drawer .shead .ver{line-height:1}
 .drawer .ubig{margin-top:0}.drawer .ubig b{line-height:1}
 .drawer .sec input:not([type=checkbox]){height:44px;border-radius:8px}
+
+/* settings pop-up: same size as New match and the tutorial */
+#settingsScrim .drawer{margin:auto;width:min(600px,calc(100% - 32px));height:509px;max-height:calc(100% - 32px);border:1px solid var(--line2);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+#settingsScrim .drawer>.mh{padding:14px 22px;border-radius:11px 11px 0 0}
+#settingsScrim .drawer>.mf{padding:12px 22px;align-items:center}
+#settingsScrim .drawer>.mf .ver{margin-right:auto}
+.setb{flex:1;min-height:0;overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:20px}
+.sgrp{display:grid;gap:10px;align-content:start;min-width:0}
+.srow2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.srowin{display:flex;gap:10px}.srowin input{flex:1;min-width:0}
+.snote{font-size:12px;color:var(--faint);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drawer input:not([type=checkbox]){height:44px;border-radius:8px;padding:0 12px;font-size:14px}
+.setb .btn{height:44px;padding:0 16px;font-size:14px;border-radius:8px}
+.drawer .ubig{gap:8px;align-items:baseline;height:24px}.drawer .ubig span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drawer .ubar{margin:0;height:10px;border-radius:5px}
+.hkgrid.off{opacity:.45}
 </style>
 </head>
 <body>
@@ -697,8 +713,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1797804738"></script>
-<script src="logic.js?v=1797804738"></script>
-<script src="app.js?v=1797804738"></script>
+<script src="config.js?v=1797805459"></script>
+<script src="logic.js?v=1797805459"></script>
+<script src="app.js?v=1797805459"></script>
 </body>
 </html>
