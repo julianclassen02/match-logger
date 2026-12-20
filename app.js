@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 161;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 162;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1643,7 +1643,7 @@
     var useHk = h('input', { type: 'checkbox', class: 'switch', id: 'cUseHk' }); useHk.checked = settings().useHk;
     useHk.addEventListener('change', function () { setSettings({ useHk: useHk.checked }); renderAll(); });
     var curM = match(), hkLocked = !!(curM && !curM.ended_at && curM.periods && L.currentPeriodKey(curM.periods));
-    var hkSec = h('div', { class: 'sec' }, h('div', { class: 'hkhead' }, h('div', { class: 'label', text: 'Edit hotkeys' }), h('label', { class: 'chip', for: 'cUseHk' }, useHk, 'Use hotkeys')),
+    var hkSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Edit hotkeys' }), h('div', { class: 'hkuse' }, h('label', { class: 'chip', for: 'cUseHk' }, useHk, 'Use hotkeys')),
       hkLocked ? h('div', { class: 'hknote', text: 'Hotkeys can\u2019t be renamed during a match.' }) : null);
     var hkGrid = h('div', { class: 'hkgrid' }); hkSec.appendChild(hkGrid);
     ['2', '3', '4', '5'].forEach(function (n) {
