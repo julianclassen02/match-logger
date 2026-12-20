@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 169;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 170;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1711,7 +1711,7 @@
     var fbDrawn = false;
     function drawFeedback() {
       if (fbDrawn) return; fbDrawn = true; lower.textContent = '';
-      var fb = h('textarea', { maxlength: '500', placeholder: 'Bugs, new ideas, general feedback', 'aria-label': 'Feedback' });
+      var fb = h('textarea', { maxlength: '500', placeholder: 'Bugs, new ideas\u2026', 'aria-label': 'Feedback' });
       var send = h('button', { class: 'btn', text: 'Send', disabled: true }), cnt = h('span', { class: 'fbcount', text: '0 / 500' });
       fb.addEventListener('input', function () { send.disabled = !fb.value.trim(); cnt.textContent = fb.value.length + ' / 500'; });
       fb.addEventListener('keydown', function (e) { e.stopPropagation(); });
