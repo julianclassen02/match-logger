@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 104;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 105;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -414,8 +414,8 @@
       zone.textContent = '';
       if (!d.shots.length) {
         zone.classList.remove('has');
-        zone.appendChild(h('span', { class: 'dz1', text: 'Click to import lineups' }));
-        zone.appendChild(h('span', { class: 'dz2', text: 'Or drag screenshots into this window.' }));
+        zone.appendChild(h('span', { class: 'dz1', text: 'Drop lineup screenshots here' }));
+        zone.appendChild(h('span', { class: 'dz2', text: 'Starting XIs and substitutes \u00b7 or click to choose' }));
         return;
       }
       zone.classList.add('has');
@@ -470,15 +470,29 @@
     ['dragleave', 'drop'].forEach(function (ev) { zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove('over'); }); });
     zone.addEventListener('drop', function (e) { e.stopPropagation(); addShots(e.dataTransfer.files); });
     drawZone();
-    /* Tab goes Home team > Away team > Competition (the colour sliders are skipped on the way). */
-    hm.addEventListener('keydown', function (e) { if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); aw.focus(); } });
-    aw.addEventListener('keydown', function (e) { var c = $('cComp'); if (e.key === 'Tab' && !e.shiftKey && c) { e.preventDefault(); c.focus(); } });
-    var col = function (inp, i, label) { return h('div', null, inp, colorSlider(d.ct[i], label, null, function (t) { d.ct[i] = t; })); };
-    openModal('New match', h('div', { class: 'mb sec', style: 'border:0' },
-      h('div', { class: 'two', style: 'gap:8px;margin-bottom:12px' }, col(hm, 0, 'Home team colour'), col(aw, 1, 'Away team colour')),
-      compFields(d, null, h('div', null, zone, fileIn, h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }), ' \u00b7 ', h('a', { href: '#', text: 'Click here to see example screenshots', onclick: function (e) { e.preventDefault(); $('exScrim').hidden = false; $('exClose').focus(); } }))))),
-      [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create', onclick: go })]);
-    $('modal').style.width = 'min(480px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
+    /* Team names, each with its colour on a swatch inside the box; click the swatch to change it. */
+    function teamBox(inp, i, label) {
+      var sw = h('button', { type: 'button', class: 'nmsw', 'aria-label': label, title: label, tabindex: '-1' });
+      sw.style.background = ctColor(d.ct[i]);
+      var pop = h('div', { class: 'nmpop', hidden: true }, colorSlider(d.ct[i], label, function (t) { d.ct[i] = t; sw.style.background = ctColor(t); }, function (t) { d.ct[i] = t; }));
+      sw.addEventListener('click', function (e) { e.stopPropagation(); var open = pop.hidden; document.querySelectorAll('.nmpop').forEach(function (p) { p.hidden = true; }); pop.hidden = !open; });
+      return h('div', { class: 'nmteam' }, sw, inp, pop);
+    }
+    var comp = compFields(d, null, null);
+    comp.className = 'nmcomp'; comp.removeAttribute('style');
+    var links = h('span', { class: 'dzlink' },
+      h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport fixtures' }), ' \u00b7 ',
+      h('a', { href: '#', text: 'See example', onclick: function (e) { e.preventDefault(); $('exScrim').hidden = false; $('exClose').focus(); } }));
+    var body = h('div', { class: 'nmx' },
+      h('div', { class: 'nmrow' }, h('div', { class: 'nmlab', text: 'Teams' }),
+        h('div', { class: 'nmteams' }, teamBox(hm, 0, 'Home team colour'), h('span', { class: 'nmv', text: 'v' }), teamBox(aw, 1, 'Away team colour'))),
+      h('div', { class: 'nmrow' }, h('div', { class: 'nmlab', text: 'Competition' }), comp),
+      h('div', { class: 'nmrow' }, h('div', { class: 'nmlab' }, h('span', { text: 'Lineups' }), links), zone, fileIn));
+    var x = h('button', { class: 'sx', 'aria-label': 'Close', title: 'Close', text: '\u00d7', onclick: closeModal });
+    openModal('New match', body, [h('span', { class: 'nmhint', text: 'Leave a team name blank and it fills in from the screenshots.' }), h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Create match', onclick: go })]);
+    var mh = $('modal').querySelector('.mh'); var oldClose = mh.querySelector('button'); if (oldClose) oldClose.replaceWith(x);
+    $('modal').style.width = 'min(600px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
+    $('modal').onclick = function (e) { if (!e.target.closest('.nmteam')) document.querySelectorAll('.nmpop').forEach(function (p) { p.hidden = true; }); };
     /* the whole window takes dropped screenshots (set after openModal, which clears old handlers) */
     var win = $('modal');
     win.ondragover = function (e) { e.preventDefault(); zone.classList.add('over'); };
@@ -1371,7 +1385,7 @@
   }
   /* ================= modal + drawer ================= */
   function openModal(title, body, footer) {
-    var m = $('modal'); m.className = 'modal'; m.textContent = ''; m.style.width = ''; m.style.overflow = ''; m.ondragover = m.ondragleave = m.ondrop = null;
+    var m = $('modal'); m.className = 'modal'; m.textContent = ''; m.style.width = ''; m.style.overflow = ''; m.ondragover = m.ondragleave = m.ondrop = m.onclick = null;
     m.appendChild(h('div', { class: 'mh' }, h('h2', { text: title }), h('button', { class: 'btn sm quiet', text: 'Close', onclick: closeModal })));
     m.appendChild(body);
     if (footer) { var f = h('div', { class: 'mf' }); footer.forEach(function (b) { if (b) f.appendChild(b); }); m.appendChild(f); }
