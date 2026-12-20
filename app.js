@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 139;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 140;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -209,7 +209,7 @@
 
   async function onSession(session) {
     if (!session) {
-      S.uid = null; $('app').hidden = true; $('auth').hidden = false; renderAuth(); $('aEmail').focus();
+      S.uid = null; document.title = 'Timecode'; $('app').hidden = true; $('auth').hidden = false; renderAuth(); $('aEmail').focus();
       return;
     }
     if (S.uid === session.user.id) return;
@@ -1273,15 +1273,16 @@
       el.appendChild(h('span', { class: 'sc' }, String(goals), (sc.ph || sc.pa) ? h('span', { class: 'pk', text: '(' + pk + ')' }) : null));
     });
   }
+  function tabTitle() { var n = (S.profile && S.profile.display_name || '').trim(); return n ? 'Timecode \u00b7 ' + n : 'Timecode'; }
   function renderTop() {
     var m = match();
     document.querySelector('.composer').hidden = !m || !!m.ended_at;
     renderHeads(m);
-    if (!m) { document.title = 'Timecode'; return; }
+    if (!m) { document.title = tabTitle(); return; }
     var sc = L.scoreOf(S.events, goalKeys()), was = m.score || {};
     /* keep the saved score in step with the log so the match list can show it */
     if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
-    document.title = 'Timecode';
+    document.title = tabTitle();
   }
   function renderAll() { if (notesOpen() && notesFor !== (match() ? match().id : 'home') && !(notesFor === 'home' && !match())) { $('notes').classList.remove('show'); $('notes').hidden = true; $('app').classList.remove('noting'); $('search').placeholder = 'Search logs\u2026'; $('search').value = ''; } renderHome(); applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
 
