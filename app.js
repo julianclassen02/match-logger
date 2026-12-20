@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 163;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 164;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -283,6 +283,7 @@
   }
   function liveMatchId(id) { var m = id && S.matches.filter(function (x) { return x.id === id; })[0]; return m && !m.ended_at ? m.id : null; }
   function switchMatch(id) {
+    if (S.matchId) { delete evMem[S.matchId]; delete evLoading[S.matchId]; } if (id) { delete evMem[id]; delete evLoading[id]; }
     S.matchId = id;
     var c = readCache();
     S.events = (c.events && c.events[id]) || [];
@@ -1348,7 +1349,7 @@
       var row = h('div', { class: 'prow' });
       function plain() {
         row.textContent = ''; row.classList.remove('asking');
-        row.appendChild(h('button', { class: 'pmain', title: 'View log', onclick: function () { openSummary(m); } },
+        row.appendChild(h('button', { class: 'pmain', title: 'View log', onclick: function () { openSummary(m); }, onpointerenter: function () { loadEvents(m.id).catch(function () {}); }, onfocus: function () { loadEvents(m.id).catch(function () {}); } },
           h('span', { class: 'pdate mono', text: fmtDate(m.created_at) }),
           h('span', { class: 'pmatch' }, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 0)) }), m.home + ' ', h('b', { text: L.scoreText(m.score) }), ' ' + m.away, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 1)) })),
           h('span', { class: 'pcomp', text: m.competition || '' }),
@@ -1567,16 +1568,31 @@
   function closeModal() { $('modalScrim').hidden = true; summaryOpen = false; }
   /* Read-only review of a past match, shown over whatever screen the AP was on. Close with the x (or Esc) to return there. */
   var summaryOpen = false;
+  /* Past-match logs are fetched once and kept in memory; hovering a row starts the fetch, so the pop-up opens filled. */
+  var evMem = {}, evLoading = {};
+  function loadEvents(id) {
+    if (evLoading[id]) return evLoading[id];
+    evLoading[id] = (async function () {
+      try { var r = await sb.from('events').select('*').eq('match_id', id).order('created_at'); if (r.error) throw r.error; evMem[id] = r.data; return r.data; }
+      catch (e) { delete evLoading[id]; throw e; }
+    })();
+    return evLoading[id];
+  }
   function openSummary(x) {
     closeSettings();
-    var body = h('div', { class: 'sum' }, h('div', { class: 'blank', text: 'Loading\u2026' }));
+    var body = h('div', { class: 'sum' }), painted = false, shown = '';
+    setTimeout(function () { if (!painted && summaryOpen) body.appendChild(h('div', { class: 'blank', text: 'Loading\u2026' })); }, 400);
     openModal(x.home + ' ' + L.scoreText(x.score) + ' ' + x.away, body);
     var m = $('modal'); m.className = 'modal big sumodal'; summaryOpen = true;
     [0, 1].forEach(function (i) { var c = ctColor(teamCt(x, i)); m.style.setProperty(i ? '--away' : '--home', c); m.style.setProperty(i ? '--away-ink' : '--home-ink', inkFor(c)); });
     var xb = m.querySelector('.mh button'); xb.textContent = '\u00d7'; xb.className = 'btn quiet xbtn'; xb.setAttribute('aria-label', 'Close');
     xb.addEventListener('click', function () { summaryOpen = false; });
     function paint(events) {
+      var key = JSON.stringify(events.map(function (e) { return [e.id, e.who, e.what, e.evs, e.tc, e.min_label]; }));
+      if (painted && key === shown) return;
+      var keep = body.scrollTop; painted = true; shown = key;
       body.textContent = '';
+      requestAnimationFrame(function () { body.scrollTop = keep; });
       var sc = L.scoreOf(events, goalKeys()), rows = events.filter(function (r) { return r.kind !== 'marker'; });
       var pos = rows.filter(function (r) { return toneOfRow(r) === 'pos'; }).length, neg = rows.filter(function (r) { return toneOfRow(r) === 'neg'; }).length;
       m.querySelector('.mh h2').textContent = x.home + ' ' + L.scoreText(sc) + ' ' + x.away;
@@ -1608,15 +1624,11 @@
       });
       if (nb) body.appendChild(nb);
     }
-    var c = readCache(), cached = (c.events && c.events[x.id]) || [];
+    var c = readCache(), cached = evMem[x.id] || (c.events && c.events[x.id]) || [];
     if (x.id === S.matchId) cached = S.events;
-    if (cached.length) paint(cached.slice().sort(function (a, b) { return a.created_at.localeCompare(b.created_at); }));
-    (async function () {
-      try {
-        var r = await sb.from('events').select('*').eq('match_id', x.id).order('created_at');
-        if (!r.error && summaryOpen && $('modal').classList.contains('sumodal')) paint(r.data);
-      } catch (e) { if (!cached.length && summaryOpen) { body.textContent = ''; body.appendChild(h('div', { class: 'blank', text: 'Could not load this match. Check your connection.' })); } }
-    })();
+    if (cached.length || evMem[x.id]) paint(cached.slice().sort(function (a, b) { return a.created_at.localeCompare(b.created_at); }));
+    loadEvents(x.id).then(function (rows) { if (summaryOpen && $('modal').classList.contains('sumodal')) paint(rows); })
+      .catch(function () { if (!painted && summaryOpen) { body.textContent = ''; body.appendChild(h('div', { class: 'blank', text: 'Could not load this match. Check your connection.' })); } });
   }
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && summaryOpen && !$('modalScrim').hidden) { summaryOpen = false; closeModal(); }
