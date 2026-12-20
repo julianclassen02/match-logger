@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 164;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 165;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1351,7 +1351,7 @@
         row.textContent = ''; row.classList.remove('asking');
         row.appendChild(h('button', { class: 'pmain', title: 'View log', onclick: function () { openSummary(m); }, onpointerenter: function () { loadEvents(m.id).catch(function () {}); }, onfocus: function () { loadEvents(m.id).catch(function () {}); } },
           h('span', { class: 'pdate mono', text: fmtDate(m.created_at) }),
-          h('span', { class: 'pmatch' }, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 0)) }), m.home + ' ', h('b', { text: L.scoreText(m.score) }), ' ' + m.away, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 1)) })),
+          h('span', { class: 'pmatch' }, h('span', { class: 'pteam ph' }, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 0)) }), h('span', { class: 'ptn', text: m.home })), h('b', { class: 'pscore', text: L.scoreText(m.score) }), h('span', { class: 'pteam pa' }, h('span', { class: 'ptn', text: m.away }), h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 1)) }))),
           h('span', { class: 'pcomp', text: m.competition || '' }),
           hasNotes(m) ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : h('span'),
           h('span', { class: 'peye' }, eyeIcon())));

@@ -329,7 +329,10 @@ body.dragsub .pp.sbd{opacity:.4}
 .pq{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pqb{display:flex;gap:8px}
 .pdate{font-size:13px;color:var(--muted)}
-.pmatch{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.pmatch{font-size:15px;white-space:nowrap;display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);align-items:center;gap:10px;min-width:0}
+.pteam{display:flex;align-items:center;gap:7px;min-width:0}.pteam.pa{justify-content:flex-end}
+.ptn{overflow:hidden;text-overflow:ellipsis}
+.pmatch .pscore{text-align:center;margin:0}
 .pmatch b{font-weight:600;font-family:var(--mono);margin:0 2px}
 .pdot{flex:none;width:8px;height:8px;border-radius:50%}
 .pcomp{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
@@ -694,8 +697,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1797804618"></script>
-<script src="logic.js?v=1797804618"></script>
-<script src="app.js?v=1797804618"></script>
+<script src="config.js?v=1797804738"></script>
+<script src="logic.js?v=1797804738"></script>
+<script src="app.js?v=1797804738"></script>
 </body>
 </html>
