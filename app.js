@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 122;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 123;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -483,9 +483,9 @@
     }
     var comp = compFields(d, null, null);
     comp.className = 'nmcomp'; comp.removeAttribute('style');
-    var links = h('span', { class: 'dzlink' },
+    var links = h('span', { class: 'dzlink' }, h('span', { class: 'lnklab', text: 'Links:' }),
       h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport fixtures' }), ' \u00b7 ',
-      h('a', { href: '#', text: 'See example screenshot', onclick: function (e) { e.preventDefault(); $('exScrim').hidden = false; $('exClose').focus(); } }));
+      h('a', { href: '#', text: 'Screenshot example', onclick: function (e) { e.preventDefault(); $('exScrim').hidden = false; $('exClose').focus(); } }));
     var body = h('div', { class: 'nmx' },
       h('div', { class: 'nmrow' }, h('div', { class: 'nmlab', text: 'Teams' }),
         h('div', { class: 'nmteams' }, teamBox(hm, 0, 'Home team colour'), h('span', { class: 'nmv', text: 'vs' }), teamBox(aw, 1, 'Away team colour'))),

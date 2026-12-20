@@ -356,7 +356,8 @@ body.dragsub .pp.sbd{opacity:.4}
 .nmrow{display:grid;gap:8px}
 .nmlab{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .nmmodal .mf{align-items:center}
-.nmmodal .mf .dzlink{margin:0 auto 0 0;font-size:12.5px}
+.nmmodal .mf .dzlink{margin:0 auto 0 0;font-size:12.5px;display:flex;align-items:baseline;gap:5px}
+.lnklab{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-right:3px}
 .nmteams,.nmcomp{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);align-items:center;gap:0}
 .nmv{text-align:center}
 .nmv{font-size:13px;color:var(--faint)}
@@ -577,13 +578,13 @@ body.dragsub .pp.sbd{opacity:.4}
 </div>
 
 <div class="scrim" id="settingsScrim" hidden><div class="drawer" id="settings" role="dialog" aria-label="Settings"></div></div>
-<div class="scrim exs" id="exScrim" hidden><div class="modal exm" role="dialog" aria-label="Example screenshots"><div class="mh"><h2>Upload both starting XIs and substitutes</h2><button class="btn sm quiet xbtn" id="exClose" aria-label="Close">&times;</button></div><div class="exb"><img src="examples/lineups-example.jpg" alt="Example of a lineup screenshot"><img src="examples/subs-example.jpg" alt="Example of a substitutes screenshot"></div></div></div>
+<div class="scrim exs" id="exScrim" hidden><div class="modal exm" role="dialog" aria-label="Example screenshots"><div class="mh"><h2>Upload lineups and substitutes</h2><button class="btn sm quiet xbtn" id="exClose" aria-label="Close">&times;</button></div><div class="exb"><img src="examples/lineups-example.jpg" alt="Example of a lineup screenshot"><img src="examples/subs-example.jpg" alt="Example of a substitutes screenshot"></div></div></div>
 <div class="scrim" id="modalScrim" hidden><div class="modal" id="modal" role="dialog"></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261220171156"></script>
-<script src="logic.js?v=20261220171156"></script>
-<script src="app.js?v=20261220171156"></script>
+<script src="config.js?v=20261220171418"></script>
+<script src="logic.js?v=20261220171418"></script>
+<script src="app.js?v=20261220171418"></script>
 </body>
 </html>
