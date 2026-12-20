@@ -1,4 +1,4 @@
--- Timecode app: full database setup (matches the live project as of version 7.5).
+-- Timecode app: full database setup (matches the live project as of version 9.8).
 -- Run once in the Supabase SQL editor on a fresh project. Safe to re-run.
 -- Access codes themselves are NOT in this file: add them yourself with
 --   insert into public.access_codes(code) values ('ABCD-EFGH');
@@ -32,6 +32,7 @@ create table if not exists public.matches (
   lineups jsonb not null default '[]'::jsonb,    -- [{players, formation, ct, subs}, {...}]
   periods jsonb not null default '{}'::jsonb,
   score jsonb not null default '{"h": 0, "a": 0}'::jsonb,
+  notes text not null default '',               -- the Space notepad
   ended_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

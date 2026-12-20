@@ -278,6 +278,52 @@ body.dragsub .pp.sbd{opacity:.4}
 .pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border-radius:6px;color:var(--muted)}
 .pweye:hover{color:var(--text)}
 .pweye .slash{display:none}.pweye[aria-pressed="true"] .slash{display:inline}
+
+/* ---- home screen ---- */
+#app.onhome{grid-template-rows:minmax(0,1fr)}
+#app.onhome>.top,#app.onhome>.work{display:none}
+.homescr{overflow:auto;min-height:0}
+.hbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;height:64px;padding:0 24px;background:var(--bg);border-bottom:1px solid var(--line)}
+.hclock{font-size:15px;color:var(--muted);letter-spacing:.02em}
+.hwrap{max-width:820px;margin:0 auto;padding:36px 24px 48px}
+.newcard{width:100%;display:flex;align-items:center;gap:18px;padding:22px 24px;border-radius:14px;background:var(--accent-fill);color:var(--accent-ink);text-align:left;transition:transform .12s ease,filter .12s ease}
+.newcard:hover{filter:brightness(1.04)}.newcard:active{transform:scale(.995)}
+.ncplus{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent-ink) 12%,transparent);font:400 30px/1 var(--sans)}
+.nctext{display:grid;gap:3px;flex:1;min-width:0}
+.nct{font:600 21px var(--sans)}
+.ncs{font-size:14px;opacity:.75}
+.newcard kbd{font:600 12px var(--mono);padding:3px 8px;border-radius:5px;background:color-mix(in srgb,var(--accent-ink) 12%,transparent)}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:36px 0 10px}
+.ptitle{display:flex;align-items:center;gap:10px;font:600 17px var(--sans)}
+.pcount{font:600 12px var(--mono);color:var(--muted);background:var(--raise2);padding:2px 8px;border-radius:10px}
+.hsearch{width:260px;height:36px;padding:0 12px;font-size:14px}
+.plist{display:grid}
+.pmonth{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);padding:18px 12px 6px}
+.prow{display:grid;grid-template-columns:62px minmax(0,1fr) minmax(0,190px) 22px 26px;align-items:center;gap:14px;padding:12px;border-radius:10px;text-align:left;border-bottom:1px solid var(--rowline)}
+.prow:hover{background:var(--raise)}
+.pdate{font-size:13px;color:var(--muted)}
+.pmatch{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.pmatch b{font-weight:600;font-family:var(--mono);margin:0 2px}
+.pdot{flex:none;width:8px;height:8px;border-radius:50%}
+.pcomp{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.pnote{color:var(--faint);display:grid;place-items:center}
+.peye{color:var(--faint);display:grid;place-items:center}
+.prow:hover .peye{color:var(--text)}
+.pempty{padding:40px 12px;text-align:center;color:var(--muted);font-size:15px}
+.pempty2{font-size:13px;color:var(--faint);margin-top:6px}
+/* ---- notes ---- */
+.notes{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;background:var(--bg);opacity:0;transform:translateY(18px);transition:opacity .18s ease,transform .2s cubic-bezier(.2,.8,.3,1)}
+.notes.show{opacity:1;transform:none}
+#app{position:relative}
+#app .work,#app .top{transition:opacity .2s ease,transform .2s ease}
+#app.noting .work,#app.noting .top{opacity:0;transform:scale(.985)}
+.nbar{display:flex;align-items:center;gap:16px;height:64px;padding:0 24px;border-bottom:1px solid var(--line)}
+.ntitle{display:flex;align-items:baseline;gap:12px;flex:1;min-width:0}
+.nmatch{font:600 16px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nhint{font-size:12px;color:var(--faint);white-space:nowrap}
+#nText{flex:1;width:100%;max-width:860px;margin:0 auto;padding:28px 24px;border:0;outline:0;resize:none;background:transparent;color:var(--text);font:17px/1.7 var(--sans)}
+.sumnotes{margin:4px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--raise)}
+.sumnt{white-space:pre-wrap;font-size:14px;line-height:1.6;margin-top:6px}
 .ghost .gsub{font-size:12px;color:var(--faint)}
 .spin.sm{width:12px;height:12px;border-width:2px}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:spin .8s linear infinite}
@@ -432,6 +478,15 @@ body.dragsub .pp.sbd{opacity:.4}
 </div>
 
 <div id="app" hidden>
+  <div class="homescr" id="homeScr" hidden></div>
+  <div class="notes" id="notes" hidden role="dialog" aria-label="Notes">
+    <div class="nbar">
+      <div class="ntitle"><span class="label">Notes</span><span class="nmatch" id="nMatch"></span></div>
+      <span class="nhint">Tab adds the timecode &middot; Esc back to the log</span>
+      <button class="sx" id="nClose" aria-label="Back to the log" title="Back to the log (Esc)">&times;</button>
+    </div>
+    <textarea id="nText" spellcheck="true" placeholder="Quick notes, ideas, things to come back to&hellip;"></textarea>
+  </div>
   <header class="top">
     <div class="th thl" id="hHome"></div>
     <div class="tmid">
@@ -440,6 +495,7 @@ body.dragsub .pp.sbd{opacity:.4}
       <div class="tright">
         <span class="sbox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="search" id="search" type="search" aria-label="Search logs" placeholder="Search logs…" autocomplete="off"></span>
         <span class="sync" id="sync" title="Saved"></span>
+        <button class="iconbtn" id="notesBtn" aria-label="Notes" title="Notes (Space)" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>
         <button class="iconbtn" id="settingsBtn" aria-label="Settings">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
@@ -474,8 +530,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261219231046"></script>
-<script src="logic.js?v=20261219231046"></script>
-<script src="app.js?v=20261219231046"></script>
+<script src="config.js?v=20261220113308"></script>
+<script src="logic.js?v=20261220113308"></script>
+<script src="app.js?v=20261220113308"></script>
 </body>
 </html>

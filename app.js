@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 97;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 98;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -125,7 +125,7 @@
   }
   function saveMatch(m) {
     m.updated_at = new Date().toISOString();
-    queue('matches', 'up', m.id, { id: m.id, user_id: S.uid, home: m.home, away: m.away, competition: m.competition || '', has_et: !!m.has_et, has_pens: !!m.has_pens, tc_offset_min: m.tc_offset_min || 0, ended_at: m.ended_at || null, score: m.score || { h: 0, a: 0 }, lineups: m.lineups, periods: m.periods, created_at: m.created_at, updated_at: m.updated_at });
+    queue('matches', 'up', m.id, { id: m.id, user_id: S.uid, home: m.home, away: m.away, competition: m.competition || '', has_et: !!m.has_et, has_pens: !!m.has_pens, tc_offset_min: m.tc_offset_min || 0, ended_at: m.ended_at || null, score: m.score || { h: 0, a: 0 }, lineups: m.lineups, periods: m.periods, notes: m.notes || '', created_at: m.created_at, updated_at: m.updated_at });
     writeCache();
   }
 
@@ -498,6 +498,7 @@
     return !((cur === 'h2' || cur === 'e2') && p[cur].ended);
   }
   function tick() {
+    if (!match()) { tickHome(); }
     var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset()), live = isLive(m);
     /* between sessions: a calm grey hours:minutes; live: the running timecode in yellow */
     $('tcNow').textContent = live ? L.fmtTC(st.tc) : L.fmtTC(st.tc).slice(0, 5);
@@ -763,31 +764,7 @@
   }
   function renderLog() {
     var box = $('log'); box.textContent = '';
-    if (!match()) {
-      var recent = S.matches;
-      var hero = h('div', { class: 'hero' },
-        h('div', { class: 'h1', text: 'Import lineups and start logging' }),
-        h('button', { class: 'btn primary big', text: 'New match', onclick: openNewMatch }));
-      if (recent.length) {
-        var list = h('div', { class: 'rlist' });
-        recent.forEach(function (m) {
-          list.appendChild(h('div', { class: 'rrow' },
-            h('span', { class: 'rn', text: m.home + ' ' + L.scoreText(m.score) + ' ' + m.away }),
-            h('span', { class: 'rd', text: [m.competition, fmtDate(m.created_at)].filter(Boolean).join(' \u00b7 ') }),
-            h('button', { class: 'rview', title: 'View log', 'aria-label': 'View log', onclick: function () { openSummary(m); } }, eyeIcon())));
-        });
-        /* soft fade on whichever edge has more to scroll to */
-        function fade() {
-          list.classList.toggle('more-up', list.scrollTop > 4);
-          list.classList.toggle('more-down', list.scrollTop + list.clientHeight < list.scrollHeight - 4);
-        }
-        list.addEventListener('scroll', fade);
-        hero.appendChild(h('div', { class: 'recent' }, h('div', { class: 'label', text: 'Past matches' }), list));
-        setTimeout(fade, 0);
-      }
-      box.appendChild(hero);
-      return;
-    }
+    if (!match()) return;
     var rows = visible();
     box.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Description' }), h('span', { class: 'r', text: 'Clip' }), h('span')));
     if (!S.events.length) { box.appendChild(h('div', { class: 'blank' }, 'Nothing logged yet', match() ? h('div', { class: 'blank2' }, settings().useHk ? 'When match kicks off, press 1 to activate timecode.' : 'When match kicks off, click Kick off below to activate timecode.', h('br'), h('br'), 'Then start typing a team or player names to start logging events.') : null)); return; }
@@ -1173,7 +1150,7 @@
     var bar = $('hotbar'), m = match(); bar.textContent = '';
     bar.hidden = !m || !!m.ended_at;
     var sr = $('search'); sr.disabled = !m; if (!m) sr.value = '';
-    $('endBtn').hidden = !m || !!m.ended_at;
+    $('endBtn').hidden = !m || !!m.ended_at; $('notesBtn').hidden = !m || !!m.ended_at;
     bar.classList.toggle('nokeys', !settings().useHk);
     if (bar.hidden) return;
     function key(n, label, cls, disabled) {
@@ -1241,7 +1218,107 @@
     if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
     document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
   }
-  function renderAll() { applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
+  function renderAll() { renderHome(); applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
+
+
+  /* ================= home screen (no match open) ================= */
+  var homeQ = '';
+  function renderHome() {
+    var on = !match(), app = $('app'), hs = $('homeScr');
+    app.classList.toggle('onhome', on); hs.hidden = !on;
+    if (!on) return;
+    var keepFocus = document.activeElement && document.activeElement.id === 'homeSearch';
+    hs.textContent = '';
+    hs.appendChild(h('div', { class: 'hbar' },
+      h('span', { class: 'hclock mono', id: 'homeTc' }),
+      h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon())));
+    var wrap = h('div', { class: 'hwrap' });
+    wrap.appendChild(h('button', { class: 'newcard', onclick: openNewMatch },
+      h('span', { class: 'ncplus', 'aria-hidden': 'true', text: '+' }),
+      h('span', { class: 'nctext' }, h('span', { class: 'nct', text: 'New match' }), h('span', { class: 'ncs', text: 'Teams, competition and lineup screenshots' })),
+      h('kbd', { text: 'N' })));
+
+    var all = S.matches.slice().sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
+    var q = L.norm(homeQ);
+    var list = all.filter(function (m) { return !q || L.norm([m.home, m.away, m.competition].join(' ')).indexOf(q) >= 0; });
+    var search = h('input', { id: 'homeSearch', class: 'hsearch', placeholder: 'Search teams or competition', value: homeQ, autocomplete: 'off', spellcheck: 'false' });
+    search.addEventListener('input', function () { homeQ = search.value; renderHome(); });
+    search.addEventListener('keydown', function (e) { if (e.key === 'Escape') { homeQ = ''; search.blur(); renderHome(); } });
+    wrap.appendChild(h('div', { class: 'phead' }, h('div', { class: 'ptitle' }, h('span', { text: 'Past matches' }), all.length ? h('span', { class: 'pcount', text: String(all.length) }) : null), all.length ? search : null));
+
+    var box = h('div', { class: 'plist' });
+    if (!all.length) box.appendChild(h('div', { class: 'pempty' }, h('div', { text: 'No matches yet' }), h('div', { class: 'pempty2', text: 'Matches you log will appear here.' })));
+    else if (!list.length) box.appendChild(h('div', { class: 'pempty' }, h('div', { text: 'No matches found' })));
+    var lastMonth = '';
+    list.forEach(function (m) {
+      var d = new Date(m.created_at), mon = isNaN(d) ? '' : d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      if (mon !== lastMonth) { box.appendChild(h('div', { class: 'pmonth', text: mon })); lastMonth = mon; }
+      box.appendChild(h('button', { class: 'prow', title: 'View log', onclick: function () { openSummary(m); } },
+        h('span', { class: 'pdate mono', text: fmtDate(m.created_at) }),
+        h('span', { class: 'pmatch' }, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 0)) }), m.home + ' ', h('b', { text: L.scoreText(m.score) }), ' ' + m.away, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 1)) })),
+        h('span', { class: 'pcomp', text: m.competition || '' }),
+        m.notes ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : h('span'),
+        h('span', { class: 'peye' }, eyeIcon())));
+    });
+    wrap.appendChild(box);
+    hs.appendChild(wrap);
+    if (keepFocus) { var si = $('homeSearch'); if (si) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); } }
+    tickHome();
+  }
+  function tickHome() { var e = $('homeTc'); if (e) e.textContent = L.fmtTC(L.stampAt({}, Date.now(), 0).tc); }
+  function gearIcon() {
+    var e = document.createElement('span'); e.className = 'eyeic';
+    e.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+    return e;
+  }
+  function noteIcon() {
+    var e = document.createElement('span'); e.className = 'eyeic';
+    e.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+    return e;
+  }
+
+  /* ================= notes: Space opens a plain notepad for rogue notes, Esc goes back to the log ================= */
+  var notesT;
+  function notesOpen() { return !$('notes').hidden; }
+  function openNotes() {
+    var m = match(); if (!m || m.ended_at || notesOpen()) return;
+    var n = $('notes'), t = $('nText');
+    t.value = m.notes || ''; $('nMatch').textContent = m.home + ' v ' + m.away;
+    n.hidden = false; void n.offsetWidth; n.classList.add('show'); $('app').classList.add('noting');
+    setTimeout(function () { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; }, 60);
+  }
+  function saveNotes() {
+    var m = match(); if (!m) return;
+    var v = $('nText').value; if (v === (m.notes || '')) return;
+    m.notes = v; saveMatch(m);
+  }
+  function closeNotes() {
+    if (!notesOpen()) return;
+    clearTimeout(notesT); saveNotes();
+    var n = $('notes'); n.classList.remove('show'); $('app').classList.remove('noting');
+    $('nText').blur();
+    setTimeout(function () { if (!n.classList.contains('show')) n.hidden = true; }, 200);
+  }
+  function bindNotes() {
+    var t = $('nText');
+    t.addEventListener('input', function () { clearTimeout(notesT); notesT = setTimeout(saveNotes, 600); });
+    t.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab' && !e.shiftKey) {
+        /* Tab drops in the current timecode and minute, like jotting the time next to a note */
+        e.preventDefault();
+        var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset());
+        var stamp = L.fmtTC(st.tc).slice(0, 8) + (st.minVal != null ? ' ' + st.minLabel : '') + '  ';
+        var a = t.selectionStart, b = t.selectionEnd, before = t.value.slice(0, a);
+        if (before && !/\n$/.test(before)) stamp = '\n' + stamp;
+        t.setRangeText(stamp, a, b, 'end'); t.dispatchEvent(new Event('input'));
+      }
+    });
+    $('nClose').addEventListener('click', closeNotes);
+    $('notesBtn').addEventListener('click', openNotes);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && notesOpen() && $('modalScrim').hidden && $('settingsScrim').hidden) { e.preventDefault(); e.stopPropagation(); closeNotes(); }
+    }, true);
+  }
 
   /* ================= modal + drawer ================= */
   function openModal(title, body, footer) {
@@ -1273,6 +1350,7 @@
           h('span', { text: rows.length + ' logged' }), h('span', { text: pos + ' positive' }), h('span', { text: neg + ' negative' }),
           h('span', {}, h('i', { class: 'dot t0' }), document.createTextNode(' ' + rows.filter(function (r) { return r.team === 0; }).length)),
           h('span', {}, h('i', { class: 'dot t1' }), document.createTextNode(' ' + rows.filter(function (r) { return r.team === 1; }).length)))));
+      if (x.notes) body.appendChild(h('div', { class: 'sumnotes' }, h('div', { class: 'label', text: 'Notes' }), h('div', { class: 'sumnt', text: x.notes })));
       if (!events.length) { body.appendChild(h('div', { class: 'blank', text: 'Nothing was logged in this match' })); return; }
       body.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Description' }), h('span', { text: 'Clip' }), h('span')));
       events.forEach(function (r) {
@@ -1569,7 +1647,7 @@
     });
   }
   /* ================= global wiring ================= */
-  function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden; }
+  function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden || notesOpen(); }
   function bindGlobal() {
     $('authForm').addEventListener('submit', submitAuth);
     $('pwEye').addEventListener('click', function () {
@@ -1597,8 +1675,16 @@
       var digit = (e.code || '').match(/^(?:Digit|Numpad)([1-6])$/);
       /* Description takes digits once a name is in (the AP is clearly writing a log line); Name never does */
       var takesDigits = t && (t === $('search') || t === $('evs') || (t.classList && t.classList.contains('evs')) || (t === whatInp && whoInp.value.trim() !== ''));
-      if (digit && settings().useHk && !e.shiftKey && (e.altKey || !takesDigits)) { e.preventDefault(); runHotkey(digit[1]); return; }
+      if (digit && match() && settings().useHk && !e.shiftKey && (e.altKey || !takesDigits)) { e.preventDefault(); runHotkey(digit[1]); return; }
       if (e.altKey || typing) return;
+      if (!match()) {
+        /* home screen: N starts a new match, / searches past matches */
+        if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openNewMatch(); }
+        else if (e.key === '/' && $('homeSearch')) { e.preventDefault(); $('homeSearch').focus(); }
+        return;
+      }
+      /* Space (outside a text box) opens the notepad */
+      if (e.code === 'Space' && !match().ended_at) { e.preventDefault(); openNotes(); return; }
       /* a letter with no box selected starts typing a name */
       if (e.key.length === 1 && /\p{L}/u.test(e.key)) {
         e.preventDefault(); whoInp.focus(); whoInp.value += e.key; whoInp.dispatchEvent(new Event('input')); return;
@@ -1609,7 +1695,7 @@
   }
 
   /* ================= boot ================= */
-  bindComposer(); bindGlobal(); renderAuth();
+  bindComposer(); bindGlobal(); bindNotes(); renderAuth();
   setInterval(tick, 100);
   sb.auth.getSession().then(function (r) { onSession(r.data.session); });
   sb.auth.onAuthStateChange(function (_ev, session) { setTimeout(function () { onSession(session); }, 0); });
