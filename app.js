@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 117;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 118;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -94,7 +94,8 @@
       useHk: s.useHk !== false,
       keys: Array.isArray(s.keys) ? s.keys : clone(DEFAULT_SETTINGS.keys),
       customTags: Array.isArray(s.customTags) ? s.customTags : [],
-      removedTags: Array.isArray(s.removedTags) ? s.removedTags : []
+      removedTags: Array.isArray(s.removedTags) ? s.removedTags : [],
+      gnotes: typeof s.gnotes === 'string' ? s.gnotes : ''  /* general notes from the home screen */
     };
   }
   /* No saved choice = follow the device (light or dark). Choosing in Settings pins it. */
@@ -1231,7 +1232,7 @@
     if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
     document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
   }
-  function renderAll() { if (notesOpen() && (!match() || match().ended_at)) { $('notes').classList.remove('show'); $('notes').hidden = true; $('app').classList.remove('noting'); $('search').placeholder = 'Search logs\u2026'; $('search').value = ''; } renderHome(); applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
+  function renderAll() { if (notesOpen() && notesFor !== (match() ? match().id : 'home') && !(notesFor === 'home' && !match())) { $('notes').classList.remove('show'); $('notes').hidden = true; $('app').classList.remove('noting'); $('search').placeholder = 'Search logs\u2026'; $('search').value = ''; } renderHome(); applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
 
 
   /* ================= home screen (no match open) ================= */
@@ -1245,7 +1246,7 @@
     hs.appendChild(h('div', { class: 'hbar' },
       h('span', { class: 'hname' }, (S.profile && S.profile.display_name) || '', (readUsageCache() || {}).admin ? h('span', { class: 'hadm', text: ' \u00b7 admin' }) : null),
       h('span', { class: 'hclock', id: 'homeTc' }),
-      h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon())));
+      h('span', { class: 'hbtns' }, h('button', { class: 'iconbtn', 'aria-label': 'Notes', title: 'Notes (Esc)', onclick: function () { if (notesOpen()) closeNotes(); else openNotes(); } }, noteIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon()))));
     var wrap = h('div', { class: 'hwrap' });
     wrap.appendChild(h('button', { class: 'newcard', onclick: openNewMatch },
       h('span', { class: 'ncplus', 'aria-hidden': 'true', text: '+' }),
@@ -1319,7 +1320,12 @@
   }
   function notesText(rows) { var k = rows.filter(function (r) { return r.t.trim(); }); return k.length ? JSON.stringify(k) : ''; }
   function hasNotes(m) { return parseNotes(m && m.notes).length > 0; }
-  function liveStamp() { var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset()); return { tc: st.tc, min: st.minVal != null ? st.minLabel : (st.period ? st.minLabel : "0'") }; }
+  function liveStamp() {
+    var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), m ? offset() : 0);
+    if (!m) return { tc: st.tc, min: '' };  /* general notes: time of day only */
+    return { tc: st.tc, min: st.minVal != null ? st.minLabel : (st.period ? st.minLabel : "0'") };
+  }
+  var notesFor = null;  /* the match the notepad belongs to, or 'home' for general notes */
   function noteRow(r, i) {
     var tc = h('span', { class: 'ntc', text: r.tc != null ? tcShort(r.tc) : '' }), mn = h('span', { class: 'nmin', text: r.min || '' });
     var inp = h('input', { class: 'nline', value: r.t, spellcheck: 'true', autocomplete: 'off', 'data-i': String(i), placeholder: i === 0 && nRows.length === 1 ? 'Notes\u2026' : '' });
@@ -1369,23 +1375,26 @@
     });
   }
   function openNotes() {
-    var m = match(); if (!m || m.ended_at || notesOpen()) return;
-    nRows = parseNotes(m.notes);
+    var m = match(); if ((m && m.ended_at) || notesOpen()) return;
+    notesFor = m ? m.id : 'home';
+    nRows = parseNotes(m ? m.notes : settings().gnotes);
     nRows.push({ tc: null, min: '', t: '' });
-    var n = $('notes'); n.hidden = false; void n.offsetWidth; n.classList.add('show'); $('app').classList.add('noting'); swapSearch(true);
+    var n = $('notes'); n.hidden = false; void n.offsetWidth; n.classList.add('show'); $('app').classList.add('noting'); if (m) swapSearch(true);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     drawNotes();
     setTimeout(function () { focusNote(nRows.length - 1); }, 60);
   }
   function saveNotes() {
-    var m = match(); if (!m) return;
-    var v = notesText(nRows); if (v === (m.notes || '')) return;
+    var v = notesText(nRows);
+    if (notesFor === 'home') { if (v !== settings().gnotes) setSettings({ gnotes: v }); return; }
+    var m = S.matches.filter(function (x) { return x.id === notesFor; })[0]; if (!m) return;
+    if (v === (m.notes || '')) return;
     m.notes = v; saveMatch(m);
   }
   function closeNotes() {
     if (!notesOpen()) return;
     clearTimeout(notesT); saveNotes();
-    var n = $('notes'); n.classList.remove('show'); $('app').classList.remove('noting'); swapSearch(false);
+    var n = $('notes'); n.classList.remove('show'); $('app').classList.remove('noting'); if (notesFor !== 'home') swapSearch(false);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     setTimeout(function () { if (!n.classList.contains('show')) n.hidden = true; }, 200);
   }
@@ -1693,6 +1702,7 @@
       if (digit && match() && settings().useHk && !e.shiftKey && (e.altKey || !takesDigits)) { e.preventDefault(); runHotkey(digit[1]); return; }
       if (e.altKey || typing) return;
       if (!match()) {
+        if (e.key === 'Escape' && !overlayOpen()) { e.preventDefault(); openNotes(); return; }
         /* home screen: / searches past matches */
         if (e.key === '/' && $('homeSearch')) { e.preventDefault(); $('homeSearch').focus(); }
         return;
