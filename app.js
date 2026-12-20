@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 114;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 115;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -821,7 +821,7 @@
     return inp;
   }
   function descCell(r) {
-    return h('div', { class: 'desc' }, toneBtn(r), inlineEdit(r.what, 'Description', function (v) {
+    return h('div', { class: 'desc' }, inlineEdit(r.what, 'Description', function (v) {
       r.what = v; delete r.tone;
       queue('events', 'up', r.id, r); writeCache(); renderAll();
     }));
@@ -1423,7 +1423,7 @@
       body.appendChild(h('div', { class: 'sumhead' },
         h('span', { class: 'usub', text: [x.competition, fmtDate(x.created_at), x.ended_at ? 'Finished' : 'Not ended'].filter(Boolean).join(' \u00b7 ') }),
         h('span', { class: 'sumstats' },
-          h('span', { text: rows.length + ' logged' }), h('span', { text: pos + ' positive' }), h('span', { text: neg + ' negative' }),
+          h('span', { text: rows.length + ' logged' }),
           h('span', {}, h('i', { class: 'dot t0' }), document.createTextNode(' ' + rows.filter(function (r) { return r.team === 0; }).length)),
           h('span', {}, h('i', { class: 'dot t1' }), document.createTextNode(' ' + rows.filter(function (r) { return r.team === 1; }).length)))));
       var nts = parseNotes(x.notes);
@@ -1446,7 +1446,7 @@
         if (r.kind === 'team') who.appendChild(h('span', { class: 'teamtag', text: 'Team' }));
         body.appendChild(h('div', { class: 'lr' },
           h('div', { class: 'c-tc' + (r.tc == null ? ' none' : ''), text: L.fmtTC(r.tc) }), h('div', { class: 'c-min', text: r.min_label }), who,
-          h('div', { class: 'desc' }, toneBtn(r), r.what ? h('span', { class: 'tag ro', text: r.what }) : null),
+          h('div', { class: 'desc' }, r.what ? h('span', { class: 'sumdesc', text: r.what }) : null),
           h('div', { class: 'roclip', text: r.evs || '' }), h('span')));
       });
     }
