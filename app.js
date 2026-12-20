@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 129;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 131;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -668,6 +668,7 @@
   function clearComposer() {
     if (!whoInp) return;
     whoInp.value = ''; whatInp.value = ''; evsInp.value = '';
+    evsInp.classList.remove('dup'); $('evsErr').hidden = true;
     comp.stamp = null; comp.whoRef = null; whoMenu.hide(); whatMenu.hide(); renderStamp();
   }
   function whoItems(q) {
@@ -707,6 +708,12 @@
     if (!m) { openNewMatch(); return; }
     var whoText = whoInp.value.trim(), whatText = whatInp.value.trim();
     if (!whoText && !whatText) { whoInp.focus(); return; }
+    var clip = evsInp.value.trim();
+    if (clip && S.events.some(function (r) { return r.kind !== 'marker' && String(r.evs || '').trim() === clip; })) {
+      /* a clip number already in the log: say so quietly and stay in the box to fix it */
+      evsInp.classList.add('dup'); $('evsErr').textContent = 'Clip ' + clip + ' is already logged'; $('evsErr').hidden = false;
+      evsInp.focus(); evsInp.select(); return;
+    }
     var what = whatText;  /* descriptions are kept exactly as typed: no suggestions, nothing learnt */
     var who = resolveWho(whoText), stp = comp.stamp || L.stampAt(m.periods || {}, Date.now(), offset());
     var ev = {
@@ -757,7 +764,7 @@
         evsInp.focus();  /* the clip box is next; Enter there logs the row */
       }
     });
-    evsInp.addEventListener('input', composerChanged);
+    evsInp.addEventListener('input', function () { evsInp.classList.remove('dup'); $('evsErr').hidden = true; composerChanged(); });
     evsInp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); commit(); }
       else if (e.key === 'Escape') { e.preventDefault(); clearComposer(); whoInp.focus(); }
@@ -930,6 +937,14 @@
     var e = document.createElement('span'); e.className = 'eyeic';
     e.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
     return e;
+  }
+  /* a football per goal (red-tinted for an own goal), just left of the player's circle */
+  function ballMarks(list, inline) {
+    if (!list || !list.length) return null;
+    var box = h('span', { class: 'balls' + (inline ? ' inl' : ''), title: list.map(function (g) { return g === 'own' ? 'Own goal' : 'Goal'; }).join(', ') });
+    list.slice(0, 3).forEach(function (g) { box.appendChild(h('span', { class: 'ball' + (g === 'own' ? ' og' : ''), text: '\u26bd' })); });
+    if (list.length > 3) box.appendChild(h('span', { class: 'bmore', text: '+' + (list.length - 3) }));
+    return box;
   }
   function swapIcon() {
     var e = document.createElement('span'); e.className = 'swic';
@@ -1117,6 +1132,8 @@
     var t = teams(), m = match();
     var counts = L.countBy(S.events, function (r) { return r.kind === 'player' ? r.team + ':' + r.number : null; });
     /* red cards are the Red card hotkey's text logged against a player */
+    var gk = goalKeys(), goals = {};
+    S.events.forEach(function (r) { if (r.kind !== 'player') return; var g = L.isGoal(r.what, gk); if (g) (goals[r.team + ':' + r.number] = goals[r.team + ':' + r.number] || []).push(g); });
     var redWord = L.norm(eventKeys()[2][1]), reds = {};
     S.events.forEach(function (r) { if (r.kind === 'player' && L.norm(r.what) === redWord && !reds[r.team + ':' + r.number]) reds[r.team + ':' + r.number] = r.min_label && r.min_label !== '-' ? r.min_label : ''; });
     ['home', 'away'].forEach(function (id, ti) {
@@ -1142,7 +1159,7 @@
       placed.forEach(function (x) {
         var p = x.player, n = counts[ti + ':' + p.number], came = subOn[p.number], rd = reds[ti + ':' + p.number];
         var el = h('button', { class: 'pp' + (rd != null ? ' redc' : ''), 'data-no': String(p.number), title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { if (el._dragged) return; editPlayer(ti, p); } },
-          h('span', { class: 'disc', text: String(p.number) }, rd != null ? h('span', { class: 'rcard' }) : null, came ? h('span', { class: 'sbadge' }, swapIcon()) : null),
+          h('span', { class: 'disc', text: String(p.number) }, ballMarks(goals[ti + ':' + p.number]), rd != null ? h('span', { class: 'rcard' }) : null, came ? h('span', { class: 'sbadge' }, swapIcon()) : null),
           h('span', { class: 'pn' }, dupW(p), shortName(p.name)));
         el._sp = p; wirePitchDrag(el, ti, p, rd != null);
         pitch.appendChild(el);
@@ -1156,7 +1173,7 @@
           var row = h('button', { class: 'pl' + (on ? ' on' : '') + (canDrag ? ' drag' : '') + (nopos ? ' nopos' : '') + (rd != null ? ' redc' : ''), 'data-no': String(p.number), title: on ? 'Replaced by ' + (gone ? gone.name : '#' + on.on) + ' ' + on.min : canDrag ? 'Drag onto a starter to substitute' : nopos && rd == null ? 'Drag onto a bench player to substitute' : null,
             onclick: function () { if (row._dragged) return; editPlayer(ti, p); } },
             h('span', { class: 'n', text: String(p.number) }), h('span', null, p.name, dupW(p), nopos ? h('span', { class: 'dupw', title: 'No position. Click to add one.', text: '!' }) : null),
-            h('span', { class: 'rt' }, on ? h('span', { class: 'schip' }, swapIcon(), on.min) : null, rd != null ? h('span', { class: 'schip red' }, h('span', { class: 'rcard' }), rd) : null, null));
+            h('span', { class: 'rt' }, goals[ti + ':' + p.number] ? ballMarks(goals[ti + ':' + p.number], true) : null, on ? h('span', { class: 'schip' }, swapIcon(), on.min) : null, rd != null ? h('span', { class: 'schip red' }, h('span', { class: 'rcard' }), rd) : null, null));
           if (canDrag) { row._p = p; wireSubDrag(row, ti, p); }
           if (nopos) { row._sp = p; wirePitchDrag(row, ti, p, rd != null); }
           box.appendChild(row);
