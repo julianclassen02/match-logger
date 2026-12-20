@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 128;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 129;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1142,7 +1142,7 @@
       placed.forEach(function (x) {
         var p = x.player, n = counts[ti + ':' + p.number], came = subOn[p.number], rd = reds[ti + ':' + p.number];
         var el = h('button', { class: 'pp' + (rd != null ? ' redc' : ''), 'data-no': String(p.number), title: p.name + (p.position ? ' \u00b7 ' + p.position : ''), style: 'left:' + x.x + '%;top:' + x.y + '%', onclick: function () { if (el._dragged) return; editPlayer(ti, p); } },
-          h('span', { class: 'disc', text: String(p.number) }, n ? h('span', { class: 'cnt', text: String(n) }) : null, rd != null ? h('span', { class: 'rcard' }) : null, came ? h('span', { class: 'sbadge' }, swapIcon()) : null),
+          h('span', { class: 'disc', text: String(p.number) }, rd != null ? h('span', { class: 'rcard' }) : null, came ? h('span', { class: 'sbadge' }, swapIcon()) : null),
           h('span', { class: 'pn' }, dupW(p), shortName(p.name)));
         el._sp = p; wirePitchDrag(el, ti, p, rd != null);
         pitch.appendChild(el);
@@ -1156,7 +1156,7 @@
           var row = h('button', { class: 'pl' + (on ? ' on' : '') + (canDrag ? ' drag' : '') + (nopos ? ' nopos' : '') + (rd != null ? ' redc' : ''), 'data-no': String(p.number), title: on ? 'Replaced by ' + (gone ? gone.name : '#' + on.on) + ' ' + on.min : canDrag ? 'Drag onto a starter to substitute' : nopos && rd == null ? 'Drag onto a bench player to substitute' : null,
             onclick: function () { if (row._dragged) return; editPlayer(ti, p); } },
             h('span', { class: 'n', text: String(p.number) }), h('span', null, p.name, dupW(p), nopos ? h('span', { class: 'dupw', title: 'No position. Click to add one.', text: '!' }) : null),
-            h('span', { class: 'rt' }, on ? h('span', { class: 'schip' }, swapIcon(), on.min) : null, rd != null ? h('span', { class: 'schip red' }, h('span', { class: 'rcard' }), rd) : null, n ? h('span', { class: 'k', text: String(n) }) : null));
+            h('span', { class: 'rt' }, on ? h('span', { class: 'schip' }, swapIcon(), on.min) : null, rd != null ? h('span', { class: 'schip red' }, h('span', { class: 'rcard' }), rd) : null, null));
           if (canDrag) { row._p = p; wireSubDrag(row, ti, p); }
           if (nopos) { row._sp = p; wirePitchDrag(row, ti, p, rd != null); }
           box.appendChild(row);
