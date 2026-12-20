@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 134;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 135;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1577,7 +1577,7 @@
     function usd(n) { return '$' + Number(n).toFixed(2); }
     function drawUsage(a) {
       useSec.textContent = '';
-      useSec.appendChild(h('div', { class: 'shead' }, h('div', { class: 'label', text: 'Usage' }), a.admin ? h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }) : null));
+      useSec.appendChild(h('div', { class: 'shead' }, h('div', { class: 'label', text: 'Usage' }), a.admin ? h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) + ' · © 2026 Julian Classen' }) : null));
       if (!a.admin) {
         var left = Math.max(0, a.limit - a.used), pc = a.limit ? Math.min(100, Math.round(a.used / a.limit * 100)) : 100;
         useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: (left === 1 ? ' session left this month' : ' sessions left this month') + ' \u00b7 resets ' + resetIn(a.resets) })));
@@ -1635,7 +1635,7 @@
       else { fbBtn.disabled = false; fbMsg.className = 'fbmsg bad'; fbMsg.textContent = why; }
     });
     fbSec.appendChild(fbText);
-    fbSec.appendChild(h('div', { class: 'fbfoot' }, h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }), fbMsg, fbCount, fbBtn));
+    fbSec.appendChild(h('div', { class: 'fbfoot' }, h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) + ' · © 2026 Julian Classen' }), fbMsg, fbCount, fbBtn));
     fbSec.hidden = isAdm;
     d.appendChild(fbSec);
     /* order: Account, (This match), Hotkeys, Appearance, Usage, Feedback (past matches live on the home screen) */
