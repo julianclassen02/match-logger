@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 106;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 108;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -175,7 +175,7 @@
   var authMode = 'in';
   function renderAuth() {
     var up = authMode === 'up';
-    $('codeRow').hidden = !up;
+    $('codeRow').hidden = !up; $('nameRow').hidden = !up;
     $('authGo').textContent = up ? 'Create account' : 'Sign in';
     $('aPass').autocomplete = up ? 'new-password' : 'current-password';
     var sw = $('authSwitch'); sw.textContent = '';
@@ -190,11 +190,13 @@
     go.disabled = true;
     try {
       if (authMode === 'up') {
+        var first = $('aFirst').value.trim(), last = $('aLast').value.trim();
+        if (!first || !last) { err.textContent = 'Enter your first and last name.'; return; }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Invalid email'; return; }
         var code = $('aCode').value.trim().toUpperCase();
         if (!code) { err.textContent = 'Enter your access code.'; return; }
         if (pass.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
-        var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: code }, emailRedirectTo: location.origin + location.pathname } });
+        var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: code, display_name: first + ' ' + last }, emailRedirectTo: location.origin + location.pathname } });
         if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? 'Invalid access code' : /email/i.test(r.error.message) && /valid|format/i.test(r.error.message) ? 'Invalid email' : r.error.message; return; }
         if (!r.data.session) { authMode = 'in'; renderAuth(); err.style.color = 'var(--ok)'; err.textContent = 'Check your email to confirm, then sign in.'; }
       } else {
@@ -266,7 +268,7 @@
   async function fetchUsage() {
     try {
       var r = await sb.functions.invoke('admin-stats', { body: {} });
-      if (r && !r.error && r.data && r.data.ok) { try { localStorage.setItem(usageKey(), JSON.stringify(r.data)); } catch (e) {} return r.data; }
+      if (r && !r.error && r.data && r.data.ok) { var was = (readUsageCache() || {}).admin; try { localStorage.setItem(usageKey(), JSON.stringify(r.data)); } catch (e) {} if (was !== r.data.admin && !match()) renderHome(); return r.data; }
     } catch (e) { /* offline */ }
     return null;
   }
@@ -1245,7 +1247,8 @@
     var keepFocus = document.activeElement && document.activeElement.id === 'homeSearch';
     hs.textContent = '';
     hs.appendChild(h('div', { class: 'hbar' },
-      h('span', { class: 'hclock mono', id: 'homeTc' }),
+      h('span', { class: 'hname' }, (S.profile && S.profile.display_name) || '', (readUsageCache() || {}).admin ? h('span', { class: 'hadm', text: ' (admin)' }) : null),
+      h('span', { class: 'hclock', id: 'homeTc' }),
       h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon())));
     var wrap = h('div', { class: 'hwrap' });
     wrap.appendChild(h('button', { class: 'newcard', onclick: openNewMatch },
