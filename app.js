@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 154;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 155;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1482,22 +1482,22 @@
     return s.firstChild;
   }
   var TUT = [
-    { t: 'Start a match', d: 'Press <b>New match</b>, enter team names and drop in the lineup screenshots. The starting XIs and subs are imported in a few seconds.',
+    { t: 'Start a match', d: 'Press <b>New match</b>, enter team names and drop in the <b>lineup screenshots</b>. The starting XIs and subs are imported in a few seconds.',
       pic: '<div class="tuc tunm"><div class="tutm"><span class="tud" style="background:#e30613"></span>Brentford</div><span class="tuv">vs</span><div class="tutm"><span class="tud" style="background:#2b2b2b;box-shadow:0 0 0 1.5px #fff inset"></span>Newcastle</div>' +
            '<div class="tudz"><span class="tushot"><i></i><i></i><i></i><i></i></span><span class="tushot"><i></i><i></i><i></i></span><span class="tudzt">Drop lineup screenshots here</span></div></div>' },
-    { t: 'Log a moment', d: 'Start typing a <b>Name</b> and the timecode is recorded there and then. Add a <b>Description</b> and the EVS <b>Clip</b> number, then press <b>Enter</b> to log entry.',
+    { t: 'Log a moment', d: 'Start typing a <b>Name</b> and the timecode is recorded there and then. Add a <b>Description</b> and the <b>EVS Clip</b> number (optional), then press <b>Enter</b> to log entry.',
       pic: '<div class="tuc"><div class="tucomp"><span class="tutc">20:14:07</span><span class="tumin">23\'</span><span class="tuin">Schade</span><span class="tuin">Chance</span><span class="tuin tuclip">112</span><span class="tulog">Log</span></div>' +
            '<div class="turow"><span class="tutc f">20:11:52</span><span class="tumin f">21\'</span><span><span class="tud sm" style="background:#e30613"></span>Igor Thiago</span><span>Shot saved</span><span class="tuclipn">111</span></div>' +
            '<div class="turow"><span class="tutc f">20:06:31</span><span class="tumin f">15\'</span><span><span class="tud sm" style="background:#2b2b2b;box-shadow:0 0 0 1px #fff inset"></span>Barnes</span><span>Goal</span><span class="tuclipn">108</span></div></div>' },
-    { t: 'Hotkeys', d: 'Use number keys to record timecodes for kick-off and half-time, and other major events. Hotkeys can be customised in Settings.',
+    { t: 'Hotkeys', d: 'Use number keys to record timecodes for kick-off and half-time, and other major events. Hotkeys can be customised or turned off in Settings.',
       pic: '<div class="tuc tuhk"><span class="tukb go"><kbd>1</kbd>Kick off</span><span class="tukb hit"><kbd>2</kbd>Goal</span><span class="tukb"><kbd>3</kbd>Own goal</span><span class="tukb"><kbd>4</kbd>Red card</span><span class="tukb"><kbd>5</kbd>Penalty conceded</span><span class="tukb stop"><kbd>6</kbd>Half time</span></div>' },
-    { t: 'Lineups', d: 'Drag a sub onto a player on the pitch to make a substitution, or drag two players to swap positions.',
+    { t: 'Lineups', d: 'Drag a sub onto the pitch to log a substitution, or drag two players to swap their positions.',
       pic: '<div class="tuc tulu"><div class="tupitch"><i class="tuhalf"></i><i class="tubox"></i>' +
            '<span class="tup" style="left:50%;top:84%">1</span><span class="tup" style="left:22%;top:64%">2</span><span class="tup" style="left:41%;top:66%">5</span><span class="tup" style="left:59%;top:66%">6</span><span class="tup" style="left:78%;top:64%">3</span>' +
            '<span class="tup" style="left:32%;top:42%">8</span><span class="tup" style="left:68%;top:42%">10</span><span class="tup tuhl" style="left:50%;top:20%">9<em class="tuball"></em></span><span class="tup" style="left:20%;top:24%">7</span><span class="tup tutgt" style="left:80%;top:24%">11<em class="tusub"></em></span></div>' +
            '<svg class="tuarrow" viewBox="0 0 100 50" fill="none"><path d="M92 9 C 66 9, 40 18, 20 34" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/><path d="M21 25 L18 36 L29 37" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tubench"><div class="tubl tudrag"><span class="tup sm">19</span>Schade</div><div class="tubl"><span class="tup sm">14</span>Lewis-Potter</div><div class="tubl"><span class="tup sm">23</span>Yarmoliuk</div></div></div>' },
-    { t: 'Notes and past matches', d: 'Press <b>Esc</b> to open your notepad: each line records the timecode as you start typing. Press <b>Esc</b> again to close the notepad. Finished matches are saved to <b>Past matches</b> on the home screen.',
-      pic: '<div class="tuc tunt"><div class="tuesc"><kbd>Esc</kbd></div><div class="tunotes"><div class="tunr"><span class="tutc f">20:09:12</span><span class="tumin f">18\'</span><span>Defensive line too high, space in behind</span></div><div class="tunr"><span class="tutc f">20:15:40</span><span class="tumin f">24\'</span><span>High press working, three turnovers</span></div><div class="tunr"><span class="tutc f">20:21:03</span><span class="tumin f">30\'</span><span>Check VAR angle for the handball<i class="tucur"></i></span></div></div></div>' }
+    { t: 'Notes', d: 'Press <b>Esc</b> to open your notepad: each line records the timecode as you start typing. Press <b>Esc</b> again to close notepad and return to log screen.',
+      pic: '<div class="tuc tunt"><div class="tuesc"><kbd>Esc</kbd></div><div class="tunotes"><div class="tunr"><span class="tutc f">20:09:12</span><span class="tumin f">18\'</span><span>Defensive line too high, space in behind</span></div><div class="tunr"><span class="tutc f">20:15:40</span><span class="tumin f">24\'</span><span>High press working, three turnovers</span></div><div class="tunr"><span class="tutc f">20:21:03</span><span class="tumin f">30\'</span><span>Check VAR angle for the handball</span></div></div></div>' }
   ];
   var tutI = 0, tutFirst = false;
   function tutOpen() { return !$('tutScrim').hidden; }
