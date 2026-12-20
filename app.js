@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 143;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 144;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1795,10 +1795,17 @@
   function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden || !$('tutScrim').hidden || notesOpen(); }
   function bindGlobal() {
     $('authForm').addEventListener('submit', submitAuth);
-    $('pwEye').addEventListener('click', function () {
-      var p = $('aPass'), show = p.type === 'password';
-      p.type = show ? 'text' : 'password'; this.setAttribute('aria-pressed', String(show)); this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-    });
+    /* press and hold the eye to see the password; letting go hides it again */
+    (function () {
+      var eye = $('pwEye'), p = $('aPass');
+      function set(show) { p.type = show ? 'text' : 'password'; eye.setAttribute('aria-pressed', String(show)); }
+      eye.addEventListener('pointerdown', function (e) { e.preventDefault(); try { eye.setPointerCapture(e.pointerId); } catch (x) {} set(true); });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { eye.addEventListener(t, function () { set(false); }); });
+      eye.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); set(true); } });
+      eye.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') set(false); });
+      eye.addEventListener('blur', function () { set(false); });
+      eye.addEventListener('click', function (e) { e.preventDefault(); });
+    })();
     $('settingsBtn').addEventListener('click', openSettings);
     $('endBtn').addEventListener('click', confirmEnd);
     $('settingsScrim').addEventListener('mousedown', function (e) { if (e.target === $('settingsScrim')) closeSettings(); });
