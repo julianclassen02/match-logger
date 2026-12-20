@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 111;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 112;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -783,7 +783,7 @@
     if (!match()) return;
     var rows = visible();
     box.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Description' }), h('span', { class: 'r', text: 'Clip' }), h('span')));
-    if (!S.events.length) { box.appendChild(h('div', { class: 'blank' }, 'Nothing logged yet', match() ? h('div', { class: 'blank2' }, settings().useHk ? 'When match kicks off, press 1 to activate timecode.' : 'When match kicks off, click Kick off below to activate timecode.', h('br'), h('br'), 'Then start typing a team or player names to start logging events.') : null)); return; }
+    if (!S.events.length) { box.appendChild(h('div', { class: 'blank', text: 'Nothing logged yet' })); return; }
     if (!rows.length) { box.appendChild(h('div', { class: 'blank', text: 'No rows match' })); return; }
     rows.forEach(function (r) {
       if (r.kind === 'marker') { box.appendChild(markerRow(r)); return; }
@@ -1087,6 +1087,20 @@
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel); window.addEventListener('keydown', key, true);
     });
   }
+  /* Lineup screenshots dropped on (or chosen from) a side panel are read and fill the pitch and bench. */
+  function panelShots(m, files) {
+    var list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); }).slice(0, MAX_SHOTS);
+    if (!list.length || !m) return;
+    var shots = list.map(function (f) { return { blob: f, url: URL.createObjectURL(f) }; });
+    var blank = { blankHome: !m.home || m.home === 'Home', blankAway: !m.away || m.away === 'Away' };
+    loadLineups(m, function () { return fetchLineups(shots, m.id); }, blank, function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); });
+  }
+  function wirePanelDrop(box) {
+    if (box._drop) return; box._drop = true;
+    box.addEventListener('dragover', function (e) { if (!match() || !e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') < 0) return; e.preventDefault(); box.classList.add('dropping'); });
+    box.addEventListener('dragleave', function (e) { if (!box.contains(e.relatedTarget)) box.classList.remove('dropping'); });
+    box.addEventListener('drop', function (e) { if (!match()) return; e.preventDefault(); box.classList.remove('dropping'); panelShots(match(), e.dataTransfer.files); });
+  }
   function renderSides() {
     var t = teams(), m = match();
     var counts = L.countBy(S.events, function (r) { return r.kind === 'player' ? r.team + ':' + r.number : null; });
@@ -1094,11 +1108,16 @@
     var redWord = L.norm(eventKeys()[2][1]), reds = {};
     S.events.forEach(function (r) { if (r.kind === 'player' && L.norm(r.what) === redWord && !reds[r.team + ':' + r.number]) reds[r.team + ':' + r.number] = r.min_label && r.min_label !== '-' ? r.min_label : ''; });
     ['home', 'away'].forEach(function (id, ti) {
-      var box = $(id); box.textContent = '';
+      var box = $(id); box.textContent = ''; wirePanelDrop(box);
       if (!m) { box.appendChild(h('div', { class: 'ghost' }, h('span', { class: 'dot t' + ti }), h('span', { text: ti ? 'Away lineup' : 'Home lineup' }))); return; }
       var team = t[ti];
       if (ui.loading[m.id] && !team.players.length) { box.appendChild(h('div', { class: 'ghost loading' }, h('span', { class: 'spin' }), h('span', { text: 'Formatting lineup\u2026' }), h('span', { class: 'gsub', text: 'This should only take a few seconds' }))); return; }
-      if (!team.players.length) { box.appendChild(h('div', { class: 'noline' }, h('button', { class: 'btn sm', text: 'Add lineups in Settings', onclick: openSettings }))); return; }
+      if (!team.players.length) {
+        var fid = 'pf' + ti, pf = h('input', { type: 'file', id: fid, accept: 'image/*', multiple: true, hidden: true });
+        pf.addEventListener('change', function () { panelShots(m, pf.files); pf.value = ''; });
+        box.appendChild(h('label', { class: 'ghost pdz', for: fid }, h('span', { class: 'dz1', text: 'Drop lineup screenshots here' }), h('span', { class: 'dz2', text: 'Or click to upload files' })));
+        box.appendChild(pf); return;
+      }
       var starters = team.players.filter(function (p) { return p.starter; }), bench = team.players.filter(function (p) { return !p.starter; });
       var placed = L.layout(starters), placedSet = placed.map(function (x) { return x.player; });
       var pitch = h('div', { class: 'pitch s' + ti }, h('div', { class: 'mk half' }), h('div', { class: 'mk circle' }), h('div', { class: 'mk box' }), h('div', { class: 'mk six' }));
@@ -1462,24 +1481,6 @@
   function bbcLink() {
     return h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }));
   }
-  function lineupBox(m) {
-    var file = h('input', { type: 'file', id: 'stFile', accept: 'image/*', multiple: true, hidden: true });
-    var zone = h('label', { class: 'dz', for: 'stFile' },
-      h('span', { class: 'dz1', text: 'Click to update lineups' }), h('span', { class: 'dz2', text: 'Or drag screenshots into this window.' }));
-    function take(files) {
-      var list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); }).slice(0, MAX_SHOTS);
-      if (!list.length) return;
-      var shots = list.map(function (f) { return { url: URL.createObjectURL(f) }; });
-      closeSettings();
-      loadLineups(m, function () { return fetchLineups(shots, m.id); }, 'always', function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); });
-    }
-    file.addEventListener('change', function () { take(file.files); file.value = ''; });
-    var win = $('settings');
-    win.ondragover = function (e) { e.preventDefault(); zone.classList.add('over'); };
-    win.ondragleave = function (e) { if (!win.contains(e.relatedTarget)) zone.classList.remove('over'); };
-    win.ondrop = function (e) { e.preventDefault(); zone.classList.remove('over'); take(e.dataTransfer.files); };
-    return h('div', null, zone, file, bbcLink());
-  }
   function renderSettings() {
     var d = $('settings'), st = settings(), m = match(); d.textContent = '';
 
@@ -1489,16 +1490,6 @@
       h('div', { class: 'line' }, h('span', { class: 'mono', style: 'color:var(--muted);font-size:13px', text: S.email }),
         h('button', { class: 'btn sm', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } }))));
 
-    // match
-    if (m) {
-      var et = h('input', { type: 'checkbox', class: 'switch', id: 'cEt' }), pens = h('input', { type: 'checkbox', class: 'switch', id: 'cPens' });
-      et.checked = !!m.has_et; pens.checked = !!m.has_pens;
-      function readChecks() { m.has_et = et.checked; m.has_pens = pens.checked; saveMatch(m); renderAll(); }
-      et.addEventListener('change', readChecks); pens.addEventListener('change', readChecks);
-      d.appendChild(h('div', { class: 'sec smatch' }, h('div', { class: 'shead' }, h('div', { class: 'label', text: 'This match' }),
-        h('div', { class: 'checks cbar' }, h('label', { for: 'cEt' }, et, 'Extra time'), h('label', { for: 'cPens' }, pens, 'Penalties'))),
-        lineupBox(m)));
-    }
     // past matches
     var thm = h('div', { class: 'thm', role: 'group', 'aria-label': 'Appearance' });
     function drawTheme() {
