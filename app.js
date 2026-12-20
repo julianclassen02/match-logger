@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 112;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 113;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -696,11 +696,7 @@
     if (!m) { openNewMatch(); return; }
     var whoText = whoInp.value.trim(), whatText = whatInp.value.trim();
     if (!whoText && !whatText) { whoInp.focus(); return; }
-    var tags = allTags(), what = L.canonicalTag(whatText, tags);
-    if (what && !tags.some(function (t) { return L.norm(t.name) === L.norm(what); })) {
-      var st = settings();
-      setSettings({ customTags: st.customTags.concat([what]), removedTags: st.removedTags.filter(function (n) { return L.norm(n) !== L.norm(what); }) });
-    }
+    var what = whatText;  /* descriptions are kept exactly as typed: no suggestions, nothing learnt */
     var who = resolveWho(whoText), stp = comp.stamp || L.stampAt(m.periods || {}, Date.now(), offset());
     var ev = {
       id: uuid(), match_id: m.id, user_id: S.uid,
@@ -730,7 +726,7 @@
         else if (e.key === 'Enter') { e.preventDefault(); afterWho(); }
       }
     });
-    function showWhat() { whatMenu.set(whatItems(whatInp.value)); }
+    function showWhat() { whatMenu.hide(); }
     whatInp.addEventListener('focus', showWhat);
     whatInp.addEventListener('input', function () { composerChanged(); showWhat(); });
     whatInp.addEventListener('blur', function () { whatMenu.hide(); });
@@ -788,15 +784,12 @@
     rows.forEach(function (r) {
       if (r.kind === 'marker') { box.appendChild(markerRow(r)); return; }
       var whoCell = h('div', { class: 'who' });
-      if (r.kind === 'player') {
-        whoCell.appendChild(h('span', { class: 'dot t' + r.team }));
-        if (r.number != null) whoCell.appendChild(h('span', { class: 'no', text: '#' + r.number }));
-        whoCell.appendChild(h('span', { class: 'nm', text: r.who }));
-      } else if (r.kind === 'team') {
-        whoCell.appendChild(h('span', { class: 'dot t' + r.team }));
-        whoCell.appendChild(h('span', { class: 'nm', text: r.who }));
-        whoCell.appendChild(h('span', { class: 'teamtag', text: 'Team' }));
-      } else whoCell.appendChild(h('span', { class: 'nm', text: r.who }));
+      if (r.team === 0 || r.team === 1) whoCell.appendChild(h('span', { class: 'dot t' + r.team }));
+      whoCell.appendChild(inlineEdit(r.who, 'Name', function (v) {
+        var w = resolveWho(v); r.who = w.who; r.kind = w.kind; r.team = w.team; r.number = w.number;
+        queue('events', 'up', r.id, r); writeCache(); renderAll();
+      }));
+      if (r.kind === 'team') whoCell.appendChild(h('span', { class: 'teamtag', text: 'Team' }));
       var evs = h('input', { class: 'evs' + (r.evs ? ' has' : ''), value: r.evs, placeholder: '', 'aria-label': 'EVS clip number', inputmode: 'numeric', autocomplete: 'off' });
       evs.addEventListener('change', function () {
         r.evs = evs.value.trim(); evs.classList.toggle('has', !!r.evs);
@@ -814,41 +807,23 @@
     ui.flash = null;
   }
   /* Click a logged description to edit it: Enter or clicking away saves, Esc cancels. Typed names are matched to the AP's own list and new ones are learned. */
+  /* Name and description in a logged row: plain text that shows a box on hover and edits in place. Enter or click away saves, Esc undoes. */
+  function inlineEdit(value, label, onSave) {
+    var inp = h('input', { class: 'ined', value: value || '', 'aria-label': label, autocomplete: 'off', spellcheck: 'false', title: 'Click to edit' });
+    var orig = value || '';
+    inp.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+      else if (e.key === 'Escape') { e.preventDefault(); inp.value = orig; inp.blur(); }
+    });
+    inp.addEventListener('blur', function () { var v = inp.value.trim(); if (v !== orig) { orig = v; onSave(v); } else inp.value = orig; });
+    return inp;
+  }
   function descCell(r) {
-    var cell = h('div', { class: 'desc' });
-    function show() {
-      cell.textContent = '';
-      cell.appendChild(toneBtn(r));
-      cell.appendChild(h('button', { class: 'tag' + (r.what ? '' : ' empty'), title: 'Click to edit', 'aria-label': 'Edit description', text: r.what || 'Add description', onclick: edit }));
-    }
-    function edit() {
-      cell.textContent = '';
-      var inp = h('input', { class: 'dedit', value: r.what || '', 'aria-label': 'Description', autocomplete: 'off', spellcheck: 'false' });
-      var done = false;
-      function finish(save) {
-        if (done) return; done = true;
-        var text = inp.value.trim();
-        if (save && text !== (r.what || '')) {
-          var tags = allTags(), what = text ? L.canonicalTag(text, tags) : '';
-          if (what && !tags.some(function (t) { return L.norm(t.name) === L.norm(what); })) {
-            var st = settings();
-            setSettings({ customTags: st.customTags.concat([what]), removedTags: st.removedTags.filter(function (n) { return L.norm(n) !== L.norm(what); }) });
-          }
-          r.what = what; delete r.tone;
-          queue('events', 'up', r.id, r); writeCache(); renderAll();
-          return;
-        }
-        show();
-      }
-      inp.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
-        e.stopPropagation();
-      });
-      inp.addEventListener('blur', function () { finish(true); });
-      cell.appendChild(toneBtn(r)); cell.appendChild(inp); inp.focus(); inp.select();
-    }
-    show();
-    return cell;
+    return h('div', { class: 'desc' }, toneBtn(r), inlineEdit(r.what, 'Description', function (v) {
+      r.what = v; delete r.tone;
+      queue('events', 'up', r.id, r); writeCache(); renderAll();
+    }));
   }
   function evsInput(r) {
     var evs = h('input', { class: 'evs' + (r.evs ? ' has' : ''), value: r.evs, placeholder: '', 'aria-label': 'EVS clip number', inputmode: 'numeric', autocomplete: 'off' });
@@ -872,8 +847,8 @@
   function renderFilters() {
     var box = $('filters'); box.textContent = '';
     var rows = S.events.filter(function (r) { return r.kind !== 'marker'; });
-    box.hidden = !rows.length;
-    if (!rows.length) return;
+    box.hidden = true; ui.teams = []; ui.tones = [];  /* team / positive / negative filters are switched off for now */
+    if (box.hidden || !rows.length) return;
     var t = teams();
     function chip(label, on, count, onclick, cls) {
       return h('button', { class: 'chip' + (cls ? ' ' + cls : ''), 'aria-pressed': String(on), onclick: onclick }, label, h('b', { text: String(count) }));
@@ -1253,7 +1228,7 @@
     if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
     document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
   }
-  function renderAll() { if (notesOpen() && (!match() || match().ended_at)) { $('notes').classList.remove('show'); $('notes').hidden = true; $('app').classList.remove('noting'); } renderHome(); applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
+  function renderAll() { if (notesOpen() && (!match() || match().ended_at)) { $('notes').classList.remove('show'); $('notes').hidden = true; $('app').classList.remove('noting'); $('search').placeholder = 'Search logs\u2026'; $('search').value = ''; } renderHome(); applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
 
 
   /* ================= home screen (no match open) ================= */
@@ -1367,7 +1342,7 @@
   function drawNotes() {
     var box = $('nList'); box.textContent = '';
     nRows.forEach(function (r, i) { box.appendChild(noteRow(r, i)); });
-    tickNotes();
+    tickNotes(); filterNotes();
   }
   function focusNote(i) { var el = $('nList').querySelectorAll('.nline')[i]; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); el.scrollIntoView({ block: 'nearest' }); } }
   function tickNotes() {
@@ -1375,11 +1350,26 @@
     var st = null;
     $('nList').querySelectorAll('.nrow.draft').forEach(function (row) { st = st || liveStamp(); row.children[0].textContent = L.fmtTC(st.tc); row.children[1].textContent = st.min; });
   }
+  /* the header search follows the view: Search logs in the log, Search notes in the notepad */
+  var logQ = '';
+  function swapSearch(toNotes) {
+    var sr = $('search'), box = sr.parentNode;
+    box.classList.remove('swap'); void box.offsetWidth; box.classList.add('swap');
+    if (toNotes) { logQ = sr.value; sr.value = ''; sr.placeholder = 'Search notes\u2026'; }
+    else { sr.value = logQ; sr.placeholder = 'Search logs\u2026'; renderLog(); }
+  }
+  function filterNotes() {
+    var q = L.norm($('search').value);
+    $('nList').querySelectorAll('.nrow').forEach(function (row) {
+      var inp = row.querySelector('.nline');
+      row.hidden = !(!q || row.classList.contains('draft') || L.norm(inp.value).indexOf(q) >= 0);
+    });
+  }
   function openNotes() {
     var m = match(); if (!m || m.ended_at || notesOpen()) return;
     nRows = parseNotes(m.notes);
     nRows.push({ tc: null, min: '', t: '' });
-    var n = $('notes'); n.hidden = false; void n.offsetWidth; n.classList.add('show'); $('app').classList.add('noting');
+    var n = $('notes'); n.hidden = false; void n.offsetWidth; n.classList.add('show'); $('app').classList.add('noting'); swapSearch(true);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     drawNotes();
     setTimeout(function () { focusNote(nRows.length - 1); }, 60);
@@ -1392,7 +1382,7 @@
   function closeNotes() {
     if (!notesOpen()) return;
     clearTimeout(notesT); saveNotes();
-    var n = $('notes'); n.classList.remove('show'); $('app').classList.remove('noting');
+    var n = $('notes'); n.classList.remove('show'); $('app').classList.remove('noting'); swapSearch(false);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     setTimeout(function () { if (!n.classList.contains('show')) n.hidden = true; }, 200);
   }
@@ -1451,7 +1441,6 @@
         }
         var who = h('div', { class: 'who' });
         if (r.team === 0 || r.team === 1) who.appendChild(h('span', { class: 'dot t' + r.team }));
-        if (r.kind === 'player' && r.number != null) who.appendChild(h('span', { class: 'no', text: '#' + r.number }));
         who.appendChild(h('span', { class: 'nm', text: r.who }));
         if (r.kind === 'team') who.appendChild(h('span', { class: 'teamtag', text: 'Team' }));
         body.appendChild(h('div', { class: 'lr' },
@@ -1684,7 +1673,7 @@
     $('exClose').addEventListener('click', closeEx);
     $('exScrim').addEventListener('mousedown', function (e) { if (e.target === $('exScrim')) closeEx(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('exScrim').hidden) { e.preventDefault(); e.stopPropagation(); closeEx(); } }, true);
-    $('search').addEventListener('input', renderLog);
+    $('search').addEventListener('input', function () { if (notesOpen()) filterNotes(); else renderLog(); });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (!$('modalScrim').hidden) { closeModal(); return; }

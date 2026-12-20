@@ -367,6 +367,12 @@ body.dragsub .pp.sbd{opacity:.4}
 .nmcomp .checks label{display:flex;align-items:center;justify-content:center;gap:7px;height:44px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap}
 .nmcomp .checks label:has(input:checked){color:var(--text);border-color:var(--accent);background:var(--accent-bg)}
 .nmx .dz{height:150px}
+.ined{width:100%;min-width:0;height:32px;padding:0 8px;margin-left:-9px;background:none;border:1px solid transparent;border-radius:6px;color:var(--text);font:inherit;font-size:15px;text-overflow:ellipsis}
+.ined:hover{border-color:var(--line)}
+.ined:focus{background:var(--raise);border-color:var(--accent);outline:0}
+.desc .ined{margin-left:0}
+@keyframes sswap{0%{opacity:.25;transform:translateY(3px)}100%{opacity:1;transform:none}}
+.sbox.swap .search{animation:sswap .22s ease-out}
 .ghost .gsub{font-size:12px;color:var(--faint)}
 .spin.sm{width:12px;height:12px;border-width:2px}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:spin .8s linear infinite}
@@ -571,8 +577,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261220142358"></script>
-<script src="logic.js?v=20261220142358"></script>
-<script src="app.js?v=20261220142358"></script>
+<script src="config.js?v=20261220144422"></script>
+<script src="logic.js?v=20261220144422"></script>
+<script src="app.js?v=20261220144422"></script>
 </body>
 </html>
