@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 99;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 100;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -498,7 +498,7 @@
     return !((cur === 'h2' || cur === 'e2') && p[cur].ended);
   }
   function tick() {
-    if (!match()) { tickHome(); }
+    if (!match()) { tickHome(); } else if (notesOpen()) { tickNotes(); }
     var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset()), live = isLive(m);
     /* between sessions: a calm grey hours:minutes; live: the running timecode in yellow */
     $('tcNow').textContent = live ? L.fmtTC(st.tc) : L.fmtTC(st.tc).slice(0, 5);
@@ -1218,7 +1218,7 @@
     if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
     document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
   }
-  function renderAll() { renderHome(); applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
+  function renderAll() { if (notesOpen() && (!match() || match().ended_at)) { $('notes').classList.remove('show'); $('notes').hidden = true; $('app').classList.remove('noting'); } renderHome(); applyColors(); renderTop(); renderStep(); renderFilters(); renderLog(); renderSides(); renderHotbar(); renderStamp(); tick(); }
 
 
   /* ================= home screen (no match open) ================= */
@@ -1257,7 +1257,7 @@
         h('span', { class: 'pdate mono', text: fmtDate(m.created_at) }),
         h('span', { class: 'pmatch' }, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 0)) }), m.home + ' ', h('b', { text: L.scoreText(m.score) }), ' ' + m.away, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 1)) })),
         h('span', { class: 'pcomp', text: m.competition || '' }),
-        m.notes ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : h('span'),
+        hasNotes(m) ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : h('span'),
         h('span', { class: 'peye' }, eyeIcon())));
     });
     wrap.appendChild(box);
@@ -1277,49 +1277,83 @@
     return e;
   }
 
-  /* ================= notes: Space opens a plain notepad for rogue notes, Esc goes back to the log ================= */
-  var notesT;
+  /* ================= notes: Esc opens a notepad for rogue notes, Esc again goes back to the log =================
+     Each line is stamped with the timecode and minute when you start typing it, shown grey on the left like the log. */
+  var notesT, nRows = [], escEmpty = true;
   function notesOpen() { return !$('notes').hidden; }
+  function parseNotes(v) {
+    if (!v) return [];
+    try { var a = JSON.parse(v); if (Array.isArray(a)) return a.filter(function (r) { return r && typeof r.t === 'string'; }); } catch (e) { /* older plain text */ }
+    return String(v).split('\n').filter(function (l) { return l.trim(); }).map(function (l) { return { tc: null, min: '', t: l }; });
+  }
+  function notesText(rows) { var k = rows.filter(function (r) { return r.t.trim(); }); return k.length ? JSON.stringify(k) : ''; }
+  function hasNotes(m) { return parseNotes(m && m.notes).length > 0; }
+  function liveStamp() { var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset()); return { tc: st.tc, min: st.minVal != null ? st.minLabel : (st.period ? st.minLabel : "0'") }; }
+  function noteRow(r, i) {
+    var tc = h('span', { class: 'ntc', text: r.tc != null ? L.fmtTC(r.tc) : '' }), mn = h('span', { class: 'nmin', text: r.min || '' });
+    var inp = h('input', { class: 'nline', value: r.t, spellcheck: 'true', autocomplete: 'off', 'data-i': String(i), placeholder: i === 0 && nRows.length === 1 ? 'Quick notes, ideas, things to come back to\u2026' : '' });
+    var row = h('div', { class: 'nrow' + (r.tc == null && !r.t ? ' draft' : '') }, tc, mn, inp);
+    inp.addEventListener('input', function () {
+      if (r.tc == null && inp.value) { var st = liveStamp(); r.tc = st.tc; r.min = st.min; tc.textContent = L.fmtTC(r.tc); mn.textContent = r.min; row.classList.remove('draft'); }
+      r.t = inp.value; clearTimeout(notesT); notesT = setTimeout(saveNotes, 600);
+    });
+    inp.addEventListener('keydown', function (e) {
+      var k = nRows.indexOf(r);
+      if (e.key === 'Enter') {
+        e.preventDefault(); if (!r.t.trim()) return;
+        var next = nRows[k + 1];
+        if (!next || next.t) { next = { tc: null, min: '', t: '' }; nRows.splice(k + 1, 0, next); drawNotes(); }
+        focusNote(k + 1);
+      } else if (e.key === 'Backspace' && !inp.value && nRows.length > 1) {
+        e.preventDefault(); nRows.splice(k, 1); drawNotes(); focusNote(Math.max(0, k - 1)); saveNotes();
+      } else if (e.key === 'ArrowUp' && k > 0) { e.preventDefault(); focusNote(k - 1); }
+      else if (e.key === 'ArrowDown' && k < nRows.length - 1) { e.preventDefault(); focusNote(k + 1); }
+    });
+    return row;
+  }
+  function drawNotes() {
+    var box = $('nList'); box.textContent = '';
+    nRows.forEach(function (r, i) { box.appendChild(noteRow(r, i)); });
+    tickNotes();
+  }
+  function focusNote(i) { var el = $('nList').querySelectorAll('.nline')[i]; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); el.scrollIntoView({ block: 'nearest' }); } }
+  function tickNotes() {
+    if (!notesOpen()) return;
+    var st = null;
+    $('nList').querySelectorAll('.nrow.draft').forEach(function (row) { st = st || liveStamp(); row.children[0].textContent = L.fmtTC(st.tc); row.children[1].textContent = st.min; });
+  }
   function openNotes() {
     var m = match(); if (!m || m.ended_at || notesOpen()) return;
-    var n = $('notes'), t = $('nText');
-    t.value = m.notes || ''; $('nMatch').textContent = m.home + ' v ' + m.away;
-    n.hidden = false; void n.offsetWidth; n.classList.add('show'); $('app').classList.add('noting');
-    setTimeout(function () { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; }, 60);
+    nRows = parseNotes(m.notes);
+    nRows.push({ tc: null, min: '', t: '' });
+    $('nMatch').textContent = m.home + ' v ' + m.away;
+    var n = $('notes'); n.hidden = false; void n.offsetWidth; n.classList.add('show'); $('app').classList.add('noting');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    drawNotes();
+    setTimeout(function () { focusNote(nRows.length - 1); }, 60);
   }
   function saveNotes() {
     var m = match(); if (!m) return;
-    var v = $('nText').value; if (v === (m.notes || '')) return;
+    var v = notesText(nRows); if (v === (m.notes || '')) return;
     m.notes = v; saveMatch(m);
   }
   function closeNotes() {
     if (!notesOpen()) return;
     clearTimeout(notesT); saveNotes();
     var n = $('notes'); n.classList.remove('show'); $('app').classList.remove('noting');
-    $('nText').blur();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     setTimeout(function () { if (!n.classList.contains('show')) n.hidden = true; }, 200);
   }
   function bindNotes() {
-    var t = $('nText');
-    t.addEventListener('input', function () { clearTimeout(notesT); notesT = setTimeout(saveNotes, 600); });
-    t.addEventListener('keydown', function (e) {
-      if (e.key === 'Tab' && !e.shiftKey) {
-        /* Tab drops in the current timecode and minute, like jotting the time next to a note */
-        e.preventDefault();
-        var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset());
-        var stamp = L.fmtTC(st.tc).slice(0, 8) + (st.minVal != null ? ' ' + st.minLabel : '') + '  ';
-        var a = t.selectionStart, b = t.selectionEnd, before = t.value.slice(0, a);
-        if (before && !/\n$/.test(before)) stamp = '\n' + stamp;
-        t.setRangeText(stamp, a, b, 'end'); t.dispatchEvent(new Event('input'));
-      }
-    });
     $('nClose').addEventListener('click', closeNotes);
     $('notesBtn').addEventListener('click', openNotes);
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && notesOpen() && $('modalScrim').hidden && $('settingsScrim').hidden) { e.preventDefault(); e.stopPropagation(); closeNotes(); }
+      if (e.key !== 'Escape') return;
+      if (notesOpen() && $('modalScrim').hidden && $('settingsScrim').hidden) { e.preventDefault(); e.stopPropagation(); closeNotes(); return; }
+      /* remember whether the log line was empty before Esc clears it: Esc only opens notes from an empty line */
+      escEmpty = !whoInp.value && !whatInp.value && !evsInp.value;
     }, true);
   }
-
   /* ================= modal + drawer ================= */
   function openModal(title, body, footer) {
     var m = $('modal'); m.className = 'modal'; m.textContent = ''; m.style.width = ''; m.style.overflow = ''; m.ondragover = m.ondragleave = m.ondrop = null;
@@ -1350,7 +1384,12 @@
           h('span', { text: rows.length + ' logged' }), h('span', { text: pos + ' positive' }), h('span', { text: neg + ' negative' }),
           h('span', {}, h('i', { class: 'dot t0' }), document.createTextNode(' ' + rows.filter(function (r) { return r.team === 0; }).length)),
           h('span', {}, h('i', { class: 'dot t1' }), document.createTextNode(' ' + rows.filter(function (r) { return r.team === 1; }).length)))));
-      if (x.notes) body.appendChild(h('div', { class: 'sumnotes' }, h('div', { class: 'label', text: 'Notes' }), h('div', { class: 'sumnt', text: x.notes })));
+      var nts = parseNotes(x.notes);
+      if (nts.length) {
+        var nb = h('div', { class: 'sumnotes' }, h('div', { class: 'label', text: 'Notes' }));
+        nts.forEach(function (r) { nb.appendChild(h('div', { class: 'sumnr' }, h('span', { class: 'ntc', text: r.tc != null ? L.fmtTC(r.tc) : '' }), h('span', { class: 'nmin', text: r.min || '' }), h('span', { text: r.t }))); });
+        body.appendChild(nb);
+      }
       if (!events.length) { body.appendChild(h('div', { class: 'blank', text: 'Nothing was logged in this match' })); return; }
       body.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Description' }), h('span', { text: 'Clip' }), h('span')));
       events.forEach(function (r) {
@@ -1668,6 +1707,8 @@
       if (e.key === 'Escape') {
         if (!$('modalScrim').hidden) { closeModal(); return; }
         if (!$('settingsScrim').hidden) { closeSettings(); return; }
+        var et = e.target, inText = et && (et.tagName === 'INPUT' || et.tagName === 'TEXTAREA' || et.tagName === 'SELECT');
+        if (S.uid && match() && !match().ended_at && escEmpty && (!inText || et === whoInp || et === whatInp || et === evsInp)) { e.preventDefault(); openNotes(); return; }
       }
       if (!S.uid || e.metaKey || e.ctrlKey || overlayOpen()) return;
       var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -1683,8 +1724,6 @@
         else if (e.key === '/' && $('homeSearch')) { e.preventDefault(); $('homeSearch').focus(); }
         return;
       }
-      /* Space (outside a text box) opens the notepad */
-      if (e.code === 'Space' && !match().ended_at) { e.preventDefault(); openNotes(); return; }
       /* a letter with no box selected starts typing a name */
       if (e.key.length === 1 && /\p{L}/u.test(e.key)) {
         e.preventDefault(); whoInp.focus(); whoInp.value += e.key; whoInp.dispatchEvent(new Event('input')); return;

@@ -71,8 +71,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 /* header: team heads sit above each lineup; timecode is centred; filter and settings on the right */
 .top{display:grid;grid-template-columns:var(--side) minmax(0,1fr) var(--side);border-bottom:1px solid var(--line);min-width:0}
 .th{display:flex;align-items:center;gap:10px;padding:0 14px;min-width:0}
-.thl{border-right:1px solid var(--line)}
-.thr{border-left:1px solid var(--line);flex-direction:row-reverse;text-align:right}
+.thl{}
+.thr{flex-direction:row-reverse;text-align:right}
 .th .dot{width:10px;height:10px;flex:none}
 .th .nm{flex:1;min-width:0;font:700 24px/1.1 var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .th .sc{font:700 36px/1 var(--mono);flex:none}
@@ -312,18 +312,24 @@ body.dragsub .pp.sbd{opacity:.4}
 .pempty{padding:40px 12px;text-align:center;color:var(--muted);font-size:15px}
 .pempty2{font-size:13px;color:var(--faint);margin-top:6px}
 /* ---- notes ---- */
-.notes{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;background:var(--bg);opacity:0;transform:translateY(18px);transition:opacity .18s ease,transform .2s cubic-bezier(.2,.8,.3,1)}
+.notes{position:absolute;left:0;right:0;top:64px;bottom:0;z-index:40;display:flex;flex-direction:column;background:var(--bg);opacity:0;transform:translateY(18px);transition:opacity .18s ease,transform .2s cubic-bezier(.2,.8,.3,1)}
 .notes.show{opacity:1;transform:none}
 #app{position:relative}
-#app .work,#app .top{transition:opacity .2s ease,transform .2s ease}
-#app.noting .work,#app.noting .top{opacity:0;transform:scale(.985)}
-.nbar{display:flex;align-items:center;gap:16px;height:64px;padding:0 24px;border-bottom:1px solid var(--line)}
-.ntitle{display:flex;align-items:baseline;gap:12px;flex:1;min-width:0}
-.nmatch{font:600 16px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nhint{font-size:12px;color:var(--faint);white-space:nowrap}
-#nText{flex:1;width:100%;max-width:860px;margin:0 auto;padding:28px 24px;border:0;outline:0;resize:none;background:transparent;color:var(--text);font:17px/1.7 var(--sans)}
+#app .work{transition:opacity .2s ease,transform .2s ease}
+#app.noting .work{opacity:0;transform:scale(.985)}
+.nhead{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 calc(var(--side) + 16px);border-bottom:1px solid var(--line)}
+.ntitle{display:flex;align-items:baseline;gap:12px;min-width:0}
+.nmatch{font:600 15px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nlist{flex:1;overflow:auto;padding:10px var(--side) 40px}
+.nrow{display:grid;grid-template-columns:var(--cols);gap:8px;align-items:center;min-height:44px;padding:0 16px}
+.ntc{font:500 15px var(--mono);color:var(--faint)}
+.nmin{font:600 14px var(--mono);color:var(--faint)}
+.nline{grid-column:3/-1;border:0;outline:0;background:transparent;color:var(--text);font:16px/1.5 var(--sans);padding:6px 0;min-width:0}
+.nline::placeholder{color:var(--faint)}
+.tleft{justify-self:start;width:100%;max-width:340px}
+.tleft .search{width:100%}
 .sumnotes{margin:4px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--raise)}
-.sumnt{white-space:pre-wrap;font-size:14px;line-height:1.6;margin-top:6px}
+.sumnr{display:grid;grid-template-columns:96px 44px minmax(0,1fr);gap:8px;font-size:14px;line-height:1.6;margin-top:4px}.sumnr .ntc,.sumnr .nmin{font-size:13px}
 .ghost .gsub{font-size:12px;color:var(--faint)}
 .spin.sm{width:12px;height:12px;border-width:2px}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:spin .8s linear infinite}
@@ -481,20 +487,16 @@ body.dragsub .pp.sbd{opacity:.4}
 <div id="app" hidden>
   <div class="homescr" id="homeScr" hidden></div>
   <div class="notes" id="notes" hidden role="dialog" aria-label="Notes">
-    <div class="nbar">
-      <div class="ntitle"><span class="label">Notes</span><span class="nmatch" id="nMatch"></span></div>
-      <span class="nhint">Tab adds the timecode &middot; Esc back to the log</span>
-      <button class="sx" id="nClose" aria-label="Back to the log" title="Back to the log (Esc)">&times;</button>
-    </div>
-    <textarea id="nText" spellcheck="true" placeholder="Quick notes, ideas, things to come back to&hellip;"></textarea>
+    <div class="nhead"><div class="ntitle"><span class="label">Notes</span><span class="nmatch" id="nMatch"></span></div><button class="sx" id="nClose" aria-label="Back to the log" title="Back to the log (Esc)">&times;</button></div>
+    <div class="nlist" id="nList"></div>
   </div>
   <header class="top">
     <div class="th thl" id="hHome"></div>
     <div class="tmid">
-      <span></span>
+      <div class="tleft"><span class="sbox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="search" id="search" type="search" aria-label="Search logs" placeholder="Search logs…" autocomplete="off"></span></div>
       <div class="clock"><span class="tc idle" id="tcNow">--:--</span><span class="min" id="minNow"></span></div>
       <div class="tright">
-        <span class="sbox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="search" id="search" type="search" aria-label="Search logs" placeholder="Search logs…" autocomplete="off"></span>
+        
         <span class="sync" id="sync" title="Saved"></span>
         <button class="iconbtn" id="notesBtn" aria-label="Notes" title="Notes (Space)" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>
         <button class="iconbtn" id="settingsBtn" aria-label="Settings">
@@ -531,8 +533,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261220114305"></script>
-<script src="logic.js?v=20261220114305"></script>
-<script src="app.js?v=20261220114305"></script>
+<script src="config.js?v=20261220114846"></script>
+<script src="logic.js?v=20261220114846"></script>
+<script src="app.js?v=20261220114846"></script>
 </body>
 </html>
