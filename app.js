@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 147;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 148;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1545,7 +1545,7 @@
     closeSettings();
     var body = h('div', { class: 'sum' }, h('div', { class: 'blank', text: 'Loading\u2026' }));
     openModal(x.home + ' ' + L.scoreText(x.score) + ' ' + x.away, body);
-    var m = $('modal'); m.className = 'modal big'; summaryOpen = true;
+    var m = $('modal'); m.className = 'modal big sumodal'; summaryOpen = true;
     [0, 1].forEach(function (i) { var c = ctColor(teamCt(x, i)); m.style.setProperty(i ? '--away' : '--home', c); m.style.setProperty(i ? '--away-ink' : '--home-ink', inkFor(c)); });
     var xb = m.querySelector('.mh button'); xb.textContent = '\u00d7'; xb.className = 'btn quiet xbtn'; xb.setAttribute('aria-label', 'Close');
     xb.addEventListener('click', function () { summaryOpen = false; });
@@ -1554,12 +1554,9 @@
       var sc = L.scoreOf(events, goalKeys()), rows = events.filter(function (r) { return r.kind !== 'marker'; });
       var pos = rows.filter(function (r) { return toneOfRow(r) === 'pos'; }).length, neg = rows.filter(function (r) { return toneOfRow(r) === 'neg'; }).length;
       m.querySelector('.mh h2').textContent = x.home + ' ' + L.scoreText(sc) + ' ' + x.away;
-      body.appendChild(h('div', { class: 'sumhead' },
-        h('span', { class: 'usub', text: [x.competition, fmtDate(x.created_at), x.ended_at ? 'Finished' : 'Not ended'].filter(Boolean).join(' \u00b7 ') }),
-        h('span', { class: 'sumstats' },
-          h('span', { text: rows.length + ' logged' }),
-          h('span', {}, h('i', { class: 'dot t0' }), document.createTextNode(' ' + rows.filter(function (r) { return r.team === 0; }).length)),
-          h('span', {}, h('i', { class: 'dot t1' }), document.createTextNode(' ' + rows.filter(function (r) { return r.team === 1; }).length)))));
+      var hh = m.querySelector('.mh h2'), meta = m.querySelector('.mh .summeta');
+      if (!meta) { meta = h('span', { class: 'summeta' }); hh.after(meta); }
+      meta.textContent = [x.competition, fmtDate(x.created_at)].filter(Boolean).join(' \u00b7 ');
       var nts = parseNotes(x.notes);
       if (nts.length) {
         var nb = h('div', { class: 'sumnotes' }, h('div', { class: 'label', text: 'Notes' }));
@@ -1590,7 +1587,7 @@
     (async function () {
       try {
         var r = await sb.from('events').select('*').eq('match_id', x.id).order('created_at');
-        if (!r.error && summaryOpen && $('modal').classList.contains('big')) paint(r.data);
+        if (!r.error && summaryOpen && $('modal').classList.contains('sumodal')) paint(r.data);
       } catch (e) { if (!cached.length && summaryOpen) { body.textContent = ''; body.appendChild(h('div', { class: 'blank', text: 'Could not load this match. Check your connection.' })); } }
     })();
   }

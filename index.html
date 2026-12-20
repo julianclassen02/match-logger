@@ -598,6 +598,14 @@ body.dragsub .pp.sbd{opacity:.4}
 .tuesc kbd{display:grid;place-items:center;width:62px;height:50px;border-radius:9px;background:var(--bg);border:1px solid var(--line2);border-bottom-width:3px;font:600 15px var(--mono);color:var(--text)}
 .tunotes{flex:1;display:grid;gap:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 14px}
 .tunr{display:grid;grid-template-columns:64px 30px 1fr;gap:6px;align-items:center;min-height:34px;font-size:13px}.tunr+.tunr{border-top:1px solid var(--rowline)}
+
+/* past match: top panel and column header stay put, only the log scrolls */
+.modal.sumodal{display:flex;flex-direction:column;overflow:hidden!important}
+.sumodal>.mh{flex:none;position:static;padding:14px 22px;justify-content:flex-start;gap:12px}
+.sumodal>.mh .xbtn,.sumodal>.mh button{margin-left:auto}
+.summeta{font-size:13px;color:var(--muted)}
+.sumodal>.sum{flex:1;min-height:0;overflow:auto;padding-bottom:16px}
+.sumodal .sumnotes{margin:14px 22px}
 </style>
 </head>
 <body>
@@ -666,8 +674,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1797799802"></script>
-<script src="logic.js?v=1797799802"></script>
-<script src="app.js?v=1797799802"></script>
+<script src="config.js?v=1797800029"></script>
+<script src="logic.js?v=1797800029"></script>
+<script src="app.js?v=1797800029"></script>
 </body>
 </html>
