@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 115;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 116;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -582,7 +582,7 @@
       m.periods[step.key].endId = addMarker(m, step.label, step.key, true, { tc: tc });
     }
     saveMatch(m); writeCache(); clearComposer(); renderAll(); $('log').scrollTop = 0;
-    toast(step.label + ' at ' + L.fmtTC(tc), 'Undo', undoLast);
+    toast(step.label + ' at ' + tcShort(tc), 'Undo', undoLast);
   }
   function undoLast() {
     var m = match(); if (!m) return;
@@ -643,7 +643,7 @@
     if (!m) return;
     var st = comp.stamp || L.stampAt(m.periods || {}, Date.now(), offset());
     el.classList.toggle('live', !comp.stamp);
-    $('stTc').textContent = L.fmtTC(st.tc);
+    $('stTc').textContent = tcShort(st.tc);
     $('stMin').textContent = st.minLabel && st.minLabel !== '-' ? st.minLabel : '';
   }
   function ensureStamp() {
@@ -797,7 +797,7 @@
       });
       evs.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === 'Escape') evs.blur(); });
       box.appendChild(h('div', { class: 'lr' + (ui.flash === r.id ? ' new' : '') },
-        h('div', { class: 'c-tc' + (r.tc == null ? ' none' : ''), text: L.fmtTC(r.tc) }),
+        h('div', { class: 'c-tc' + (r.tc == null ? ' none' : ''), text: tcShort(r.tc) }),
         h('div', { class: 'c-min', text: r.min_label }),
         whoCell,
         descCell(r),
@@ -808,6 +808,8 @@
   }
   /* Click a logged description to edit it: Enter or clicking away saves, Esc cancels. Typed names are matched to the AP's own list and new ones are learned. */
   /* Name and description in a logged row: plain text that shows a box on hover and edits in place. Enter or click away saves, Esc undoes. */
+  /* logged rows, notes and the preview show hours:minutes:seconds; only the big clocks show frames */
+  function tcShort(tc) { var t = L.fmtTC(tc); return /^\d\d:\d\d:\d\d:\d\d$/.test(t) ? t.slice(0, 8) : t; }
   function goalKeys() { var k = eventKeys(); return { goal: k[0] && k[0][1], own: k[1] && k[1][1] }; }
   function inlineEdit(value, label, onSave) {
     var inp = h('input', { class: 'ined', value: value || '', 'aria-label': label, autocomplete: 'off', spellcheck: 'false', title: 'Click to edit' });
@@ -835,7 +837,7 @@
   function markerRow(r) {
     var isEnd = r.min_label === L.BREAK[r.period] && r.period !== 'p';
     return h('div', { class: 'lr marker' + (isEnd ? ' end' : '') + (ui.flash === r.id ? ' new' : '') },
-      h('div', { class: 'c-tc', text: L.fmtTC(r.tc) }),
+      h('div', { class: 'c-tc', text: tcShort(r.tc) }),
       h('div', { class: 'c-min', text: isEnd ? '' : r.min_label }),
       h('div', { class: 'mlabel', text: r.what }),
       evsInput(r), h('span'));
@@ -1319,11 +1321,11 @@
   function hasNotes(m) { return parseNotes(m && m.notes).length > 0; }
   function liveStamp() { var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset()); return { tc: st.tc, min: st.minVal != null ? st.minLabel : (st.period ? st.minLabel : "0'") }; }
   function noteRow(r, i) {
-    var tc = h('span', { class: 'ntc', text: r.tc != null ? L.fmtTC(r.tc) : '' }), mn = h('span', { class: 'nmin', text: r.min || '' });
+    var tc = h('span', { class: 'ntc', text: r.tc != null ? tcShort(r.tc) : '' }), mn = h('span', { class: 'nmin', text: r.min || '' });
     var inp = h('input', { class: 'nline', value: r.t, spellcheck: 'true', autocomplete: 'off', 'data-i': String(i), placeholder: i === 0 && nRows.length === 1 ? 'Notes\u2026' : '' });
     var row = h('div', { class: 'nrow' + (r.tc == null && !r.t ? ' draft' : '') }, tc, mn, inp);
     inp.addEventListener('input', function () {
-      if (r.tc == null && inp.value) { var st = liveStamp(); r.tc = st.tc; r.min = st.min; tc.textContent = L.fmtTC(r.tc); mn.textContent = r.min; row.classList.remove('draft'); }
+      if (r.tc == null && inp.value) { var st = liveStamp(); r.tc = st.tc; r.min = st.min; tc.textContent = tcShort(r.tc); mn.textContent = r.min; row.classList.remove('draft'); }
       r.t = inp.value; clearTimeout(notesT); notesT = setTimeout(saveNotes, 600);
     });
     inp.addEventListener('keydown', function (e) {
@@ -1349,7 +1351,7 @@
   function tickNotes() {
     if (!notesOpen()) return;
     var st = null;
-    $('nList').querySelectorAll('.nrow.draft').forEach(function (row) { st = st || liveStamp(); row.children[0].textContent = L.fmtTC(st.tc); row.children[1].textContent = st.min; });
+    $('nList').querySelectorAll('.nrow.draft').forEach(function (row) { st = st || liveStamp(); row.children[0].textContent = tcShort(st.tc); row.children[1].textContent = st.min; });
   }
   /* the header search follows the view: Search logs in the log, Search notes in the notepad */
   var logQ = '';
@@ -1429,7 +1431,7 @@
       var nts = parseNotes(x.notes);
       if (nts.length) {
         var nb = h('div', { class: 'sumnotes' }, h('div', { class: 'label', text: 'Notes' }));
-        nts.forEach(function (r) { nb.appendChild(h('div', { class: 'sumnr' }, h('span', { class: 'ntc', text: r.tc != null ? L.fmtTC(r.tc) : '' }), h('span', { class: 'nmin', text: r.min || '' }), h('span', { text: r.t }))); });
+        nts.forEach(function (r) { nb.appendChild(h('div', { class: 'sumnr' }, h('span', { class: 'ntc', text: r.tc != null ? tcShort(r.tc) : '' }), h('span', { class: 'nmin', text: r.min || '' }), h('span', { text: r.t }))); });
         body.appendChild(nb);
       }
       if (!events.length) { body.appendChild(h('div', { class: 'blank', text: 'Nothing was logged in this match' })); return; }
@@ -1437,7 +1439,7 @@
       events.forEach(function (r) {
         if (r.kind === 'marker') {
           var isEnd = r.min_label === L.BREAK[r.period] && r.period !== 'p';
-          body.appendChild(h('div', { class: 'lr marker' + (isEnd ? ' end' : '') }, h('div', { class: 'c-tc', text: L.fmtTC(r.tc) }), h('div', { class: 'c-min', text: isEnd ? '' : r.min_label }), h('div', { class: 'mlabel', text: r.what }), h('span'), h('span')));
+          body.appendChild(h('div', { class: 'lr marker' + (isEnd ? ' end' : '') }, h('div', { class: 'c-tc', text: tcShort(r.tc) }), h('div', { class: 'c-min', text: isEnd ? '' : r.min_label }), h('div', { class: 'mlabel', text: r.what }), h('span'), h('span')));
           return;
         }
         var who = h('div', { class: 'who' });
@@ -1445,7 +1447,7 @@
         who.appendChild(h('span', { class: 'nm', text: r.who }));
         if (r.kind === 'team') who.appendChild(h('span', { class: 'teamtag', text: 'Team' }));
         body.appendChild(h('div', { class: 'lr' },
-          h('div', { class: 'c-tc' + (r.tc == null ? ' none' : ''), text: L.fmtTC(r.tc) }), h('div', { class: 'c-min', text: r.min_label }), who,
+          h('div', { class: 'c-tc' + (r.tc == null ? ' none' : ''), text: tcShort(r.tc) }), h('div', { class: 'c-min', text: r.min_label }), who,
           h('div', { class: 'desc' }, r.what ? h('span', { class: 'sumdesc', text: r.what }) : null),
           h('div', { class: 'roclip', text: r.evs || '' }), h('span')));
       });
