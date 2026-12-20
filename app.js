@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 152;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 153;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -561,8 +561,7 @@
     var m = match(); if (!m || m.ended_at) return;
     /* not kicked off yet: leaving throws the match away instead of saving it to Past matches */
     if (!S.events.some(function (e) { return e.kind === 'marker'; })) {
-      var n = S.events.length;
-      openModal('Exit this match?', n ? h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'The ' + n + (n === 1 ? ' entry' : ' entries') + ' logged so far will be deleted.' })) : h('div', { hidden: true }),
+      openModal('Exit this match?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'All log entries will be deleted.' })),
         [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn danger', text: 'Exit', onclick: function () {
           closeModal(); ui.endArmed = false; clearTimeout(ui.endT);
           var id = m.id; S.matches = S.matches.filter(function (x) { return x.id !== id; }); queue('matches', 'del', id);
