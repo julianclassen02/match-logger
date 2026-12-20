@@ -10,7 +10,7 @@
 <script>try{var t=localStorage.getItem('ml:theme');if(t!=='light'&&t!=='dark')t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';if(t==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
 <style>
 :root{
-  --side:272px;--cols:118px 58px minmax(120px,1fr) minmax(120px,1.2fr) 84px 64px;
+  --side:272px;--cols:88px 54px minmax(120px,1fr) minmax(120px,1.2fr) 84px 64px;
   --bg:#191919;--raise:#212121;--raise2:#2a2a2a;--line:#2d2d2d;--line2:#3b3b3b;
   --text:#ececec;--muted:#9c9c9c;--faint:#626262;
   --accent:#f7ae2b;--accent-fill:#f7ae2b;--accent-ink:#1a1100;--accent-bg:#33280f;
@@ -226,7 +226,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .hkb[disabled]{opacity:.35;cursor:default;border-color:var(--line2);color:var(--muted)}
 .hkb[disabled] kbd{color:var(--faint)}
 .hkb.go[disabled]{background:transparent;font-weight:inherit}.hkb.go[disabled] kbd{background:transparent;border-color:var(--line2)}
-@media (max-width:1180px){:root{--side:232px;--cols:110px 54px minmax(100px,1fr) minmax(100px,1fr) 70px 56px}}
+@media (max-width:1180px){:root{--side:232px;--cols:84px 50px minmax(100px,1fr) minmax(100px,1fr) 70px 56px}}
 @media (max-width:900px){:root{--side:0px}.side,.search,.th{display:none}.top{grid-template-columns:0 minmax(0,1fr) 0}}
 
 /* ---------- overlays ---------- */
@@ -577,8 +577,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261220145733"></script>
-<script src="logic.js?v=20261220145733"></script>
-<script src="app.js?v=20261220145733"></script>
+<script src="config.js?v=20261220152226"></script>
+<script src="logic.js?v=20261220152226"></script>
+<script src="app.js?v=20261220152226"></script>
 </body>
 </html>
