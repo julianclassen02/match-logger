@@ -389,9 +389,9 @@ body.dragsub .pp.sbd{opacity:.4}
 .sumdesc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes sswap{0%{opacity:.25;transform:translateY(3px)}100%{opacity:1;transform:none}}
 .sbox.swap .search{animation:sswap .22s ease-out}
-.balls{position:absolute;right:calc(100% + 1px);top:50%;transform:translateY(-50%);display:flex;flex-direction:row-reverse;gap:0}
+.balls{position:absolute;left:calc(100% - 10px);top:-7px;display:flex;flex-direction:row;gap:0}
 .balls .ball{font-size:12px;line-height:1;font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
-.balls .ball+.ball{margin-right:-3px}
+.balls .ball+.ball{margin-left:-4px}
 .balls .ball.og{filter:sepia(1) saturate(6) hue-rotate(-45deg) brightness(.92)}
 .balls.inl{position:static;transform:none;display:inline-flex;flex-direction:row;margin-right:2px}
 .balls.inl .ball+.ball{margin-right:0;margin-left:-2px}
@@ -602,8 +602,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261220173436"></script>
-<script src="logic.js?v=20261220173436"></script>
-<script src="app.js?v=20261220173436"></script>
+<script src="config.js?v=20261220173659"></script>
+<script src="logic.js?v=20261220173659"></script>
+<script src="app.js?v=20261220173659"></script>
 </body>
 </html>
