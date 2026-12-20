@@ -615,7 +615,7 @@ body.dragsub .pp.sbd{opacity:.4}
 /* settings: one control size everywhere (44px, like the New match pop-up) */
 .drawer .chip,.nmcomp .checks label{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap}
 .drawer .chip:has(input:checked){color:var(--text);border-color:var(--accent);background:var(--accent-bg)}
-.hkgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hkgrid{display:grid;grid-template-columns:1fr;gap:8px}
 .hkrow{display:flex;align-items:center;gap:6px;margin:0;min-width:0}
 .hkrow input{height:44px;font-size:14px;min-width:0;flex:1;padding:0 10px}
 .hkrow kbd{width:34px;height:44px;font-size:14px;border-radius:8px}
@@ -635,8 +635,15 @@ body.dragsub .pp.sbd{opacity:.4}
 #settingsScrim .drawer>.mh{padding:14px 22px;border-radius:11px 11px 0 0}
 #settingsScrim .drawer>.mf{padding:12px 22px;align-items:center}
 #settingsScrim .drawer>.mf .ver{margin-right:auto}
-.setb{flex:1;min-height:0;overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:20px}
-.sgrp{display:grid;gap:10px;align-content:start;min-width:0}
+.setb{flex:1;min-height:0;overflow:auto;padding:18px 22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.scol{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0}
+.sfill{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr) auto}
+.sfill textarea{width:100%;height:100%;min-height:80px;resize:none;border-radius:8px;padding:12px;font:14px/1.5 var(--sans)}
+.sfill .utab{overflow:auto;min-height:0}
+.fbrow{align-items:center;justify-content:flex-end}.fbrow .fbcount{margin-right:auto;font:12px var(--mono);color:var(--faint)}
+.sgrp{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start;min-width:0}
+.drawer .ur{grid-template-columns:minmax(0,1fr) 42px 38px 50px;padding:8px 10px}
+.drawer .srowin .btn{flex:none}
 .srow2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
 .srowin{display:flex;gap:10px}.srowin input{flex:1;min-width:0}
 .snote{font-size:12px;color:var(--faint);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -713,8 +720,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1797805459"></script>
-<script src="logic.js?v=1797805459"></script>
-<script src="app.js?v=1797805459"></script>
+<script src="config.js?v=1797806189"></script>
+<script src="logic.js?v=1797806189"></script>
+<script src="app.js?v=1797806189"></script>
 </body>
 </html>

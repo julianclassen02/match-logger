@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 166;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 167;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1645,7 +1645,7 @@
     var d = $('settings'); d.textContent = '';
     var ver = 'Version ' + (APP_VERSION / 10).toFixed(1) + ' \u00b7 \u00a9 2026 Julian Classen';
     d.appendChild(h('div', { class: 'mh' }, h('h2', { text: 'Settings' }), h('button', { class: 'sx', 'aria-label': 'Close settings', title: 'Close', text: '\u00d7', onclick: closeSettings })));
-    var body = h('div', { class: 'setb' }); d.appendChild(body);
+    var body = h('div', { class: 'setb' }), colL = h('div', { class: 'scol' }), colR = h('div', { class: 'scol' }); body.appendChild(colL); body.appendChild(colR); d.appendChild(body);
     function seg(label, opts, cur, pick) {
       var g = h('div', { class: 'thm', role: 'group', 'aria-label': label });
       function draw(v) { g.textContent = ''; opts.forEach(function (o) { g.appendChild(h('button', { type: 'button', text: o[1], 'aria-pressed': String(v === o[0]), onclick: function () { pick(o[0]); draw(o[0]); } })); }); }
@@ -1669,15 +1669,15 @@
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur(); e.stopPropagation(); });
       hkGrid.appendChild(h('div', { class: 'hkrow' }, h('kbd', { text: n }), inp));
     });
-    body.appendChild(hk);
+    colL.appendChild(hk);
 
     /* Appearance and Usage side by side */
     var thm = h('div', { class: 'sgrp' }, head('Appearance'), seg('Appearance', [['dark', 'Dark'], ['light', 'Light']], effTheme(), function (t) { setSettings({ theme: t }); chooseTheme(t); }));
     var useSec = h('div', { class: 'sgrp' });
-    body.appendChild(h('div', { class: 'srow2' }, thm, useSec));
+    colL.appendChild(thm); colR.appendChild(useSec);
     /* Usage: admins see the API balance and per-user counts; everyone else sees their own monthly allowance.
        The server decides who is an admin, so nothing leaks to other accounts. */
-    var lower = h('div', { class: 'sgrp' }); body.appendChild(lower);
+    var lower = h('div', { class: 'sgrp sfill' }); colR.appendChild(lower);
     function usd(n) { return '$' + Number(n).toFixed(2); }
     function drawUsage(a) {
       useSec.textContent = '';
@@ -1711,10 +1711,10 @@
     var fbDrawn = false;
     function drawFeedback() {
       if (fbDrawn) return; fbDrawn = true; lower.textContent = '';
-      var fb = h('input', { maxlength: '500', placeholder: 'Bugs, new ideas, general feedback', 'aria-label': 'Feedback', autocomplete: 'off' });
-      var send = h('button', { class: 'btn', text: 'Send', disabled: true });
-      fb.addEventListener('input', function () { send.disabled = !fb.value.trim(); });
-      fb.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter' && fb.value.trim()) send.click(); });
+      var fb = h('textarea', { maxlength: '500', placeholder: 'Bugs, new ideas, general feedback', 'aria-label': 'Feedback' });
+      var send = h('button', { class: 'btn', text: 'Send', disabled: true }), cnt = h('span', { class: 'fbcount', text: '0 / 500' });
+      fb.addEventListener('input', function () { send.disabled = !fb.value.trim(); cnt.textContent = fb.value.length + ' / 500'; });
+      fb.addEventListener('keydown', function (e) { e.stopPropagation(); });
       send.addEventListener('click', async function () {
         var text = fb.value.trim().slice(0, 500); if (!text) return;
         send.disabled = true; fb.disabled = true; send.textContent = 'Sending\u2026';
@@ -1725,10 +1725,11 @@
           else ok = true;
         } catch (e) { /* keep the default */ }
         fb.disabled = false; send.textContent = 'Send';
-        if (ok) { fb.value = ''; toast('Feedback sent, thank you'); } else { send.disabled = false; toast(why); }
+        if (ok) { fb.value = ''; cnt.textContent = '0 / 500'; toast('Feedback sent, thank you'); } else { send.disabled = false; toast(why); }
       });
       lower.appendChild(head('Feedback'));
-      lower.appendChild(h('div', { class: 'srowin' }, fb, send));
+      lower.appendChild(fb);
+      lower.appendChild(h('div', { class: 'srowin fbrow' }, cnt, send));
     }
     /* last known figures straight away, then refresh in the background */
     var seen = readUsageCache();
