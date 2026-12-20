@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 113;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 114;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -808,6 +808,7 @@
   }
   /* Click a logged description to edit it: Enter or clicking away saves, Esc cancels. Typed names are matched to the AP's own list and new ones are learned. */
   /* Name and description in a logged row: plain text that shows a box on hover and edits in place. Enter or click away saves, Esc undoes. */
+  function goalKeys() { var k = eventKeys(); return { goal: k[0] && k[0][1], own: k[1] && k[1][1] }; }
   function inlineEdit(value, label, onSave) {
     var inp = h('input', { class: 'ined', value: value || '', 'aria-label': label, autocomplete: 'off', spellcheck: 'false', title: 'Click to edit' });
     var orig = value || '';
@@ -1208,7 +1209,7 @@
   }
   function renderHeads(m) {
     if (ui.editingName) return;
-    var t = teams(), sc = L.scoreOf(S.events);
+    var t = teams(), sc = L.scoreOf(S.events, goalKeys());
     [['hHome', 0], ['hAway', 1]].forEach(function (x) {
       var el = $(x[0]), ti = x[1]; el.textContent = '';
       if (!m) return;
@@ -1223,7 +1224,7 @@
     document.querySelector('.composer').hidden = !m || !!m.ended_at;
     renderHeads(m);
     if (!m) { document.title = 'Match Logger'; return; }
-    var sc = L.scoreOf(S.events), was = m.score || {};
+    var sc = L.scoreOf(S.events, goalKeys()), was = m.score || {};
     /* keep the saved score in step with the log so the match list can show it */
     if (['h', 'a', 'ph', 'pa'].some(function (k) { return (was[k] || 0) !== sc[k]; })) { m.score = sc; saveMatch(m); }
     document.title = m.home + ' ' + L.scoreText(sc) + ' ' + m.away + ' \u00b7 Match Logger';
@@ -1416,7 +1417,7 @@
     xb.addEventListener('click', function () { summaryOpen = false; });
     function paint(events) {
       body.textContent = '';
-      var sc = L.scoreOf(events), rows = events.filter(function (r) { return r.kind !== 'marker'; });
+      var sc = L.scoreOf(events, goalKeys()), rows = events.filter(function (r) { return r.kind !== 'marker'; });
       var pos = rows.filter(function (r) { return toneOfRow(r) === 'pos'; }).length, neg = rows.filter(function (r) { return toneOfRow(r) === 'neg'; }).length;
       m.querySelector('.mh h2').textContent = x.home + ' ' + L.scoreText(sc) + ' ' + x.away;
       body.appendChild(h('div', { class: 'sumhead' },

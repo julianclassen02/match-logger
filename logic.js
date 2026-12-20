@@ -406,18 +406,21 @@
 
   /* Goals per team from the log. A goal counts for the row's team; an own goal for the other team.
      Goals in the shoot-out are kept apart as the penalty score. */
-  function isGoal(text) {
+  function isGoal(text, keys) {
     var n = norm(text).trim();
+    /* the Goal and Own goal hotkey texts always count, whatever they've been renamed to */
+    if (keys && keys.own && n === norm(keys.own).trim()) return 'own';
+    if (keys && keys.goal && n === norm(keys.goal).trim()) return 'goal';
     if (/goal\s*(kick|line|keeper|side|mouth|post)|goalkeeper|no goal|disallowed|ruled out|offside goal/.test(n)) return null;
     if (/\bown goal\b|^og\b/.test(n)) return 'own';
     if (/^(goal|scores?|scored)\b/.test(n) || /\bgoal$/.test(n) && !/\b(near|chance|attempt|shot)\b/.test(n)) return 'goal';
     return null;
   }
-  function scoreOf(events) {
+  function scoreOf(events, keys) {
     var sc = { h: 0, a: 0, ph: 0, pa: 0 };
     (events || []).forEach(function (r) {
       if (r.kind === 'marker' || (r.team !== 0 && r.team !== 1)) return;
-      var g = isGoal(r.what);
+      var g = isGoal(r.what, keys);
       if (!g) return;
       var side = g === 'own' ? 1 - r.team : r.team, pens = r.period === 'p';
       sc[(pens ? 'p' : '') + (side === 0 ? 'h' : 'a')]++;
