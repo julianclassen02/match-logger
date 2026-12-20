@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 159;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 160;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -142,9 +142,15 @@
     outbox.push({ t: table, op: op, id: id, row: row || null });
     saveOutbox(); setSync(); flush();
   }
+  var syncT = null;
   function setSync(offline) {
     var d = $('sync');
-    d.className = 'sync' + (offline ? ' offline' : outbox.length ? ' pending' : '');
+    /* a normal save takes a fraction of a second; only show the amber dot if it is still waiting after 2s */
+    clearTimeout(syncT);
+    if (!offline && outbox.length && !d.classList.contains('pending')) {
+      d.className = 'sync';
+      syncT = setTimeout(function () { if (outbox.length && !d.classList.contains('offline')) d.className = 'sync pending'; }, 2000);
+    } else d.className = 'sync' + (offline ? ' offline' : outbox.length ? ' pending' : '');
     d.title = offline ? 'Offline: saved on this laptop, will upload when back online' : outbox.length ? 'Saving' : 'Saved';
   }
   function retryable(res) {
@@ -1321,7 +1327,7 @@
     hs.appendChild(h('div', { class: 'hbar' },
       h('span', { class: 'hname' }, (S.profile && S.profile.display_name) || '', (readUsageCache() || {}).admin ? h('span', { class: 'hadm', text: ' \u00b7 admin' }) : null),
       h('span', { class: 'hclock', id: 'homeTc' }),
-      h('span', { class: 'hbtns' }, h('button', { class: 'iconbtn', 'aria-label': 'Notes', title: 'Notes (Esc)', onclick: function () { if (notesOpen()) closeNotes(); else openNotes(); } }, noteIcon()), h('button', { class: 'iconbtn', 'aria-label': 'How it works', title: 'How it works', onclick: function () { openTutorial(false); } }, helpIcon()), themeToggle(), h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon()))));
+      h('span', { class: 'hbtns' }, h('button', { class: 'iconbtn', 'aria-label': 'Notes', title: 'Notes (Esc)', onclick: function () { if (notesOpen()) closeNotes(); else openNotes(); } }, noteIcon()), h('button', { class: 'iconbtn', 'aria-label': 'How it works', title: 'How it works', onclick: function () { openTutorial(false); } }, helpIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon()))));
     var wrap = h('div', { class: 'hwrap' });
     wrap.appendChild(h('button', { class: 'newcard', onclick: openNewMatch },
       (function () { var s = h('span', { class: 'ncplus', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 2v16M2 10h16"/></svg>'; return s; })(),
@@ -1551,7 +1557,6 @@
         h('button', { class: 'btn primary', id: 'tutNext', text: last ? 'Get started' : 'Next', onclick: function () { if (last) closeTutorial(); else { tutI++; renderTut(); $('tutNext').focus(); } } }))));
   }
   function bindTutorial() {
-    $('settingsBtn').before(themeToggle());
     $('helpBtn').addEventListener('click', function () { openTutorial(false); });
     $('tutScrim').addEventListener('mousedown', function (e) { if (e.target === $('tutScrim')) closeTutorial(); });
     document.addEventListener('keydown', function (e) {
@@ -1732,8 +1737,9 @@
     fbSec.appendChild(h('div', { class: 'fbfoot' }, h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) + ' · © 2026 Julian Classen' }), fbMsg, fbCount, fbBtn));
     fbSec.hidden = isAdm;
     d.appendChild(fbSec);
-    /* order: Account, (This match), Hotkeys, Usage, Feedback (appearance is the sun/moon pill in the top bar) */
-    [hkSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
+    var thmSec = h('div', { class: 'sec' }, h('div', { class: 'shead' }, h('div', { class: 'label', text: 'Appearance' }), themeToggle()));
+    /* order: Account, Hotkeys, Appearance, Usage, Feedback */
+    [hkSec, thmSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
   }
 
   /* ================= lineup import ================= */
