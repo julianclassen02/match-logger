@@ -299,8 +299,14 @@ body.dragsub .pp.sbd{opacity:.4}
 .hsearch{width:260px;height:36px;padding:0 12px;font-size:14px}
 .plist{display:grid}
 .pmonth{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);padding:18px 12px 6px}
-.prow{display:grid;grid-template-columns:62px minmax(0,1fr) minmax(0,190px) 22px 26px;align-items:center;gap:14px;padding:12px;border-radius:10px;text-align:left;border-bottom:1px solid var(--rowline)}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 30px;align-items:center;gap:4px;border-radius:10px;border-bottom:1px solid var(--rowline);min-height:47px}
 .prow:hover{background:var(--raise)}
+.pmain{display:grid;grid-template-columns:62px minmax(0,1fr) minmax(0,190px) 22px 26px;align-items:center;gap:14px;padding:12px;text-align:left;min-width:0}
+.pdel{width:28px;height:28px;border-radius:6px;color:var(--faint);font-size:18px;line-height:1;opacity:0;transition:opacity .12s}
+.prow:hover .pdel,.pdel:focus-visible{opacity:1}.pdel:hover{color:var(--bad);background:var(--hov)}
+.prow.asking{grid-template-columns:minmax(0,1fr) auto;padding:0 12px;background:var(--raise)}
+.pq{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pqb{display:flex;gap:8px}
 .pdate{font-size:13px;color:var(--muted)}
 .pmatch{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
 .pmatch b{font-weight:600;font-family:var(--mono);margin:0 2px}
@@ -534,8 +540,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261220115223"></script>
-<script src="logic.js?v=20261220115223"></script>
-<script src="app.js?v=20261220115223"></script>
+<script src="config.js?v=20261220135855"></script>
+<script src="logic.js?v=20261220135855"></script>
+<script src="app.js?v=20261220135855"></script>
 </body>
 </html>

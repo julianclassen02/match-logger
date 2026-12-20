@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 102;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 104;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -525,7 +525,7 @@
     m.ended_at = new Date().toISOString(); saveMatch(m); flush();
     var id = m.id;
     switchMatch(null);
-    toast('Logs saved to Past matches', 'Undo', function () { m.ended_at = null; saveMatch(m); switchMatch(id); });
+    toast('Log saved to Past matches', 'Undo', function () { m.ended_at = null; saveMatch(m); switchMatch(id); });
   }
   /* The red x next to Settings: ends the open match at any point, after a confirmation. */
   function confirmEnd() {
@@ -535,7 +535,7 @@
         closeModal(); ui.endArmed = false; clearTimeout(ui.endT);
         m.ended_at = new Date().toISOString(); saveMatch(m); flush();
         var id = m.id; switchMatch(null);
-        toast('Logs saved to Past matches', 'Undo', function () { m.ended_at = null; saveMatch(m); switchMatch(id); });
+        toast('Log saved to Past matches', 'Undo', function () { m.ended_at = null; saveMatch(m); switchMatch(id); });
       } })]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
   }
@@ -1235,8 +1235,7 @@
     var wrap = h('div', { class: 'hwrap' });
     wrap.appendChild(h('button', { class: 'newcard', onclick: openNewMatch },
       h('span', { class: 'ncplus', 'aria-hidden': 'true', text: '+' }),
-      h('span', { class: 'nctext' }, h('span', { class: 'nct', text: 'New match' }), h('span', { class: 'ncs', text: 'Teams, competition and lineup screenshots' })),
-      h('kbd', { text: 'N' })));
+      h('span', { class: 'nctext' }, h('span', { class: 'nct', text: 'New match' }), h('span', { class: 'ncs', text: 'Teams, competition and lineup screenshots' }))));
 
     var all = S.matches.slice().sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
     var q = L.norm(homeQ);
@@ -1253,17 +1252,35 @@
     list.forEach(function (m) {
       var d = new Date(m.created_at), mon = isNaN(d) ? '' : d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
       if (mon !== lastMonth) { box.appendChild(h('div', { class: 'pmonth', text: mon })); lastMonth = mon; }
-      box.appendChild(h('button', { class: 'prow', title: 'View log', onclick: function () { openSummary(m); } },
-        h('span', { class: 'pdate mono', text: fmtDate(m.created_at) }),
-        h('span', { class: 'pmatch' }, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 0)) }), m.home + ' ', h('b', { text: L.scoreText(m.score) }), ' ' + m.away, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 1)) })),
-        h('span', { class: 'pcomp', text: m.competition || '' }),
-        hasNotes(m) ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : h('span'),
-        h('span', { class: 'peye' }, eyeIcon())));
+      var row = h('div', { class: 'prow' });
+      function plain() {
+        row.textContent = ''; row.classList.remove('asking');
+        row.appendChild(h('button', { class: 'pmain', title: 'View log', onclick: function () { openSummary(m); } },
+          h('span', { class: 'pdate mono', text: fmtDate(m.created_at) }),
+          h('span', { class: 'pmatch' }, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 0)) }), m.home + ' ', h('b', { text: L.scoreText(m.score) }), ' ' + m.away, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 1)) })),
+          h('span', { class: 'pcomp', text: m.competition || '' }),
+          hasNotes(m) ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : h('span'),
+          h('span', { class: 'peye' }, eyeIcon())));
+        row.appendChild(h('button', { class: 'pdel', 'aria-label': 'Delete match', title: 'Delete match', text: '\u00d7', onclick: ask }));
+      }
+      function ask() {
+        row.textContent = ''; row.classList.add('asking');
+        row.appendChild(h('span', { class: 'pq', text: 'Delete ' + m.home + ' v ' + m.away + ' and its log?' }));
+        row.appendChild(h('span', { class: 'pqb' }, h('button', { class: 'btn sm quiet', text: 'Cancel', onclick: plain }), h('button', { class: 'btn sm danger', text: 'Delete', onclick: function () { removeMatch(m.id); } })));
+      }
+      plain(); box.appendChild(row);
     });
     wrap.appendChild(box);
     hs.appendChild(wrap);
     if (keepFocus) { var si = $('homeSearch'); if (si) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); } }
     tickHome();
+  }
+  function removeMatch(id) {
+    S.matches = S.matches.filter(function (x) { return x.id !== id; });
+    queue('matches', 'del', id);
+    try { var c = readCache(); if (c.events) { delete c.events[id]; localStorage.setItem(ck(), JSON.stringify(c)); } } catch (e) {}
+    if (S.matchId === id) switchMatch(null); else { writeCache(); renderHome(); }
+    toast('Match deleted');
   }
   function tickHome() { var e = $('homeTc'); if (e) e.textContent = L.fmtTC(L.stampAt({}, Date.now(), 0).tc); }
   function gearIcon() {
@@ -1466,47 +1483,6 @@
         lineupBox(m)));
     }
     // past matches
-    var pastWrap = h('div', { class: 'pm' });
-    function matchText(x) { return x.home + ' ' + L.scoreText(x.score) + ' ' + x.away; }
-    function matchSub(x) { return [x.competition, fmtDate(x.created_at), x.ended_at ? '' : 'In progress'].filter(Boolean).join(' \u00b7 '); }
-    var pmOpen = false;
-    function drawPast() {
-      pastWrap.textContent = '';
-      var cur = S.matches.filter(function (x) { return x.id === S.matchId; })[0];
-      var head = h('button', { class: 'pmhead', 'aria-expanded': String(pmOpen), onclick: function () { pmOpen = !pmOpen; drawPast(); } },
-        h('span', { class: 'pmt', text: cur ? matchText(cur) : 'Select a match' }), h('span', { class: 'pmc', text: pmOpen ? '\u25b4' : '\u25be' }));
-      pastWrap.appendChild(head);
-      if (!pmOpen) return;
-      var list = h('div', { class: 'pmlist' });
-      if (!S.matches.length) list.appendChild(h('div', { class: 'pmempty', text: 'No matches yet' }));
-      S.matches.forEach(function (x) {
-        var row = h('div', { class: 'pmrow' + (x.id === S.matchId ? ' on' : '') });
-        function plain() {
-          row.textContent = '';
-          row.appendChild(h('button', { class: 'pmpick', onclick: function () { openSummary(x); } },
-            h('span', { class: 'pmt', text: matchText(x) }), h('span', { class: 'pmd', text: matchSub(x) })));
-          row.appendChild(h('button', { class: 'pmx', 'aria-label': 'Remove match', text: '\u00d7', onclick: ask }));
-        }
-        function ask() {
-          row.textContent = '';
-          row.appendChild(h('span', { class: 'pmq', text: 'Delete this match and its log?' }));
-          row.appendChild(h('button', { class: 'btn sm danger', text: 'Delete', onclick: function () { removeMatch(x.id); } }));
-          row.appendChild(h('button', { class: 'btn sm quiet', text: 'Cancel', onclick: plain }));
-        }
-        plain(); list.appendChild(row);
-      });
-      pastWrap.appendChild(list);
-    }
-    function removeMatch(id) {
-      S.matches = S.matches.filter(function (x) { return x.id !== id; });
-      queue('matches', 'del', id);
-      try { var c = readCache(); if (c.events) { delete c.events[id]; localStorage.setItem(ck(), JSON.stringify(c)); } } catch (e) {}
-      if (S.matchId === id) { closeSettings(); switchMatch(null); }
-      else { writeCache(); drawPast(); }
-      toast('Match deleted');
-    }
-    drawPast();
-    var pastSec = h('div', { class: 'sec' }, h('div', { class: 'label', text: 'Past matches' }), pastWrap); d.appendChild(pastSec);
     var thm = h('div', { class: 'thm', role: 'group', 'aria-label': 'Appearance' });
     function drawTheme() {
       thm.textContent = '';
@@ -1602,8 +1578,8 @@
     fbSec.appendChild(h('div', { class: 'fbfoot' }, h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }), fbMsg, fbCount, fbBtn));
     fbSec.hidden = isAdm;
     d.appendChild(fbSec);
-    /* order: Account, (This match), Hotkeys, Appearance, Past matches, Usage, Feedback */
-    [hkSec, thmSec, pastSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
+    /* order: Account, (This match), Hotkeys, Appearance, Usage, Feedback (past matches live on the home screen) */
+    [hkSec, thmSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
   }
 
   /* ================= lineup import ================= */
@@ -1717,9 +1693,8 @@
       if (digit && match() && settings().useHk && !e.shiftKey && (e.altKey || !takesDigits)) { e.preventDefault(); runHotkey(digit[1]); return; }
       if (e.altKey || typing) return;
       if (!match()) {
-        /* home screen: N starts a new match, / searches past matches */
-        if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openNewMatch(); }
-        else if (e.key === '/' && $('homeSearch')) { e.preventDefault(); $('homeSearch').focus(); }
+        /* home screen: / searches past matches */
+        if (e.key === '/' && $('homeSearch')) { e.preventDefault(); $('homeSearch').focus(); }
         return;
       }
       /* a letter with no box selected starts typing a name */
