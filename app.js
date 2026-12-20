@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 109;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 110;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -478,9 +478,8 @@
       sw.style.background = ctColor(d.ct[i]);
       var pop = h('div', { class: 'nmpop', hidden: true }, colorSlider(d.ct[i], label, function (t) { d.ct[i] = t; sw.style.background = ctColor(t); }, function (t) { d.ct[i] = t; }));
       sw.addEventListener('click', function (e) { e.stopPropagation(); var open = pop.hidden; document.querySelectorAll('.nmpop').forEach(function (p) { p.hidden = true; }); pop.hidden = !open; });
-      return { sw: sw, box: h('div', { class: 'nmteam' }, inp, pop) };
+      return h('div', { class: 'nmteam' }, sw, inp, pop);
     }
-    var tH = teamBox(hm, 0, 'Home team colour'), tA = teamBox(aw, 1, 'Away team colour');
     var comp = compFields(d, null, null);
     comp.className = 'nmcomp'; comp.removeAttribute('style');
     var links = h('span', { class: 'dzlink' },
@@ -488,14 +487,14 @@
       h('a', { href: '#', text: 'See example screenshot', onclick: function (e) { e.preventDefault(); $('exScrim').hidden = false; $('exClose').focus(); } }));
     var body = h('div', { class: 'nmx' },
       h('div', { class: 'nmrow' }, h('div', { class: 'nmlab', text: 'Teams' }),
-        h('div', { class: 'nmteams' }, tH.sw, tH.box, h('span', { class: 'nmv', text: 'vs' }), tA.box, tA.sw)),
+        h('div', { class: 'nmteams' }, teamBox(hm, 0, 'Home team colour'), h('span', { class: 'nmv', text: 'vs' }), teamBox(aw, 1, 'Away team colour'))),
       h('div', { class: 'nmrow' }, h('div', { class: 'nmlab', text: 'Competition' }), comp),
       h('div', { class: 'nmrow' }, h('div', { class: 'nmlab' }, h('span', { text: 'Lineups' }), links), zone, fileIn));
     var x = h('button', { class: 'sx', 'aria-label': 'Close', title: 'Close', text: '\u00d7', onclick: closeModal });
     openModal('New match', body, [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Enter', onclick: go })]);
     var mh = $('modal').querySelector('.mh'); var oldClose = mh.querySelector('button'); if (oldClose) oldClose.replaceWith(x);
-    $('modal').style.width = 'min(600px,calc(100% - 32px))'; $('modal').style.overflow = 'visible';
-    $('modal').onclick = function (e) { if (!e.target.closest('.nmteam') && !e.target.closest('.nmsw')) document.querySelectorAll('.nmpop').forEach(function (p) { p.hidden = true; }); };
+    $('modal').style.width = 'min(600px,calc(100% - 32px))'; $('modal').style.overflow = 'visible'; $('modal').classList.add('nmmodal');
+    $('modal').onclick = function (e) { if (!e.target.closest('.nmteam')) document.querySelectorAll('.nmpop').forEach(function (p) { p.hidden = true; }); };
     /* the whole window takes dropped screenshots (set after openModal, which clears old handlers) */
     var win = $('modal');
     win.ondragover = function (e) { e.preventDefault(); zone.classList.add('over'); };
