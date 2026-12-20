@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 101;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 102;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1291,7 +1291,7 @@
   function liveStamp() { var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset()); return { tc: st.tc, min: st.minVal != null ? st.minLabel : (st.period ? st.minLabel : "0'") }; }
   function noteRow(r, i) {
     var tc = h('span', { class: 'ntc', text: r.tc != null ? L.fmtTC(r.tc) : '' }), mn = h('span', { class: 'nmin', text: r.min || '' });
-    var inp = h('input', { class: 'nline', value: r.t, spellcheck: 'true', autocomplete: 'off', 'data-i': String(i), placeholder: i === 0 && nRows.length === 1 ? 'Quick notes, ideas, things to come back to\u2026' : '' });
+    var inp = h('input', { class: 'nline', value: r.t, spellcheck: 'true', autocomplete: 'off', 'data-i': String(i), placeholder: i === 0 && nRows.length === 1 ? 'Notes\u2026' : '' });
     var row = h('div', { class: 'nrow' + (r.tc == null && !r.t ? ' draft' : '') }, tc, mn, inp);
     inp.addEventListener('input', function () {
       if (r.tc == null && inp.value) { var st = liveStamp(); r.tc = st.tc; r.min = st.min; tc.textContent = L.fmtTC(r.tc); mn.textContent = r.min; row.classList.remove('draft'); }
@@ -1326,7 +1326,6 @@
     var m = match(); if (!m || m.ended_at || notesOpen()) return;
     nRows = parseNotes(m.notes);
     nRows.push({ tc: null, min: '', t: '' });
-    $('nMatch').textContent = m.home + ' v ' + m.away;
     var n = $('notes'); n.hidden = false; void n.offsetWidth; n.classList.add('show'); $('app').classList.add('noting');
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     drawNotes();
@@ -1345,8 +1344,7 @@
     setTimeout(function () { if (!n.classList.contains('show')) n.hidden = true; }, 200);
   }
   function bindNotes() {
-    $('nClose').addEventListener('click', closeNotes);
-    $('notesBtn').addEventListener('click', openNotes);
+    $('notesBtn').addEventListener('click', function () { if (notesOpen()) closeNotes(); else openNotes(); });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if (notesOpen() && $('modalScrim').hidden && $('settingsScrim').hidden) { e.preventDefault(); e.stopPropagation(); closeNotes(); return; }

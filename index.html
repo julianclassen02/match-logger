@@ -320,7 +320,8 @@ body.dragsub .pp.sbd{opacity:.4}
 .nhead{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 calc(var(--side) + 16px);border-bottom:1px solid var(--line)}
 .ntitle{display:flex;align-items:baseline;gap:12px;min-width:0}
 .nmatch{font:600 15px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nlist{flex:1;overflow:auto;padding:10px var(--side) 40px}
+.nlist{flex:1;overflow:auto;padding:14px var(--side) 40px}
+.nfoot{flex:none;text-align:center;font-size:11px;color:var(--faint);padding:10px 0 14px;letter-spacing:.02em}
 .nrow{display:grid;grid-template-columns:var(--cols);gap:8px;align-items:center;min-height:44px;padding:0 16px}
 .ntc{font:500 15px var(--mono);color:var(--faint)}
 .nmin{font:600 14px var(--mono);color:var(--faint)}
@@ -487,8 +488,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div id="app" hidden>
   <div class="homescr" id="homeScr" hidden></div>
   <div class="notes" id="notes" hidden role="dialog" aria-label="Notes">
-    <div class="nhead"><div class="ntitle"><span class="label">Notes</span><span class="nmatch" id="nMatch"></span></div><button class="sx" id="nClose" aria-label="Back to the log" title="Back to the log (Esc)">&times;</button></div>
     <div class="nlist" id="nList"></div>
+    <div class="nfoot">Esc to exit notes</div>
   </div>
   <header class="top">
     <div class="th thl" id="hHome"></div>
@@ -533,8 +534,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261220115036"></script>
-<script src="logic.js?v=20261220115036"></script>
-<script src="app.js?v=20261220115036"></script>
+<script src="config.js?v=20261220115223"></script>
+<script src="logic.js?v=20261220115223"></script>
+<script src="app.js?v=20261220115223"></script>
 </body>
 </html>
