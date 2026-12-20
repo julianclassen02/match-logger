@@ -342,12 +342,12 @@ body.dragsub .pp.sbd{opacity:.4}
 .nmrow{display:grid;gap:8px}
 .nmlab{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .nmlab .dzlink{margin:0;font-size:12.5px;letter-spacing:0;text-transform:none}
-.nmteams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
+.nmteams{display:grid;grid-template-columns:22px minmax(0,1fr) auto minmax(0,1fr) 22px;align-items:center;gap:10px}
 .nmv{font-size:13px;color:var(--faint)}
 .nmteam{position:relative}
-.nmteam input{width:100%;height:44px;padding:0 12px 0 40px;font-size:16px}
-.nmsw{position:absolute;left:10px;top:50%;width:20px;height:20px;margin-top:-10px;border-radius:50%;box-shadow:0 0 0 2px var(--raise),0 0 0 3px var(--line2);z-index:1}
-.nmsw:hover{box-shadow:0 0 0 2px var(--raise),0 0 0 3px var(--muted)}
+.nmteam input{width:100%;height:44px;padding:0 12px;font-size:16px}
+.nmsw{width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--line2)}
+.nmsw:hover{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--muted)}
 .nmpop{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;padding:12px 10px;background:var(--raise);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 26px #0005}
 .nmcomp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
 .nmcomp .cfield input{width:100%;height:44px;padding:0 12px;font-size:16px}
@@ -355,7 +355,6 @@ body.dragsub .pp.sbd{opacity:.4}
 .nmcomp .checks label{display:flex;align-items:center;gap:7px;height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap}
 .nmcomp .checks label:has(input:checked){color:var(--text);border-color:var(--accent);background:var(--accent-bg)}
 .nmx .dz{height:150px}
-.nmhint{margin-right:auto;font-size:12px;color:var(--faint);max-width:240px;line-height:1.35}
 .ghost .gsub{font-size:12px;color:var(--faint)}
 .spin.sm{width:12px;height:12px;border-width:2px}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:spin .8s linear infinite}
@@ -559,8 +558,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261220140211"></script>
-<script src="logic.js?v=20261220140211"></script>
-<script src="app.js?v=20261220140211"></script>
+<script src="config.js?v=20261220140732"></script>
+<script src="logic.js?v=20261220140732"></script>
+<script src="app.js?v=20261220140732"></script>
 </body>
 </html>
