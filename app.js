@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 149;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 150;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1557,13 +1557,13 @@
       var hh = m.querySelector('.mh h2'), meta = m.querySelector('.mh .summeta');
       if (!meta) { meta = h('span', { class: 'summeta' }); hh.after(meta); }
       meta.textContent = [x.competition, fmtDate(x.created_at)].filter(Boolean).join(' \u00b7 ');
-      var nts = parseNotes(x.notes);
+      /* notes go below the log, so the column headings always sit right under the top panel */
+      var nts = parseNotes(x.notes), nb = null;
       if (nts.length) {
-        var nb = h('div', { class: 'sumnotes' }, h('div', { class: 'label', text: 'Notes' }));
+        nb = h('div', { class: 'sumnotes' }, h('div', { class: 'label', text: 'Notes' }));
         nts.forEach(function (r) { nb.appendChild(h('div', { class: 'sumnr' }, h('span', { class: 'ntc', text: r.tc != null ? tcShort(r.tc) : '' }), h('span', { class: 'nmin', text: r.min || '' }), h('span', { text: r.t }))); });
-        body.appendChild(nb);
       }
-      if (!events.length) { body.appendChild(h('div', { class: 'blank', text: 'Nothing was logged in this match' })); return; }
+      if (!events.length) { body.appendChild(h('div', { class: 'blank', text: 'Nothing was logged in this match' })); if (nb) body.appendChild(nb); return; }
       body.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Description' }), h('span', { text: 'Clip' }), h('span')));
       events.forEach(function (r) {
         if (r.kind === 'marker') {
@@ -1580,6 +1580,7 @@
           h('div', { class: 'desc' }, r.what ? h('span', { class: 'sumdesc', text: r.what }) : null),
           h('div', { class: 'roclip', text: r.evs || '' }), h('span')));
       });
+      if (nb) body.appendChild(nb);
     }
     var c = readCache(), cached = (c.events && c.events[x.id]) || [];
     if (x.id === S.matchId) cached = S.events;
