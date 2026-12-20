@@ -607,14 +607,20 @@ body.dragsub .pp.sbd{opacity:.4}
 .sumodal>.sum{flex:1;min-height:0;overflow:auto;padding-bottom:16px}
 .sumodal .sumnotes{margin:18px 16px 4px}
 
-/* sun / moon theme pill: same height as the icon buttons */
-.thtog{position:relative;flex:none;width:62px;height:34px;border-radius:17px;border:1px solid var(--line2);background:var(--raise);display:flex;align-items:center;justify-content:space-between;padding:0 8px;color:var(--faint)}
-.thtog:hover{border-color:var(--hov)}
-.thtog svg{position:relative;z-index:1;transition:color .2s}
-.thk{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:var(--accent-bg);transform:translateX(28px);transition:transform .22s ease}
-.thtog .thm2{color:var(--accent)}
-.thtog.light .thk{transform:none}
-.thtog.light .ths{color:var(--accent)}.thtog.light .thm2{color:var(--faint)}
+
+
+/* settings: one control size everywhere (44px, like the New match pop-up) */
+.drawer .chip,.nmcomp .checks label{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.drawer .chip:has(input:checked){color:var(--text);border-color:var(--accent);background:var(--accent-bg)}
+.hkgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hkrow{display:flex;align-items:center;gap:6px;margin:0;min-width:0}
+.hkrow input{height:44px;font-size:14px;min-width:0;flex:1;padding:0 10px}
+.hkrow kbd{width:34px;height:44px;font-size:14px;border-radius:8px}
+.drawer .sec .btn.sm{height:44px;padding:0 16px;font-size:14px;border-radius:8px}
+.drawer .thm{border-radius:8px}
+.drawer .thm button{height:44px;font-size:14px}
+.drawer>.sec{gap:10px}
+.drawer .sec input:not([type=checkbox]){height:44px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -683,8 +689,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1797802364"></script>
-<script src="logic.js?v=1797802364"></script>
-<script src="app.js?v=1797802364"></script>
+<script src="config.js?v=1797804011"></script>
+<script src="logic.js?v=1797804011"></script>
+<script src="app.js?v=1797804011"></script>
 </body>
 </html>
