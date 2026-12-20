@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 118;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 119;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -515,7 +515,8 @@
     return !((cur === 'h2' || cur === 'e2') && p[cur].ended);
   }
   function tick() {
-    if (!match()) { tickHome(); } else if (notesOpen()) { tickNotes(); }
+    if (!match()) tickHome();
+    if (notesOpen()) tickNotes();  /* the empty line keeps ticking until you type, in match and general notes */
     var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset()), live = isLive(m);
     /* between sessions: a calm grey hours:minutes; live: the running timecode in yellow */
     $('tcNow').textContent = live ? L.fmtTC(st.tc) : L.fmtTC(st.tc).slice(0, 5);
