@@ -354,7 +354,7 @@ body.dragsub .pp.sbd{opacity:.4}
 .nmin{font:600 14px var(--mono);color:var(--faint)}
 .nline{grid-column:3/-1;border:0;outline:0;background:transparent;color:var(--text);font:16px/1.5 var(--sans);padding:6px 0;min-width:0}
 .nline::placeholder{color:var(--faint)}
-.tleft{justify-self:start;width:220px}
+.tleft{justify-self:start;width:262px;display:flex;align-items:center;gap:4px}
 /* search is just the icon until hovered (or in use), then opens into a box */
 .tleft .sbox{display:inline-block}
 .tleft .search{width:36px;padding-right:0;border-color:transparent;background:transparent;cursor:pointer;transition:width .2s ease,border-color .2s ease,background .2s ease}
@@ -540,6 +540,64 @@ body.dragsub .pp.sbd{opacity:.4}
 .th .nm{background:none;border:0;color:inherit;text-align:inherit;padding:0;cursor:text}
 .th .nm.editable:hover{opacity:.75}
 .th .nmedit{height:40px;padding:0 8px;background:var(--raise);border:1px solid var(--accent);border-radius:6px;outline:0}
+
+/* ---- tutorial ---- */
+.tus{z-index:70}
+.tutw{position:relative;margin:auto;width:min(620px,calc(100% - 32px));background:var(--bg);border:1px solid var(--line2);border-radius:14px;overflow:hidden}
+.tux{position:absolute;top:12px;right:14px;margin:0;z-index:2}
+.tupic{height:250px;display:grid;place-items:center;background:var(--raise);border-bottom:1px solid var(--line);padding:24px;overflow:hidden}
+.tubody{padding:22px 26px 6px}
+.tustep{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.tut{margin:6px 0 8px;font-size:21px;font-weight:600}
+.tutd{margin:0;color:var(--muted);font-size:15px;line-height:1.6;min-height:72px}
+.tutd b{color:var(--text);font-weight:600}
+.tufoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 26px 22px}
+.tuskip.gone{visibility:hidden}.tuskip{justify-self:start;color:var(--muted);font-size:14px}.tuskip:hover{color:var(--text)}
+.tudots{display:flex;gap:7px}
+.tudot{width:7px;height:7px;border-radius:50%;background:var(--line2)}.tudot.on{background:var(--accent-fill);width:20px;border-radius:4px}
+.tunav{justify-self:end;display:flex;gap:8px}
+.tuc{width:100%;font-size:13px;color:var(--text)}
+.tud{display:inline-block;width:14px;height:14px;border-radius:50%;flex:none}.tud.sm{width:9px;height:9px;margin-right:7px;vertical-align:0}
+.tunm{display:grid;grid-template-columns:1fr 30px 1fr;gap:0;align-items:center;max-width:470px}
+.tutm{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);font-size:15px}
+.tuv{text-align:center;color:var(--faint)}
+.tudz{grid-column:1/-1;margin-top:14px;height:108px;border:1.5px dashed var(--line2);border-radius:10px;display:flex;align-items:center;justify-content:center;gap:12px;background:var(--bg)}
+.tushot{width:56px;height:70px;border-radius:6px;background:var(--raise2);border:1px solid var(--line2);padding:8px 7px;display:grid;align-content:start;gap:6px;transform:rotate(-4deg)}.tushot+.tushot{transform:rotate(5deg);margin-left:-26px}
+.tushot i{display:block;height:5px;border-radius:3px;background:var(--line2)}.tushot i:nth-child(2n){width:70%}
+.tudzt{color:var(--muted);font-size:14px;margin-left:8px}
+.tucomp,.turow{display:grid;grid-template-columns:70px 34px 1fr 1fr 46px 50px;gap:7px;align-items:center}
+.tucomp{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.turow{height:36px;border-bottom:1px solid var(--rowline);font-size:13px}
+.tutc{font:500 13px var(--mono);color:var(--accent)}.tutc.f{color:var(--faint)}
+.tumin{font:600 12px var(--mono)}.tumin.f{color:var(--faint)}
+.tuin{height:32px;display:flex;align-items:center;padding:0 9px;border:1px solid var(--line2);border-radius:6px;background:var(--bg);white-space:nowrap;overflow:hidden}
+.tuin:first-of-type{border-color:var(--accent)}
+.tuclip{font-family:var(--mono)}.tuclipn{font:500 12px var(--mono);color:var(--muted)}
+.tulog{height:32px;display:grid;place-items:center;border-radius:6px;background:var(--accent-fill);color:var(--accent-ink);font-weight:600}
+.tucur{display:inline-block;width:1.5px;height:15px;background:var(--text);margin-left:1px;vertical-align:-3px;animation:tublink 1s steps(1) infinite}
+@keyframes tublink{50%{opacity:0}}
+.tuhk{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;max-width:520px}
+.tukb{display:flex;align-items:center;gap:9px;height:40px;padding:0 10px 0 6px;border-radius:8px;background:var(--bg);border:1px solid var(--line2);font-weight:600;font-size:13.5px;white-space:nowrap}
+.tukb kbd{font:700 12px var(--mono);width:24px;height:24px;display:grid;place-items:center;border-radius:5px;background:var(--raise);border:1px solid var(--line2);color:var(--muted)}
+.tukb.go{background:var(--go);border-color:var(--go);color:#05301a}.tukb.go kbd{color:#05301a;background:color-mix(in srgb,#fff 25%,transparent);border-color:color-mix(in srgb,#05301a 35%,transparent)}
+.tukb.hit{border-color:var(--accent);background:var(--accent-bg)}.tukb.hit kbd{color:var(--accent);border-color:var(--accent)}
+.tukb.stop{border-color:#6e5418;color:var(--accent)}.tukb.stop kbd{color:var(--accent)}
+.tulu{position:relative;display:grid;grid-template-columns:146px 170px;column-gap:56px;align-items:start;justify-content:center;width:auto}
+.tupitch{position:relative;width:146px;height:206px;border:1px solid var(--line2);border-radius:6px;background:var(--pitchbg);flex:none}
+.tuhalf{position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--mkline)}.tubox{position:absolute;left:28%;right:28%;bottom:0;height:16%;border:1px solid var(--mkline);border-bottom:0}
+.tup{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#e30613;color:#fff;font:600 10px/22px var(--mono);text-align:center}
+.tup.sm{position:static;margin:0;display:inline-block;width:20px;height:20px;line-height:20px;flex:none}
+.tutgt{box-shadow:0 0 0 2px var(--pitchbg),0 0 0 3.5px var(--accent)}
+.tuball{position:absolute;right:-7px;top:-6px;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--pitchbg),inset 0 0 0 2px #1b1b1d}
+.tusub{position:absolute;right:-6px;bottom:-5px;width:11px;height:11px;border-radius:50%;background:var(--go);box-shadow:0 0 0 1.5px var(--pitchbg)}
+.tubench{position:relative;display:grid;gap:6px;width:170px}
+.tubl{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:7px;font-size:13px;color:var(--muted)}
+.tudrag{background:var(--bg);border:1px solid var(--accent);color:var(--text);box-shadow:0 8px 20px #0004;transform:rotate(-2deg)}
+.tuarrow{position:absolute;left:112px;top:10px;width:100px;height:50px;color:var(--accent);pointer-events:none}
+.tunt{display:flex;align-items:center;gap:22px;max-width:520px}
+.tuesc kbd{display:grid;place-items:center;width:62px;height:50px;border-radius:9px;background:var(--bg);border:1px solid var(--line2);border-bottom-width:3px;font:600 15px var(--mono);color:var(--text)}
+.tunotes{flex:1;display:grid;gap:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 14px}
+.tunr{display:grid;grid-template-columns:64px 30px 1fr;gap:6px;align-items:center;min-height:34px;font-size:13px}.tunr+.tunr{border-top:1px solid var(--rowline)}
 </style>
 </head>
 <body>
@@ -567,12 +625,12 @@ body.dragsub .pp.sbd{opacity:.4}
   <header class="top">
     <div class="th thl" id="hHome"></div>
     <div class="tmid">
-      <div class="tleft"><span class="sbox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="search" id="search" type="search" aria-label="Search logs" placeholder="Search logs…" autocomplete="off"></span></div>
+      <div class="tleft"><button class="iconbtn" id="notesBtn" aria-label="Notes" title="Notes (Esc)" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button><span class="sbox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="search" id="search" type="search" aria-label="Search logs" placeholder="Search logs…" autocomplete="off"></span></div>
       <div class="clock"><span class="tc idle" id="tcNow">--:--</span><span class="min" id="minNow"></span></div>
       <div class="tright">
         
         <span class="sync" id="sync" title="Saved"></span>
-        <button class="iconbtn" id="notesBtn" aria-label="Notes" title="Notes (Space)" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>
+        <button class="iconbtn" id="helpBtn" aria-label="How it works" title="How it works"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.4-2.6 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg></button>
         <button class="iconbtn" id="settingsBtn" aria-label="Settings">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
@@ -602,13 +660,14 @@ body.dragsub .pp.sbd{opacity:.4}
 </div>
 
 <div class="scrim" id="settingsScrim" hidden><div class="drawer" id="settings" role="dialog" aria-label="Settings"></div></div>
+<div class="scrim tus" id="tutScrim" hidden><div class="tutw" id="tut" role="dialog" aria-label="How it works"></div></div>
 <div class="scrim exs" id="exScrim" hidden><div class="modal exm" role="dialog" aria-label="Example screenshots"><div class="mh"><h2>Upload lineups and substitutes</h2><button class="btn sm quiet xbtn" id="exClose" aria-label="Close">&times;</button></div><div class="exb"><img src="examples/lineups-example.jpg" alt="Example of a lineup screenshot"><img src="examples/subs-example.jpg" alt="Example of a substitutes screenshot"></div></div></div>
 <div class="scrim" id="modalScrim" hidden><div class="modal" id="modal" role="dialog"></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1797797428"></script>
-<script src="logic.js?v=1797797428"></script>
-<script src="app.js?v=1797797428"></script>
+<script src="config.js?v=1797799095"></script>
+<script src="logic.js?v=1797799095"></script>
+<script src="app.js?v=1797799095"></script>
 </body>
 </html>

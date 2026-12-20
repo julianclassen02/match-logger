@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 141;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 142;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -95,7 +95,8 @@
       keys: Array.isArray(s.keys) ? s.keys : clone(DEFAULT_SETTINGS.keys),
       customTags: Array.isArray(s.customTags) ? s.customTags : [],
       removedTags: Array.isArray(s.removedTags) ? s.removedTags : [],
-      gnotes: typeof s.gnotes === 'string' ? s.gnotes : ''  /* general notes from the home screen */
+      gnotes: typeof s.gnotes === 'string' ? s.gnotes : '',  /* general notes from the home screen */
+      tut: !!s.tut  /* has seen the tutorial */
     };
   }
   /* No saved choice = follow the device (light or dark). Choosing in Settings pins it. */
@@ -227,6 +228,7 @@
     fetchUsage();
     flush();
     await pull();
+    if (S.uid === session.user.id && !settings().tut && !match()) openTutorial(true);
   }
 
   function pendingIds(table) {
@@ -1298,7 +1300,7 @@
     hs.appendChild(h('div', { class: 'hbar' },
       h('span', { class: 'hname' }, (S.profile && S.profile.display_name) || '', (readUsageCache() || {}).admin ? h('span', { class: 'hadm', text: ' \u00b7 admin' }) : null),
       h('span', { class: 'hclock', id: 'homeTc' }),
-      h('span', { class: 'hbtns' }, h('button', { class: 'iconbtn', 'aria-label': 'Notes', title: 'Notes (Esc)', onclick: function () { if (notesOpen()) closeNotes(); else openNotes(); } }, noteIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon()))));
+      h('span', { class: 'hbtns' }, h('button', { class: 'iconbtn', 'aria-label': 'Notes', title: 'Notes (Esc)', onclick: function () { if (notesOpen()) closeNotes(); else openNotes(); } }, noteIcon()), h('button', { class: 'iconbtn', 'aria-label': 'How it works', title: 'How it works', onclick: function () { openTutorial(false); } }, helpIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon()))));
     var wrap = h('div', { class: 'hwrap' });
     wrap.appendChild(h('button', { class: 'newcard', onclick: openNewMatch },
       (function () { var s = h('span', { class: 'ncplus', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 2v16M2 10h16"/></svg>'; return s; })(),
@@ -1453,10 +1455,79 @@
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       /* an Esc that closes a pop-up, Settings or the example screenshots only does that */
-      escHadOverlay = !$('modalScrim').hidden || !$('settingsScrim').hidden || !$('exScrim').hidden;
+      escHadOverlay = !$('modalScrim').hidden || !$('settingsScrim').hidden || !$('exScrim').hidden || !$('tutScrim').hidden;
       if (notesOpen() && $('modalScrim').hidden && $('settingsScrim').hidden) { e.preventDefault(); e.stopPropagation(); closeNotes(); return; }
       /* remember whether the log line was empty before Esc clears it: Esc only opens notes from an empty line */
       escEmpty = !whoInp.value && !whatInp.value && !evsInp.value;
+    }, true);
+  }
+  /* ================= tutorial ================= */
+  /* Five short pages, each with a small drawing of that part of the app. Opens by itself the first
+     time someone signs in, and again any time from the ? button. */
+  function helpIcon() {
+    var s = h('span', { 'aria-hidden': 'true' });
+    s.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.4-2.6 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg>';
+    return s.firstChild;
+  }
+  var TUT = [
+    { t: 'Start a match', d: 'Press <b>New match</b>, enter team names and drop in the lineup screenshots. The starting XIs and subs are imported in a few seconds.',
+      pic: '<div class="tuc tunm"><div class="tutm"><span class="tud" style="background:#e30613"></span>Brentford</div><span class="tuv">vs</span><div class="tutm"><span class="tud" style="background:#2b2b2b;box-shadow:0 0 0 1.5px #fff inset"></span>Newcastle</div>' +
+           '<div class="tudz"><span class="tushot"><i></i><i></i><i></i><i></i></span><span class="tushot"><i></i><i></i><i></i></span><span class="tudzt">Drop lineup screenshots here</span></div></div>' },
+    { t: 'Log a moment', d: 'Start typing a <b>Name</b> and the timecode is recorded there and then. Add a <b>Description</b> and the EVS <b>Clip</b> number, then press <b>Enter</b> to log entry.',
+      pic: '<div class="tuc"><div class="tucomp"><span class="tutc">20:14:07</span><span class="tumin">23\'</span><span class="tuin">Schade<i class="tucur"></i></span><span class="tuin">Chance</span><span class="tuin tuclip">112</span><span class="tulog">Log</span></div>' +
+           '<div class="turow"><span class="tutc f">20:11:52</span><span class="tumin f">21\'</span><span><span class="tud sm" style="background:#e30613"></span>Igor Thiago</span><span>Shot saved</span><span class="tuclipn">111</span></div>' +
+           '<div class="turow"><span class="tutc f">20:06:31</span><span class="tumin f">15\'</span><span><span class="tud sm" style="background:#2b2b2b;box-shadow:0 0 0 1px #fff inset"></span>Barnes</span><span>Goal</span><span class="tuclipn">108</span></div></div>' },
+    { t: 'Hotkeys', d: 'Use number keys to record timecodes for kick-off and half-time, and other major events. Hotkeys can be customised in Settings.',
+      pic: '<div class="tuc tuhk"><span class="tukb go"><kbd>1</kbd>Kick off</span><span class="tukb hit"><kbd>2</kbd>Goal</span><span class="tukb"><kbd>3</kbd>Own goal</span><span class="tukb"><kbd>4</kbd>Red card</span><span class="tukb"><kbd>5</kbd>Penalty conceded</span><span class="tukb stop"><kbd>6</kbd>Half time</span></div>' },
+    { t: 'Lineups', d: 'Drag a sub onto a player on the pitch to make a substitution, or drag two players to swap positions.',
+      pic: '<div class="tuc tulu"><div class="tupitch"><i class="tuhalf"></i><i class="tubox"></i>' +
+           '<span class="tup" style="left:50%;top:84%">1</span><span class="tup" style="left:22%;top:64%">2</span><span class="tup" style="left:41%;top:66%">5</span><span class="tup" style="left:59%;top:66%">6</span><span class="tup" style="left:78%;top:64%">3</span>' +
+           '<span class="tup" style="left:32%;top:42%">8</span><span class="tup" style="left:68%;top:42%">10</span><span class="tup tuhl" style="left:50%;top:20%">9<em class="tuball"></em></span><span class="tup" style="left:20%;top:24%">7</span><span class="tup tutgt" style="left:80%;top:24%">11<em class="tusub"></em></span></div>' +
+           '<svg class="tuarrow" viewBox="0 0 100 50" fill="none"><path d="M92 9 C 66 9, 40 18, 20 34" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/><path d="M21 25 L18 36 L29 37" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tubench"><div class="tubl tudrag"><span class="tup sm">19</span>Schade</div><div class="tubl"><span class="tup sm">14</span>Lewis-Potter</div><div class="tubl"><span class="tup sm">23</span>Yarmoliuk</div></div></div>' },
+    { t: 'Notes and past matches', d: 'Press <b>Esc</b> to open your notepad: each line records the timecode as you start typing. Press <b>Esc</b> again to close the notepad. Finished matches are saved to <b>Past matches</b> on the home screen.',
+      pic: '<div class="tuc tunt"><div class="tuesc"><kbd>Esc</kbd></div><div class="tunotes"><div class="tunr"><span class="tutc f">20:09:12</span><span class="tumin f">18\'</span><span>Defensive line too high, space in behind</span></div><div class="tunr"><span class="tutc f">20:15:40</span><span class="tumin f">24\'</span><span>High press working, three turnovers</span></div><div class="tunr"><span class="tutc f">20:21:03</span><span class="tumin f">30\'</span><span>Check VAR angle for the handball<i class="tucur"></i></span></div></div></div>' }
+  ];
+  var tutI = 0, tutFirst = false;
+  function tutOpen() { return !$('tutScrim').hidden; }
+  function openTutorial(first) {
+    closeSettings(); if (notesOpen()) closeNotes();
+    tutI = 0; tutFirst = !!first; renderTut(); $('tutScrim').hidden = false;
+    setTimeout(function () { var n = $('tutNext'); if (n) n.focus(); }, 30);
+  }
+  function closeTutorial() {
+    if (!tutOpen()) return;
+    $('tutScrim').hidden = true;
+    if (!settings().tut) setSettings({ tut: true });
+  }
+  function renderTut() {
+    var box = $('tut'), p = TUT[tutI], last = tutI === TUT.length - 1;
+    box.textContent = '';
+    box.appendChild(h('button', { class: 'sx tux', 'aria-label': 'Close', title: 'Close', text: '\u00d7', onclick: closeTutorial }));
+    var pic = h('div', { class: 'tupic' }); pic.innerHTML = p.pic; box.appendChild(pic);
+    var body = h('div', { class: 'tubody' });
+    body.appendChild(h('div', { class: 'tustep', text: (tutI + 1) + ' of ' + TUT.length }));
+    body.appendChild(h('h2', { class: 'tut', text: p.t }));
+    var d = h('p', { class: 'tutd' }); d.innerHTML = p.d; body.appendChild(d);
+    box.appendChild(body);
+    var dots = h('div', { class: 'tudots' });
+    TUT.forEach(function (_, i) { dots.appendChild(h('button', { class: 'tudot' + (i === tutI ? ' on' : ''), 'aria-label': 'Page ' + (i + 1), onclick: function () { tutI = i; renderTut(); } })); });
+    box.appendChild(h('div', { class: 'tufoot' },
+      h('button', { class: 'tuskip' + (last ? ' gone' : ''), text: 'Skip', onclick: closeTutorial, tabindex: last ? '-1' : null }),
+      dots,
+      h('div', { class: 'tunav' },
+        tutI ? h('button', { class: 'btn', text: 'Back', onclick: function () { tutI--; renderTut(); $('tutNext').focus(); } }) : null,
+        h('button', { class: 'btn primary', id: 'tutNext', text: last ? 'Get started' : 'Next', onclick: function () { if (last) closeTutorial(); else { tutI++; renderTut(); $('tutNext').focus(); } } }))));
+  }
+  function bindTutorial() {
+    $('helpBtn').addEventListener('click', function () { openTutorial(false); });
+    $('tutScrim').addEventListener('mousedown', function (e) { if (e.target === $('tutScrim')) closeTutorial(); });
+    document.addEventListener('keydown', function (e) {
+      if (!tutOpen()) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeTutorial(); return; }
+      if (e.key === 'ArrowRight' && tutI < TUT.length - 1) { e.preventDefault(); e.stopPropagation(); tutI++; renderTut(); $('tutNext').focus(); return; }
+      if (e.key === 'ArrowLeft' && tutI > 0) { e.preventDefault(); e.stopPropagation(); tutI--; renderTut(); $('tutNext').focus(); return; }
+      /* keep hotkeys and typing from reaching the log behind it */
+      if (e.key !== 'Tab' && e.key !== 'Enter' && e.key !== ' ') e.stopPropagation();
     }, true);
   }
   /* ================= modal + drawer ================= */
@@ -1721,7 +1792,7 @@
     });
   }
   /* ================= global wiring ================= */
-  function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden || notesOpen(); }
+  function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden || !$('tutScrim').hidden || notesOpen(); }
   function bindGlobal() {
     $('authForm').addEventListener('submit', submitAuth);
     $('pwEye').addEventListener('click', function () {
@@ -1767,7 +1838,7 @@
   }
 
   /* ================= boot ================= */
-  bindComposer(); bindGlobal(); bindNotes(); renderAuth();
+  bindComposer(); bindGlobal(); bindNotes(); bindTutorial(); renderAuth();
   setInterval(tick, 100);
   sb.auth.getSession().then(function (r) { onSession(r.data.session); });
   sb.auth.onAuthStateChange(function (_ev, session) { setTimeout(function () { onSession(session); }, 0); });
