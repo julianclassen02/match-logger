@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 167;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 168;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1674,7 +1674,7 @@
     /* Appearance and Usage side by side */
     var thm = h('div', { class: 'sgrp' }, head('Appearance'), seg('Appearance', [['dark', 'Dark'], ['light', 'Light']], effTheme(), function (t) { setSettings({ theme: t }); chooseTheme(t); }));
     var useSec = h('div', { class: 'sgrp' });
-    colL.appendChild(thm); colR.appendChild(useSec);
+    colR.appendChild(thm); colR.appendChild(useSec);
     /* Usage: admins see the API balance and per-user counts; everyone else sees their own monthly allowance.
        The server decides who is an admin, so nothing leaks to other accounts. */
     var lower = h('div', { class: 'sgrp sfill' }); colR.appendChild(lower);
@@ -1727,9 +1727,8 @@
         fb.disabled = false; send.textContent = 'Send';
         if (ok) { fb.value = ''; cnt.textContent = '0 / 500'; toast('Feedback sent, thank you'); } else { send.disabled = false; toast(why); }
       });
-      lower.appendChild(head('Feedback'));
-      lower.appendChild(fb);
-      lower.appendChild(h('div', { class: 'srowin fbrow' }, cnt, send));
+      lower.appendChild(head('Feedback', ''));
+      lower.appendChild(h('div', { class: 'fbbox' }, fb, h('div', { class: 'fbside' }, cnt, send)));
     }
     /* last known figures straight away, then refresh in the background */
     var seen = readUsageCache();
