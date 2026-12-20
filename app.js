@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 120;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 121;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1254,12 +1254,10 @@
       h('span', { class: 'nctext' }, h('span', { class: 'nct', text: 'New match' }), h('span', { class: 'ncs', text: 'Teams, competition and lineup screenshots' }))));
 
     var all = S.matches.slice().sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
-    var q = L.norm(homeQ);
+    homeQ = ''; var q = '';
     var list = all.filter(function (m) { return !q || L.norm([m.home, m.away, m.competition].join(' ')).indexOf(q) >= 0; });
-    var search = h('input', { id: 'homeSearch', class: 'hsearch', placeholder: 'Search teams or competition', value: homeQ, autocomplete: 'off', spellcheck: 'false' });
-    search.addEventListener('input', function () { homeQ = search.value; renderHome(); });
-    search.addEventListener('keydown', function (e) { if (e.key === 'Escape') { homeQ = ''; search.blur(); renderHome(); } });
-    wrap.appendChild(h('div', { class: 'phead' }, h('div', { class: 'ptitle' }, h('span', { text: 'Past matches' }), all.length ? h('span', { class: 'pcount', text: String(all.length) }) : null), all.length ? search : null));
+    /* the count sits right above the column of view icons */
+    wrap.appendChild(h('div', { class: 'phead' }, h('div', { class: 'phin' }, h('span', { class: 'ptitle', text: 'Past matches' }), all.length ? h('span', { class: 'pcount', text: String(all.length) }) : h('span')), h('span')));
 
     var box = h('div', { class: 'plist' });
     if (!all.length) box.appendChild(h('div', { class: 'pempty' }, h('div', { text: 'No matches yet' }), h('div', { class: 'pempty2', text: 'Matches you log will appear here.' })));
@@ -1706,8 +1704,6 @@
       if (e.altKey || typing) return;
       if (!match()) {
         if (e.key === 'Escape' && !overlayOpen() && !escHadOverlay) { e.preventDefault(); openNotes(); return; }
-        /* home screen: / searches past matches */
-        if (e.key === '/' && $('homeSearch')) { e.preventDefault(); $('homeSearch').focus(); }
         return;
       }
       /* a letter with no box selected starts typing a name */
