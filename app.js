@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 170;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 171;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1410,7 +1410,9 @@
     var inp = h('input', { class: 'nline', value: r.t, spellcheck: 'true', autocomplete: 'off', 'data-i': String(i), placeholder: i === 0 && nRows.length === 1 ? 'Notes\u2026' : '' });
     var row = h('div', { class: 'nrow' + (r.tc == null && !r.t ? ' draft' : '') }, tc, mn, inp);
     inp.addEventListener('input', function () {
-      if (r.tc == null && inp.value) { var st = liveStamp(); r.tc = st.tc; r.min = st.min; tc.textContent = tcShort(r.tc); mn.textContent = r.min; row.classList.remove('draft'); }
+      /* the timecode is caught by the first real character; clear the line again and it goes back to running */
+      if (r.tc == null && inp.value.trim()) { var st = liveStamp(); r.tc = st.tc; r.min = st.min; tc.textContent = tcShort(r.tc); mn.textContent = r.min; row.classList.remove('draft'); }
+      else if (r.tc != null && !inp.value.trim()) { r.tc = null; r.min = ''; row.classList.add('draft'); tickNotes(); }
       r.t = inp.value; clearTimeout(notesT); notesT = setTimeout(saveNotes, 600);
     });
     inp.addEventListener('keydown', function (e) {
