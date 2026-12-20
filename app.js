@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 148;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 149;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -271,7 +271,7 @@
   async function fetchUsage() {
     try {
       var r = await sb.functions.invoke('admin-stats', { body: {} });
-      if (r && !r.error && r.data && r.data.ok) { var was = (readUsageCache() || {}).admin; try { localStorage.setItem(usageKey(), JSON.stringify(r.data)); } catch (e) {} if (was !== r.data.admin && !match()) renderHome(); return r.data; }
+      if (r && !r.error && r.data && r.data.ok) { var was = (readUsageCache() || {}).admin; try { localStorage.setItem(usageKey(), JSON.stringify(r.data)); } catch (e) {} if (was !== r.data.admin) { if (!match()) renderHome(); document.title = tabTitle(); } return r.data; }
     } catch (e) { /* offline */ }
     return null;
   }
@@ -1275,7 +1275,7 @@
       el.appendChild(h('span', { class: 'sc' }, String(goals), (sc.ph || sc.pa) ? h('span', { class: 'pk', text: '(' + pk + ')' }) : null));
     });
   }
-  function tabTitle() { var n = (S.profile && S.profile.display_name || '').trim(); return n ? 'Timecode \u00b7 ' + n : 'Timecode'; }
+  function tabTitle() { var n = (S.profile && S.profile.display_name || '').trim(); if ((readUsageCache() || {}).admin) n = (n.split(' ')[0] || 'Admin') + ' (admin)'; return n ? 'Timecode \u00b7 ' + n : 'Timecode'; }
   function renderTop() {
     var m = match();
     document.querySelector('.composer').hidden = !m || !!m.ended_at;
