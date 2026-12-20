@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 156;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 157;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -989,7 +989,7 @@
   function doSub(ti, off, on) {
     var m = match(); if (!m) return;
     var st = L.stampAt(m.periods || {}, Date.now(), offset());
-    if (!st.period) { toast('Substitutions can be added once the match has kicked off'); return false; }
+    if (!st.period) { toast('Substitutions can be made once the match has kicked off'); return false; }
     var lu = m.lineups[ti], rec = { off: off.number, on: on.number, min: st.minLabel, sw: 1, pos: off.position || '', onpos: on.position || '' };
     swapSquad(lu, off, on);
     on.starter = true; on.position = off.position || ''; off.starter = false; off.position = '';
