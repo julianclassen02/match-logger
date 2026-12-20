@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 119;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 120;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1312,7 +1312,7 @@
 
   /* ================= notes: Esc opens a notepad for rogue notes, Esc again goes back to the log =================
      Each line is stamped with the timecode and minute when you start typing it, shown grey on the left like the log. */
-  var notesT, nRows = [], escEmpty = true;
+  var notesT, nRows = [], escEmpty = true, escHadOverlay = false;
   function notesOpen() { return !$('notes').hidden; }
   function parseNotes(v) {
     if (!v) return [];
@@ -1403,6 +1403,8 @@
     $('notesBtn').addEventListener('click', function () { if (notesOpen()) closeNotes(); else openNotes(); });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
+      /* an Esc that closes a pop-up, Settings or the example screenshots only does that */
+      escHadOverlay = !$('modalScrim').hidden || !$('settingsScrim').hidden || !$('exScrim').hidden;
       if (notesOpen() && $('modalScrim').hidden && $('settingsScrim').hidden) { e.preventDefault(); e.stopPropagation(); closeNotes(); return; }
       /* remember whether the log line was empty before Esc clears it: Esc only opens notes from an empty line */
       escEmpty = !whoInp.value && !whatInp.value && !evsInp.value;
@@ -1692,7 +1694,7 @@
         if (!$('modalScrim').hidden) { closeModal(); return; }
         if (!$('settingsScrim').hidden) { closeSettings(); return; }
         var et = e.target, inText = et && (et.tagName === 'INPUT' || et.tagName === 'TEXTAREA' || et.tagName === 'SELECT');
-        if (S.uid && match() && !match().ended_at && escEmpty && (!inText || et === whoInp || et === whatInp || et === evsInp)) { e.preventDefault(); openNotes(); return; }
+        if (S.uid && !escHadOverlay && match() && !match().ended_at && escEmpty && (!inText || et === whoInp || et === whatInp || et === evsInp)) { e.preventDefault(); openNotes(); return; }
       }
       if (!S.uid || e.metaKey || e.ctrlKey || overlayOpen()) return;
       var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -1703,7 +1705,7 @@
       if (digit && match() && settings().useHk && !e.shiftKey && (e.altKey || !takesDigits)) { e.preventDefault(); runHotkey(digit[1]); return; }
       if (e.altKey || typing) return;
       if (!match()) {
-        if (e.key === 'Escape' && !overlayOpen()) { e.preventDefault(); openNotes(); return; }
+        if (e.key === 'Escape' && !overlayOpen() && !escHadOverlay) { e.preventDefault(); openNotes(); return; }
         /* home screen: / searches past matches */
         if (e.key === '/' && $('homeSearch')) { e.preventDefault(); $('homeSearch').focus(); }
         return;
