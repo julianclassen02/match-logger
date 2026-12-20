@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 158;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 159;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -103,6 +103,7 @@
   function sysTheme() { try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch (e) { return 'dark'; } }
   function effTheme() { var t = S.profile && S.profile.settings && S.profile.settings.theme; return t === 'light' || t === 'dark' ? t : sysTheme(); }
   function applyTheme(t) {
+    setTimeout(function () { if (typeof syncToggles === 'function') syncToggles(); }, 0);
     if (t === 'light') document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme');
   }
   function chooseTheme(t) { try { localStorage.setItem('ml:theme', t); } catch (e) {} applyTheme(t); }
@@ -1320,7 +1321,7 @@
     hs.appendChild(h('div', { class: 'hbar' },
       h('span', { class: 'hname' }, (S.profile && S.profile.display_name) || '', (readUsageCache() || {}).admin ? h('span', { class: 'hadm', text: ' \u00b7 admin' }) : null),
       h('span', { class: 'hclock', id: 'homeTc' }),
-      h('span', { class: 'hbtns' }, h('button', { class: 'iconbtn', 'aria-label': 'Notes', title: 'Notes (Esc)', onclick: function () { if (notesOpen()) closeNotes(); else openNotes(); } }, noteIcon()), h('button', { class: 'iconbtn', 'aria-label': 'How it works', title: 'How it works', onclick: function () { openTutorial(false); } }, helpIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon()))));
+      h('span', { class: 'hbtns' }, h('button', { class: 'iconbtn', 'aria-label': 'Notes', title: 'Notes (Esc)', onclick: function () { if (notesOpen()) closeNotes(); else openNotes(); } }, noteIcon()), h('button', { class: 'iconbtn', 'aria-label': 'How it works', title: 'How it works', onclick: function () { openTutorial(false); } }, helpIcon()), themeToggle(), h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon()))));
     var wrap = h('div', { class: 'hwrap' });
     wrap.appendChild(h('button', { class: 'newcard', onclick: openNewMatch },
       (function () { var s = h('span', { class: 'ncplus', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 2v16M2 10h16"/></svg>'; return s; })(),
@@ -1481,6 +1482,17 @@
       escEmpty = !whoInp.value && !whatInp.value && !evsInp.value;
     }, true);
   }
+  /* ================= sun / moon theme pill ================= */
+  function themeToggle() {
+    var b = h('button', { class: 'thtog', type: 'button' });
+    b.innerHTML = '<span class="thk" aria-hidden="true"></span>' +
+      '<svg class="ths" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>' +
+      '<svg class="thm2" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+    b.addEventListener('click', function () { var t = effTheme() === 'light' ? 'dark' : 'light'; setSettings({ theme: t }); chooseTheme(t); syncToggles(); });
+    syncOne(b); return b;
+  }
+  function syncOne(b) { var l = effTheme() === 'light'; b.classList.toggle('light', l); b.setAttribute('aria-label', l ? 'Switch to dark mode' : 'Switch to light mode'); b.title = l ? 'Dark mode' : 'Light mode'; }
+  function syncToggles() { document.querySelectorAll('.thtog').forEach(syncOne); }
   /* ================= tutorial ================= */
   /* Five short pages, each with a small drawing of that part of the app. Opens by itself the first
      time someone signs in, and again any time from the ? button. */
@@ -1539,6 +1551,7 @@
         h('button', { class: 'btn primary', id: 'tutNext', text: last ? 'Get started' : 'Next', onclick: function () { if (last) closeTutorial(); else { tutI++; renderTut(); $('tutNext').focus(); } } }))));
   }
   function bindTutorial() {
+    $('settingsBtn').before(themeToggle());
     $('helpBtn').addEventListener('click', function () { openTutorial(false); });
     $('tutScrim').addEventListener('mousedown', function (e) { if (e.target === $('tutScrim')) closeTutorial(); });
     document.addEventListener('keydown', function (e) {
@@ -1633,16 +1646,7 @@
         h('button', { class: 'btn sm', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } }))));
 
     // past matches
-    var thm = h('div', { class: 'thm', role: 'group', 'aria-label': 'Appearance' });
-    function drawTheme() {
-      thm.textContent = '';
-      ['dark', 'light'].forEach(function (t) {
-        thm.appendChild(h('button', { text: t === 'dark' ? 'Dark' : 'Light', 'aria-pressed': String(effTheme() === t),
-          onclick: function () { setSettings({ theme: t }); chooseTheme(t); drawTheme(); } }));
-      });
-    }
-    drawTheme();
-    var thmSec = h('div', { class: 'sec' }, h('div', { class: 'shead' }, h('div', { class: 'label', text: 'Appearance' }), thm)); d.appendChild(thmSec);
+
     var useHk = h('input', { type: 'checkbox', class: 'switch', id: 'cUseHk' }); useHk.checked = settings().useHk;
     useHk.addEventListener('change', function () { setSettings({ useHk: useHk.checked }); renderAll(); });
     var curM = match(), hkLocked = !!(curM && !curM.ended_at && curM.periods && L.currentPeriodKey(curM.periods));
@@ -1728,8 +1732,8 @@
     fbSec.appendChild(h('div', { class: 'fbfoot' }, h('span', { class: 'ver', text: 'Version ' + (APP_VERSION / 10).toFixed(1) + ' · © 2026 Julian Classen' }), fbMsg, fbCount, fbBtn));
     fbSec.hidden = isAdm;
     d.appendChild(fbSec);
-    /* order: Account, (This match), Hotkeys, Appearance, Usage, Feedback (past matches live on the home screen) */
-    [hkSec, thmSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
+    /* order: Account, (This match), Hotkeys, Usage, Feedback (appearance is the sun/moon pill in the top bar) */
+    [hkSec, useSec, fbSec].forEach(function (x) { d.appendChild(x); });
   }
 
   /* ================= lineup import ================= */
