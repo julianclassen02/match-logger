@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 171;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 172;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1643,6 +1643,15 @@
   function bbcLink() {
     return h('div', { class: 'dzlink' }, 'Lineups: ', h('a', { href: 'https://www.bbc.co.uk/sport/football/scores-fixtures', target: '_blank', rel: 'noopener noreferrer', text: 'BBC Sport today\u2019s fixtures' }));
   }
+  /* admin only: per-user lineup sessions and cost, opened from Settings */
+  function openUsers(a) {
+    function usd(n) { return '$' + Number(n).toFixed(2); }
+    var t = h('div', { class: 'utab' }, h('div', { class: 'ur uh' }, h('span', { text: 'User' }), h('span', { text: '7 days' }), h('span', { text: 'Total' }), h('span', { text: 'Cost' })));
+    (a.users || []).forEach(function (u) { t.appendChild(h('div', { class: 'ur' }, h('span', { class: 'ue', text: u.email, title: u.email }), h('span', { text: String(u.week) }), h('span', { text: String(u.reads) }), h('span', { text: usd(u.cost) }))); });
+    if (!(a.users || []).length) t.appendChild(h('div', { class: 'ur' }, h('span', { text: 'No lineup sessions yet' })));
+    openModal('User details', h('div', { class: 'mb usersb' }, t));
+    $('modal').classList.add('usersm');
+  }
   function renderSettings() {
     var d = $('settings'); d.textContent = '';
     var ver = 'Version ' + (APP_VERSION / 10).toFixed(1) + ' \u00b7 \u00a9 2026 Julian Classen';
@@ -1686,20 +1695,18 @@
       if (!a.admin) {
         var left = Math.max(0, a.limit - a.used), pc = a.limit ? Math.min(100, Math.round(a.used / a.limit * 100)) : 100;
         useSec.appendChild(head('Usage', 'Resets ' + resetIn(a.resets)));
-        useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: left === 1 ? 'session left this month' : 'sessions left this month' })));
-        useSec.appendChild(h('div', { class: 'ubar' + (left === 0 ? ' full' : '') }, h('i', { style: 'width:' + pc + '%' })));
+        useSec.appendChild(h('div', { class: 'unum' }, h('div', { class: 'ubig' }, h('b', { text: String(left) }), h('span', { text: left === 1 ? 'session left this month' : 'sessions left this month' })),
+          h('div', { class: 'ubar' + (left === 0 ? ' full' : '') }, h('i', { style: 'width:' + pc + '%' }))));
         drawFeedback(); return;
       }
       var full = a.topup_usd || a.balance_usd, pct = full > 0 ? Math.max(0, Math.min(100, Math.round(a.remaining_usd / full * 100))) : 0;
       useSec.appendChild(head('Usage', usd(a.remaining_usd) + ' of ' + usd(full).replace(/\.00$/, '') + ' left'));
-      useSec.appendChild(h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: 'sessions left \u00b7 ' + usd(a.avg_cost_usd) + ' each' })));
-      useSec.appendChild(h('div', { class: 'ubar' }, h('i', { style: 'width:' + pct + '%' })));
+      useSec.appendChild(h('div', { class: 'unum' }, h('div', { class: 'ubig' }, h('b', { text: a.imports_left == null ? '\u2013' : String(a.imports_left) }), h('span', { text: 'sessions left \u00b7 ' + usd(a.avg_cost_usd) + ' each' })),
+        h('div', { class: 'ubar' }, h('i', { style: 'width:' + pct + '%' }))));
       /* admins get the per-user table and balance in place of Feedback */
       lower.textContent = '';
       lower.appendChild(head('Users'));
-      var t = h('div', { class: 'utab' }, h('div', { class: 'ur uh' }, h('span', { text: 'User' }), h('span', { text: '7 days' }), h('span', { text: 'Total' }), h('span', { text: 'Cost' })));
-      (a.users || []).forEach(function (u) { t.appendChild(h('div', { class: 'ur' }, h('span', { class: 'ue', text: u.email }), h('span', { text: String(u.week) }), h('span', { text: String(u.reads) }), h('span', { text: usd(u.cost) }))); });
-      lower.appendChild(t);
+      lower.appendChild(h('button', { class: 'btn', text: 'View user details', onclick: function () { openUsers(a); } }));
       var bal = h('input', { type: 'number', step: '0.01', min: '0', placeholder: 'Balance in $', 'aria-label': 'Balance in dollars' });
       bal.addEventListener('keydown', function (e) { e.stopPropagation(); });
       var setBtn = h('button', { class: 'btn', text: 'Set balance', onclick: async function () {
