@@ -26,12 +26,14 @@ Deno.serve(async (req) => {
     const key = Deno.env.get("STRIPE_SECRET_KEY");
     if (!key) return json({ error: "no_key" }, 500);
 
-    const sh = { Authorization: "Bearer " + key };
+    const sh = { Authorization: "Bearer " + key, "Stripe-Version": "2026-09-30.endive" };
     const pr = await fetch(`https://api.stripe.com/v1/prices?active=true&limit=1&lookup_keys[]=timecode_${n}`, { headers: sh });
     const price = pr.ok ? (await pr.json()).data?.[0]?.id : null;
     if (!price) { console.error("price lookup failed", pr.status); return json({ error: "stripe_error" }, 502); }
     const form = new URLSearchParams({
       mode: "payment",
+      // UK only: cards (with Apple Pay and Google Pay), always charged in pounds
+      "allowed_payment_method_types[0]": "card", "adaptive_pricing[enabled]": "false",
       "line_items[0][price]": price, "line_items[0][quantity]": "1",
       client_reference_id: user.id, customer_email: user.email || "",
       "metadata[app]": "timecode", "metadata[user_id]": user.id, "metadata[sessions]": String(n), "metadata[consent_at]": new Date().toISOString(),
