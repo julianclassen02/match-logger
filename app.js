@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 173;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 174;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -132,7 +132,7 @@
   }
 
   /* ================= outbox: saves survive a dropped connection ================= */
-  var outbox = [], flushing = false, retryT;
+  var outbox = [], flushing = false, retryT, blockedAt = 0;
   function obKey() { return 'ml:' + S.uid + ':outbox'; }
   function loadOutbox() { try { outbox = JSON.parse(localStorage.getItem(obKey())) || []; } catch (e) { outbox = []; } }
   function saveOutbox() { try { localStorage.setItem(obKey(), JSON.stringify(outbox)); } catch (e) { /* ignore */ } }
@@ -168,6 +168,12 @@
           if (o.op === 'del') res = await sb.from(o.t).delete().eq('id', o.id);
           else res = await sb.from(o.t).upsert(o.row);
         } catch (err) { res = { error: err, status: 0 }; }
+        if (res.error && /active_elsewhere|no_sessions/.test(res.error.message || '')) {
+          /* nothing is thrown away: the logs wait on this laptop until the other match is ended or a pack is bought */
+          setSync(true); retryT = setTimeout(flush, 15000);
+          if (!overlayOpen() && Date.now() - blockedAt > 60000) { blockedAt = Date.now(); if (/no_sessions/.test(res.error.message)) openBuy('No sessions left'); else openGuard(flush); }
+          return;
+        }
         if (res.error) {
           if (retryable(res)) { setSync(true); retryT = setTimeout(flush, 4000); return; }
           toast('Could not save a change: ' + res.error.message);
@@ -181,14 +187,30 @@
 
   /* ================= auth ================= */
   var authMode = 'in';
+  /* Off until launch: switches sign-up from access codes to email confirmation and promo codes. */
+  var PAID = !!window.PAID_SIGNUP;
   function renderAuth() {
     var up = authMode === 'up';
-    $('codeRow').hidden = !up; $('nameRow').hidden = !up;
+    $('authForm').hidden = false; $('inbox').hidden = true;
+    $('codeRow').hidden = !up; $('nameRow').hidden = !up; $('authTerms').hidden = !(up && PAID);
+    if (PAID) $('codeLabel').textContent = 'Promo code (optional)';
     $('authGo').textContent = up ? 'Create account' : 'Sign in';
     $('aPass').autocomplete = up ? 'new-password' : 'current-password';
     var sw = $('authSwitch'); sw.textContent = '';
     sw.appendChild(document.createTextNode(up ? 'Have an account? ' : 'New user? '));
     sw.appendChild(h('button', { type: 'button', text: up ? 'Sign in' : 'Create an account', onclick: function () { authMode = up ? 'in' : 'up'; $('authErr').textContent = ''; renderAuth(); } }));
+  }
+  /* After sign-up: the account works once the link in the email is clicked. */
+  function showInbox(email) {
+    $('authForm').hidden = true; $('inbox').hidden = false; $('inboxTo').textContent = email; $('inboxMsg').textContent = '';
+    $('inboxBack').onclick = function () { authMode = 'in'; renderAuth(); $('aPass').value = ''; };
+    var b = $('inboxAgain'); b.disabled = false;
+    b.onclick = async function () {
+      b.disabled = true;
+      var r = await sb.auth.resend({ type: 'signup', email: email, options: { emailRedirectTo: location.origin + location.pathname } });
+      $('inboxMsg').textContent = r.error ? 'Could not send. Try again in a minute.' : 'Sent again';
+      setTimeout(function () { b.disabled = false; }, 60000);
+    };
   }
   async function submitAuth(e) {
     e.preventDefault();
@@ -202,13 +224,18 @@
         if (!first || !last) { err.textContent = 'Enter your first and last name.'; return; }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Invalid email'; return; }
         var code = $('aCode').value.trim().toUpperCase();
-        if (!code) { err.textContent = 'Enter your access code.'; return; }
+        if (!code && !PAID) { err.textContent = 'Enter your access code.'; return; }
         if (pass.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
-        var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: code, display_name: first + ' ' + last }, emailRedirectTo: location.origin + location.pathname } });
-        if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? 'Invalid access code' : /email/i.test(r.error.message) && /valid|format/i.test(r.error.message) ? 'Invalid email' : r.error.message; return; }
+        var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: PAID ? undefined : code, promo_code: PAID ? code : undefined, display_name: first + ' ' + last }, emailRedirectTo: location.origin + location.pathname } });
+        if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? (PAID ? (code ? 'Invalid promo code' : 'Could not create the account. Try again.') : 'Invalid access code') : /email/i.test(r.error.message) && /valid|format/i.test(r.error.message) ? 'Invalid email' : r.error.message; return; }
+        if (PAID && !r.data.session) {
+          if (r.data.user && r.data.user.identities && !r.data.user.identities.length) { err.textContent = 'An account with this email already exists.'; return; }
+          showInbox(email); return;
+        }
         if (!r.data.session) { authMode = 'in'; renderAuth(); err.style.color = 'var(--ok)'; err.textContent = 'Check your email to confirm, then sign in.'; }
       } else {
         var r2 = await sb.auth.signInWithPassword({ email: email, password: pass });
+        if (r2.error && PAID && /not confirmed/i.test(r2.error.message)) { showInbox(email); return; }
         if (r2.error) { err.style.color = ''; err.textContent = r2.error.message === 'Invalid login credentials' ? 'Wrong email or password.' : r2.error.message; }
       }
     } finally { go.disabled = false; }
@@ -231,7 +258,7 @@
     S.matchId = liveMatchId(c.matchId) || ('matchId' in c ? null : ((S.matches.filter(function (m) { return !m.ended_at; })[0] || {}).id || null));
     S.events = (c.events && c.events[S.matchId]) || [];
     renderAll(); $('who').focus();
-    fetchUsage();
+    fetchUsage(); paidReturn();
     flush();
     await pull();
     if (S.uid === session.user.id && !settings().tut && !match()) openTutorial(true);
@@ -407,7 +434,78 @@
     S.matches.unshift(m); saveMatch(m); switchMatch(m.id);
     return m;
   }
+  /* ================= session packs ================= */
+  /* The server sends `credits` only to accounts on paid plans, so everything here stays hidden for everyone else. */
+  var PACKS = [{ n: 50, p: 10.99 }, { n: 100, p: 12.99 }, { n: 250, p: 16.99 }];
+  function credits() { return (readUsageCache() || {}).credits || null; }
+  function openBuy(title) {
+    var pick = 100, opts = h('div', { class: 'packs', role: 'radiogroup', 'aria-label': 'Pack' });
+    PACKS.forEach(function (k) {
+      opts.appendChild(h('label', { class: 'pack' }, h('input', { type: 'radio', name: 'pack', value: String(k.n), checked: k.n === pick, onchange: function () { pick = k.n; } }),
+        h('b', { text: String(k.n) }), h('span', { text: 'sessions' }), h('strong', { text: '\u00a3' + k.p.toFixed(2) }), h('small', { text: Math.round(k.p / k.n * 100) + 'p each' })));
+    });
+    var ok = h('input', { type: 'checkbox', id: 'buyOk' });
+    var go = h('button', { class: 'btn primary', text: 'Continue to payment', disabled: true, onclick: async function () {
+      go.disabled = true; go.textContent = 'Opening\u2026';
+      try {
+        var r = await sb.functions.invoke('create-checkout', { body: { sessions: pick, consent: true } });
+        if (r && !r.error && r.data && /^https:\/\/checkout\.stripe\.com\//.test(r.data.url)) { location.href = r.data.url; return; }
+      } catch (e) { /* fall through */ }
+      go.disabled = !ok.checked; go.textContent = 'Continue to payment'; toast('Could not open the payment page. Try again.');
+    } });
+    ok.addEventListener('change', function () { go.disabled = !ok.checked; });
+    openModal(title || 'Buy sessions', h('div', { class: 'mb buyb' }, opts,
+      h('div', { class: 'buyval', text: 'One-off payment. Sessions are valid for 12 months.' }),
+      h('label', { class: 'buyok', for: 'buyOk' }, ok, h('span', { text: 'Add my sessions straight away. I understand I lose my 14-day right to cancel once I use one.' }))),
+      [h('span', { class: 'buyl' }, h('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }), h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy' })), go]);
+    $('modal').classList.add('buym');
+  }
+  /* Back from Stripe's payment page: the payment is checked straight away rather than waiting for Stripe's own message. */
+  async function paidReturn() {
+    var q = /[?&]paid=(cs_[A-Za-z0-9_]+)/.exec(location.search); if (!q) return;
+    history.replaceState(null, '', location.pathname);
+    var n = 0;
+    for (var i = 0; i < 4 && !n; i++) {
+      if (i) await new Promise(function (r) { setTimeout(r, 2000); });
+      try { var r = await sb.functions.invoke('stripe-webhook', { body: { type: 'checkout.session.completed', data: { object: { id: q[1] } } } }); if (!r.error && r.data && r.data.ok) n = r.data.sessions; } catch (e) { /* try again */ }
+    }
+    toast(n ? n + ' sessions added' : 'Your sessions will appear once the payment is confirmed');
+    fetchUsage(); if (n) flush();
+  }
+  /* One live match per account. A match is on another device if it is live on the server and not one this laptop is holding. */
+  async function otherLive() {
+    try {
+      var r = await sb.from('matches').select('id,ended_at').eq('user_id', S.uid), mine = pendingIds('matches');
+      if (r.error) return false;
+      return r.data.some(function (x) { return !x.ended_at && x.id !== S.matchId && !mine.up[x.id] && !mine.del[x.id]; });
+    } catch (e) { return false; }
+  }
+  function openGuard(after) {
+    var go = h('button', { class: 'btn danger', text: 'End that match', onclick: async function () {
+      go.disabled = true;
+      var ok = false; try { var r = await sb.rpc('end_live_matches'); ok = !r.error; } catch (e) { /* offline */ }
+      if (!ok) { go.disabled = false; toast('Could not end it. Check your connection and try again.'); return; }
+      closeModal(); blockedAt = 0; fetchUsage(); await pull(); after();
+    } });
+    openModal('Account active on another device', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'A match is live there. Ending it saves its logs to Past matches.' })),
+      [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), go]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+  }
+  /* While logging: notice when this match has been ended from another device. */
+  async function checkEnded() {
+    var id = S.matchId; if (!id || !credits() || document.hidden || flushing) return;
+    try {
+      var r = await sb.from('matches').select('id,closed_remote').eq('id', id).maybeSingle();
+      if (r.error || !r.data || !r.data.closed_remote || S.matchId !== id) return;
+      await flush(); S.matches.forEach(function (x) { if (x.id === id) x.ended_at = x.ended_at || new Date().toISOString(); });
+      switchMatch(null); await pull();
+      openModal('Match ended on another device', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'Your logs are in Past matches.' })), [h('button', { class: 'btn primary', text: 'OK', onclick: closeModal })]);
+      $('modal').style.width = 'min(420px,calc(100% - 32px))';
+    } catch (e) { /* offline */ }
+  }
   function openNewMatch() {
+    var cr = credits(); if (cr && cr.left <= 0) { openBuy('No sessions left'); return; }
+    if (cr) otherLive().then(function (o) { if (o) openGuard(openNewMatch); });
     var d = { id: uuid(), competition: '', has_et: false, has_pens: false, ct: DEF_CT.slice(), shots: [], read: { status: 'idle' } };
     var hm = h('input', { id: 'nmHome', placeholder: 'Home team', autocomplete: 'off' });
     var aw = h('input', { id: 'nmAway', placeholder: 'Away team', autocomplete: 'off' });
@@ -416,6 +514,7 @@
       d.home = hm.value.trim(); d.away = aw.value.trim();
       var blank = { blankHome: !d.home, blankAway: !d.away }, rd = d.read, shots = d.shots.slice();
       var m = newMatch(d); closeModal(); $('who').focus();
+      if (credits()) setTimeout(fetchUsage, 3000);
       /* the match opens straight away; lineups fill the side panels when the reader finishes */
       if (!shots.length) return;
       var cleanup = function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); };
@@ -573,7 +672,7 @@
           closeModal(); ui.endArmed = false; clearTimeout(ui.endT);
           var id = m.id; S.matches = S.matches.filter(function (x) { return x.id !== id; }); queue('matches', 'del', id);
           try { var c = readCache(); if (c.events) { delete c.events[id]; localStorage.setItem(ck(), JSON.stringify(c)); } } catch (e) {}
-          switchMatch(null); flush(); toast('Match not saved');
+          switchMatch(null); flush().then(function () { if (credits()) fetchUsage(); }); toast('Match not saved');
         } })]);
       $('modal').style.width = 'min(420px,calc(100% - 32px))';
       return;
@@ -1692,6 +1791,13 @@
     function usd(n) { return '$' + Number(n).toFixed(2); }
     function drawUsage(a) {
       useSec.textContent = '';
+      if (!a.admin && a.credits) {
+        var n = a.credits.left, ex = a.credits.expires;
+        useSec.appendChild(head('Sessions', ex && n ? 'Next expiry ' + new Date(ex).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''));
+        useSec.appendChild(h('div', { class: 'crow' }, h('div', { class: 'ubig' }, h('b', { text: String(n) }), h('span', { text: n === 1 ? 'session left' : 'sessions left' })),
+          h('button', { class: 'btn buybtn', text: 'Buy sessions', onclick: function () { openBuy(); } })));
+        drawFeedback(); return;
+      }
       if (!a.admin) {
         var left = Math.max(0, a.limit - a.used), pc = a.limit ? Math.min(100, Math.round(a.used / a.limit * 100)) : 100;
         useSec.appendChild(head('Usage', 'Resets ' + resetIn(a.resets)));
@@ -1778,7 +1884,7 @@
   function resetIn(iso) { var n = daysToReset(iso); return 'in ' + n + ' day' + (n === 1 ? '' : 's'); }
   function readErrorText(e) {
     var c = e && e.message;
-    return c === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : c === 'rate_limited' ? 'Busy, try again in a moment' : c === 'monthly_limit' ? 'Monthly session limit reached. Limit resets ' + resetIn() + '.' : 'Could not read that screenshot';
+    return c === 'no_key' ? 'Screenshot reading needs the Anthropic key in Supabase' : c === 'rate_limited' ? 'Busy, try again in a moment' : c === 'no_sessions' ? 'No sessions left' : c === 'monthly_limit' ? 'Monthly session limit reached. Limit resets ' + resetIn() + '.' : 'Could not read that screenshot';
   }
   /* Puts read lineups on a match. Only teams that actually came back with players are replaced; the other side is left alone.
      A single team goes to the side whose name matches, otherwise to its own position (first = home). */
@@ -1880,6 +1986,8 @@
   /* ================= boot ================= */
   bindComposer(); bindGlobal(); bindNotes(); bindTutorial(); renderAuth();
   setInterval(tick, 100);
+  setInterval(checkEnded, 20000);
+  document.addEventListener('visibilitychange', checkEnded);
   sb.auth.getSession().then(function (r) { onSession(r.data.session); });
   sb.auth.onAuthStateChange(function (_ev, session) { setTimeout(function () { onSession(session); }, 0); });
 })();

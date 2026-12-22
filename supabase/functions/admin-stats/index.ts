@@ -28,7 +28,10 @@ Deno.serve(async (req) => {
     if (!isAdmin) {
       const mine: { session_id: string }[] = await (await fetch(`${SB}/rest/v1/lineup_reads?select=session_id&user_id=eq.${user.id}&created_at=gte.${encodeURIComponent(monthStart)}`, { headers: h })).json();
       const used = new Set(mine.map((r) => r.session_id)).size;
-      return json({ ok: true, admin: false, used, limit: Number(cfg.monthly_limit), resets });
+      // paid plans: null for accounts that are not on them, so the app keeps the old view
+      const cr = await fetch(`${SB}/rest/v1/rpc/credits_for`, { method: "POST", headers: h, body: JSON.stringify({ uid: user.id }) });
+      const credits = cr.ok ? await cr.json() : null;
+      return json({ ok: true, admin: false, used, limit: Number(cfg.monthly_limit), resets, ...(credits ? { credits } : {}) });
     }
 
     const b = await req.json().catch(() => ({}));

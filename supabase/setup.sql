@@ -156,5 +156,6 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- Edge functions (supabase/functions): read-lineup, send-feedback, admin-stats.
--- Secrets they need: ANTHROPIC_API_KEY, RESEND_API_KEY, FEEDBACK_TO.
+-- Edge functions (supabase/functions): read-lineup, send-feedback, admin-stats, create-checkout, stripe-webhook.
+-- Paid plans: run supabase/migrations/paid_plans.sql after this file.
+-- Secrets they need: STRIPE_SECRET_KEY, ANTHROPIC_API_KEY, RESEND_API_KEY, FEEDBACK_TO.

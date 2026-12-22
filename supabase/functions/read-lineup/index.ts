@@ -46,7 +46,14 @@ Deno.serve(async (req) => {
       const isAdmin = (await (await fetch(`${SB}/rest/v1/admins?select=email&email=eq.${encodeURIComponent(String(user.email || "").toLowerCase())}`, { headers: sh })).json()).length > 0;
       if (!isAdmin) {
         const cfg = (await (await fetch(`${SB}/rest/v1/admin_config?select=monthly_limit&id=eq.1`, { headers: sh })).json())[0];
-        const limit = Number(cfg?.monthly_limit ?? 30);
+        // Paid plans: needs a session left (or a match that already used one). The higher monthly cap only stops abuse.
+        const cr = await fetch(`${SB}/rest/v1/rpc/credits_for`, { method: "POST", headers: { ...sh, "Content-Type": "application/json" }, body: JSON.stringify({ uid: user.id }) });
+        const credits = cr.ok ? await cr.json() : null;
+        if (credits && credits.left <= 0) {
+          const used = /^[0-9a-f-]{36}$/i.test(session) ? await (await fetch(`${SB}/rest/v1/session_uses?select=match_id&match_id=eq.${session}&user_id=eq.${user.id}`, { headers: sh })).json() : [];
+          if (!used.length) return json({ error: "no_sessions" }, 402);
+        }
+        const limit = credits ? 100 : Number(cfg?.monthly_limit ?? 30);
         const n = new Date(), monthStart = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1)).toISOString();
         const rows: { session_id: string }[] = await (await fetch(`${SB}/rest/v1/lineup_reads?select=session_id&user_id=eq.${user.id}&created_at=gte.${encodeURIComponent(monthStart)}`, { headers: sh })).json();
         const sessions = new Set(rows.map((r) => r.session_id));
