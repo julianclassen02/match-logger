@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 177;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 178;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1849,7 +1849,7 @@
     if (seen) drawUsage(seen); else drawFeedback();
     fetchUsage().then(function (a) { if (a && JSON.stringify(a) !== JSON.stringify(seen)) { var ae = document.activeElement; if (!(ae && body.contains(ae) && ae.tagName === 'INPUT')) { if (a.admin) fbDrawn = false; drawUsage(a); } } });
 
-    d.appendChild(h('div', { class: 'mf' }, h('span', { class: 'ver' }, h('span', { text: ver + ' \u00b7 ' }), h('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy' })), h('button', { class: 'btn', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } })));
+    d.appendChild(h('div', { class: 'mf' }, h('span', { class: 'ver' }, h('span', { text: ver + ' \u00b7 ' }), h('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'mailto:support@timecodelog.com', text: 'Support' })), h('button', { class: 'btn', text: 'Sign out', onclick: function () { closeSettings(); sb.auth.signOut(); } })));
   }
 
   /* ================= lineup import ================= */
