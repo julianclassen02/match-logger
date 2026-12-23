@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 175;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 176;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -480,13 +480,13 @@
     } catch (e) { return false; }
   }
   function openGuard(after) {
-    var go = h('button', { class: 'btn danger', text: 'End that match', onclick: async function () {
+    var go = h('button', { class: 'btn danger', text: 'End match', onclick: async function () {
       go.disabled = true;
       var ok = false; try { var r = await sb.rpc('end_live_matches'); ok = !r.error; } catch (e) { /* offline */ }
       if (!ok) { go.disabled = false; toast('Could not end it. Check your connection and try again.'); return; }
       closeModal(); blockedAt = 0; fetchUsage(); await pull(); after();
     } });
-    openModal('Account active on another device', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'A match is live there. Ending it saves its logs to Past matches.' })),
+    openModal('Account active on another device', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'End that session to start logging on this device.' })),
       [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), go]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
   }
