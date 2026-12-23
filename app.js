@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 179;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 180;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -441,7 +441,7 @@
     var pick = 100, opts = h('div', { class: 'packs', role: 'radiogroup', 'aria-label': 'Pack' });
     PACKS.forEach(function (k) {
       opts.appendChild(h('label', { class: 'pack' }, h('input', { type: 'radio', name: 'pack', value: String(k.n), checked: k.n === pick, onchange: function () { pick = k.n; } }),
-        h('b', { text: String(k.n) }), h('span', { text: 'sessions' }), h('strong', { text: '\u00a3' + k.p.toFixed(2) }), h('small', { text: Math.round(k.p / k.n * 100) + 'p each' })));
+        h('b', { text: String(k.n) }), h('span', { text: 'sessions' }), h('strong', { text: '\u00a3' + k.p.toFixed(2) })));
     });
     var ok = h('input', { type: 'checkbox', id: 'buyOk' });
     var go = h('button', { class: 'btn primary', text: 'Continue to payment', disabled: true, onclick: async function () {
@@ -455,8 +455,8 @@
     ok.addEventListener('change', function () { go.disabled = !ok.checked; });
     openModal(title || 'Buy sessions', h('div', { class: 'mb buyb' }, opts,
       h('div', { class: 'buyval', text: 'One-off payment. Sessions are valid for 12 months.' }),
-      h('label', { class: 'buyok', for: 'buyOk' }, ok, h('span', { text: 'Add my sessions straight away. I understand I lose my 14-day right to cancel once I use one.' }))),
-      [h('span', { class: 'buyl' }, h('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }), h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy' })), go]);
+      h('label', { class: 'buyok', for: 'buyOk' }, ok, h('span', null, 'I agree to the ', h('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms of Service' }), ', including immediate access to my sessions and losing my 14-day right to cancel once I use one.'))),
+      [go]);
     $('modal').classList.add('buym');
   }
   /* Back from Stripe's payment page: the payment is checked straight away rather than waiting for Stripe's own message. */
