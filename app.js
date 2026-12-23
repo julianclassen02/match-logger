@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 182;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 183;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -247,7 +247,7 @@
       return;
     }
     if (S.uid === session.user.id) return;
-    S.uid = session.user.id; S.email = session.user.email || ''; homeTab = 'mine'; grpQ = ''; grpLogs = {}; groups = readGroups();
+    S.uid = session.user.id; S.email = session.user.email || ''; homeTab = 'mine'; grpQ = ''; grpLogs = {}; groups = readGroups(); invites = [];
     $('auth').hidden = true; $('app').hidden = false;
     loadOutbox();
     var c = readCache();
@@ -261,9 +261,8 @@
     fetchUsage(); paidReturn();
     flush();
     await pull(); if (S.uid !== session.user.id) return;
-    await fetchGroups();
+    await fetchGroups(); await fetchInvites();
     if (S.uid === session.user.id && !settings().tut && !match()) openTutorial(true);
-    checkJoin();
   }
 
   function pendingIds(table) {
@@ -632,7 +631,7 @@
   /* ================= groups ================= */
   /* A group sees the finished logs its members share with it. Other people's logs come from the group_* functions on the
      server, never from the matches table, and are read-only. */
-  var groups = [], homeTab = 'mine', grpQ = '', grpLogs = {};
+  var groups = [], invites = [], homeTab = 'mine', grpQ = '', grpLogs = {};
   function readGroups() { try { var g = JSON.parse(localStorage.getItem('ml:groups:' + S.uid)); return Array.isArray(g) ? g : []; } catch (e) { return []; } }
   function groupById(id) { return groups.filter(function (g) { return g.id === id; })[0] || null; }
   async function fetchGroups() {
@@ -663,7 +662,6 @@
   }
   function savedText(m) { var g = groupById(m.group_id); return g ? 'Log saved and shared with ' + g.name : 'Log saved to Past matches'; }
   function groupIcon() { var s = h('span', { class: 'gi', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.2c.5-3.4 3-5.4 6.2-5.4s5.700 2 6.200 5.400"/><path d="M15.600 4.900a3.300 3.300 0 0 1 0 6.200"/><path d="M17.700 14.200c1.900.7 3.200 2.400 3.500 5"/></svg>'; return s; }
-  function inviteLink(g) { return 'https://timecodelog.com/?join=' + g.code; }
   function copyText(t, done) { navigator.clipboard.writeText(t).then(function () { toast(done); }, function () { toast('Could not copy'); }); }
   async function groupCall(fn, args) {
     try { var r = await sb.rpc(fn, args); if (!r.error) return { ok: true, data: r.data }; return { ok: false, why: r.error.message || '' }; } catch (e) { return { ok: false, why: '' }; }
@@ -674,6 +672,12 @@
     groups.forEach(function (g) {
       list.appendChild(h('button', { class: 'grow', onclick: function () { openGroup(g.id); } }, h('span', { class: 'gn', text: g.name }), h('span', { class: 'gc', text: g.members.length + (g.members.length === 1 ? ' member' : ' members') }), h('span', { class: 'gar', 'aria-hidden': 'true', text: '\u203a' })));
     });
+    var inv = h('div', { class: 'glist' });
+    invites.forEach(function (v) {
+      var join = h('button', { class: 'btn sm primary', text: 'Join', onclick: function () { answer(v, true, join); } });
+      inv.appendChild(h('div', { class: 'grow' }, h('span', { class: 'gn', text: v.name }), h('span', { class: 'gc', text: 'from ' + v.by }), join, h('button', { class: 'gx', 'aria-label': 'Remove invite to ' + v.name, title: 'Remove invite', text: '\u00d7', onclick: function (e) { answer(v, false, e.currentTarget); } })));
+    });
+    async function answer(v, yes, btn) { btn.disabled = true; if (await answerInvite(v, yes)) { if (yes) closeModal(); else openGroups(); } else btn.disabled = false; }
     var inp = h('input', { placeholder: 'Group name', maxlength: '40', 'aria-label': 'Group name', autocomplete: 'off', spellcheck: 'false' });
     var mk = h('button', { class: 'btn primary', text: 'Create', disabled: true, onclick: create });
     inp.addEventListener('input', function () { mk.disabled = !inp.value.trim(); });
@@ -684,18 +688,21 @@
       if (!r.ok) { mk.disabled = false; toast(/too_many/.test(r.why) ? 'You have reached 20 groups' : 'Could not create the group. Check your connection.'); return; }
       await fetchGroups(); openGroup(r.data);
     }
-    groupModal('Groups', [groups.length ? list : null, h('div', { class: 'grpsec' }, h('div', { class: 'label', text: 'New group' }), h('div', { class: 'gline' }, inp, mk))]);
-    if (!groups.length) inp.focus();
+    groupModal('Groups', [invites.length ? h('div', { class: 'grpsec' }, h('div', { class: 'label', text: invites.length === 1 ? 'Invite' : 'Invites' }), inv) : null, groups.length ? (invites.length ? h('div', { class: 'grpsec' }, h('div', { class: 'label', text: 'Your groups' }), list) : list) : null, h('div', { class: 'grpsec' }, h('div', { class: 'label', text: 'New group' }), h('div', { class: 'gline' }, inp, mk))]);
+    if (!groups.length && !invites.length) inp.focus();
     fetchGroups().then(function (now) { if ($('modal').contains(list) || $('modal').contains(inp)) { if (!inp.value && now.length !== list.children.length) openGroups(); } });
   }
   function openGroup(id) {
     var g = groupById(id); if (!g) { openGroups(); return; }
-    var link = h('input', { readonly: true, value: inviteLink(g), 'aria-label': 'Invite link', onfocus: function () { link.select(); } });
-    var reset = g.owner ? h('button', { class: 'btn', text: 'Reset', title: 'Make a new link and stop the old one working', onclick: async function () {
-      reset.disabled = true; var r = await groupCall('reset_group_link', { gid: id }); reset.disabled = false;
-      if (!r.ok) { toast('Could not reset the link. Check your connection.'); return; }
-      g.code = r.data; link.value = inviteLink(g); fetchGroups(); toast('New link made. The old one no longer works.');
-    } }) : null;
+    var mail = h('input', { type: 'email', placeholder: 'Email address', 'aria-label': 'Email address', autocomplete: 'off', spellcheck: 'false' });
+    var send = h('button', { class: 'btn primary', text: 'Invite', disabled: true, onclick: invite });
+    mail.addEventListener('input', function () { send.disabled = !/^\S+@\S+\.\S+$/.test(mail.value.trim()); });
+    mail.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!send.disabled) invite(); } });
+    async function invite() {
+      send.disabled = true; var to = mail.value.trim(), r = await groupCall('invite_to_group', { gid: id, mail: to });
+      if (!r.ok) { send.disabled = false; toast(/already_member/.test(r.why) ? 'They are already in this group' : /bad_email/.test(r.why) ? 'Check the email address' : /full/.test(r.why) ? 'This group is full' : 'Could not send the invite. Check your connection.'); return; }
+      await fetchGroups(); openGroup(id); toast('Invited ' + to); var again = $('modal').querySelector('input[type=email]'); if (again) again.focus();
+    }
     var mem = h('div', { class: 'glist' });
     g.members.forEach(function (u) {
       var row = h('div', { class: 'grow' });
@@ -712,6 +719,12 @@
       }
       plain(); mem.appendChild(row);
     });
+    (g.invited || []).forEach(function (e) {
+      mem.appendChild(h('div', { class: 'grow' }, h('span', { class: 'gn gi2', text: e }), h('span', { class: 'gc', text: 'Invited' }), h('button', { class: 'gx', 'aria-label': 'Cancel invite to ' + e, title: 'Cancel invite', text: '\u00d7', onclick: async function (ev) {
+        ev.currentTarget.disabled = true; var r = await groupCall('cancel_invite', { gid: id, mail: e }); if (!r.ok) { toast('Could not cancel it. Check your connection.'); return; }
+        await fetchGroups(); openGroup(id);
+      } })));
+    });
     var armed = false, me = g.members.filter(function (u) { return u.me; })[0], word = g.owner ? 'Delete group' : 'Leave group';
     var out = h('button', { class: 'btn danger', text: word, onclick: async function () {
       if (!armed) { armed = true; out.textContent = g.owner ? 'Delete for everyone?' : 'Leave for good?'; setTimeout(function () { armed = false; out.textContent = word; }, 4000); return; }
@@ -723,30 +736,36 @@
       await fetchGroups(); renderAll(); openGroups();
     } });
     groupModal(g.name, [
-      h('div', { class: 'grpsec' }, h('div', { class: 'label', text: 'Invite link' }), h('div', { class: 'gline' }, link, h('button', { class: 'btn primary', text: 'Copy', onclick: function () { copyText(inviteLink(g), 'Invite link copied'); } }), reset)),
+      g.owner ? h('div', { class: 'grpsec' }, h('div', { class: 'label', text: 'Invite someone' }), h('div', { class: 'gline' }, mail, send)) : null,
       h('div', { class: 'grpsec' }, h('div', { class: 'label', text: g.members.length + (g.members.length === 1 ? ' member' : ' members') }), mem)],
       [h('button', { class: 'btn backb', text: 'Back', onclick: openGroups }), out]);
   }
-  /* Invite links: the code is kept until the person has signed in, then they are asked. */
-  function keepJoin() {
-    var q = /[?&]join=([a-f0-9]{24})(?:&|$)/.exec(location.search); if (!q) return;
-    try { localStorage.setItem('ml:join', q[1]); } catch (e) {}
-    history.replaceState(null, '', location.pathname + location.hash);
+  /* Invites arrive inside the app: a pop-up on the home screen the first time, then a dot on the Groups icon until answered. */
+  function seenInvites() { try { return JSON.parse(localStorage.getItem('ml:inv:' + S.uid)) || []; } catch (e) { return []; } }
+  async function fetchInvites() {
+    var uid = S.uid; if (!uid) return;
+    try {
+      var r = await sb.rpc('my_invites'); if (r.error || !Array.isArray(r.data) || S.uid !== uid) return;
+      var was = invites.length; invites = r.data;
+      if (was !== invites.length) markInvites();
+      showInvite();
+    } catch (e) { /* offline */ }
   }
-  function dropJoin() { try { localStorage.removeItem('ml:join'); } catch (e) {} }
-  async function checkJoin() {
-    var code; try { code = localStorage.getItem('ml:join'); } catch (e) {} if (!code || !S.uid) return;
-    var r = await groupCall('group_preview', { gcode: code }); if (!r.ok) return;
-    dropJoin();
-    if (!r.data) { toast('That invite link no longer works. Ask for a new one.'); return; }
-    if (r.data.joined) { if (!match()) { homeTab = r.data.id; renderHome(); } toast('You are already in ' + r.data.name); return; }
-    if (!$('tutScrim').hidden) closeTutorial();
-    var go = h('button', { class: 'btn primary', text: 'Join', onclick: async function () {
-      go.disabled = true; var j = await groupCall('join_group', { gcode: code });
-      if (!j.ok) { go.disabled = false; toast(/full/.test(j.why) ? 'That group is full' : 'Could not join. Try the link again.'); return; }
-      closeModal(); homeTab = j.data; await fetchGroups(); toast('You joined ' + r.data.name);
-    } });
-    openModal('Join ' + r.data.name + '?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: (r.data.by || 'Someone') + ' invited you to share match logs.' })), [h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), go]);
+  function markInvites() { var b = $('groupsBtn'); if (b) { b.classList.toggle('dotted', invites.length > 0); b.title = invites.length ? 'Groups (' + invites.length + (invites.length === 1 ? ' invite)' : ' invites)') : 'Groups'; } }
+  async function answerInvite(v, yes) {
+    var r = await groupCall('answer_invite', { gid: v.id, accept: yes });
+    if (!r.ok && !/no_invite/.test(r.why)) { toast('Could not reach Timecode. Check your connection.'); return false; }
+    invites = invites.filter(function (x) { return x.id !== v.id; });
+    if (!r.ok) toast('That invite is no longer open');
+    else if (yes) { homeTab = v.id; await fetchGroups(); toast('You joined ' + v.name); }
+    markInvites(); return true;
+  }
+  function showInvite() {
+    if (!S.uid || match() || overlayOpen()) return;  /* never over a live match or another window */
+    var seen = seenInvites(), v = invites.filter(function (x) { return seen.indexOf(x.id + x.at) < 0; })[0]; if (!v) return;
+    try { localStorage.setItem('ml:inv:' + S.uid, JSON.stringify(seen.concat(v.id + v.at).slice(-50))); } catch (e) {}
+    var go = h('button', { class: 'btn primary', text: 'Join', onclick: async function () { go.disabled = true; if (await answerInvite(v, true)) closeModal(); else go.disabled = false; } });
+    openModal('Join ' + v.name + '?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: v.by + ' invited you to share match logs.' })), [go]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
   }
   function groupTabs() {
@@ -1589,7 +1608,7 @@
     hs.appendChild(h('div', { class: 'hbar' },
       h('span', { class: 'hname' }, (S.profile && S.profile.display_name) || '', (readUsageCache() || {}).admin ? h('span', { class: 'hadm', text: ' \u00b7 admin' }) : null),
       h('span', { class: 'hclock', id: 'homeTc' }),
-      h('span', { class: 'hbtns' }, h('button', { class: 'iconbtn', 'aria-label': 'Notes', title: 'Notes (Esc)', onclick: function () { if (notesOpen()) closeNotes(); else openNotes(); } }, noteIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Groups', title: 'Groups', onclick: openGroups }, groupIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Help', title: 'Help', onclick: function () { openTutorial(false); } }, helpIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon()))));
+      h('span', { class: 'hbtns' }, h('button', { class: 'iconbtn', 'aria-label': 'Notes', title: 'Notes (Esc)', onclick: function () { if (notesOpen()) closeNotes(); else openNotes(); } }, noteIcon()), h('button', { class: 'iconbtn' + (invites.length ? ' dotted' : ''), id: 'groupsBtn', 'aria-label': 'Groups', title: 'Groups', onclick: openGroups }, groupIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Help', title: 'Help', onclick: function () { openTutorial(false); } }, helpIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon()))));
     var wrap = h('div', { class: 'hwrap' });
     wrap.appendChild(h('button', { class: 'newcard', onclick: openNewMatch },
       (function () { var s = h('span', { class: 'ncplus', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 2v16M2 10h16"/></svg>'; return s; })(),
@@ -1787,7 +1806,7 @@
            '<svg class="tuarrow" viewBox="0 0 100 50" fill="none"><path d="M92 9 C 66 9, 40 18, 20 34" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/><path d="M21 25 L18 36 L29 37" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tubench"><div class="tubl tudrag"><span class="tup sm">19</span>Schade</div><div class="tubl"><span class="tup sm">14</span>Lewis-Potter</div><div class="tubl"><span class="tup sm">23</span>Yarmoliuk</div></div></div>' },
     { t: 'Notes', d: 'Press <b>Esc</b> to open your notes: each line records the timecode as you start typing. Press <b>Esc</b> again to close notes and return to log screen.',
       pic: '<div class="tuc tunt"><div class="tuesc"><kbd>Esc</kbd></div><div class="tunotes"><div class="tunr"><span class="tutc f">20:09:12</span><span class="tumin f">18\'</span><span>Defensive line too high, space in behind</span></div><div class="tunr"><span class="tutc f">20:15:40</span><span class="tumin f">24\'</span><span>High press working, three turnovers</span></div><div class="tunr"><span class="tutc f">20:21:03</span><span class="tumin f">30\'</span><span>Check VAR angle for the handball</span></div></div></div>' },
-    { t: 'Groups', d: 'Create a <b>group</b> from the home screen and send your team the invite link. Pick the group in <b>New match</b> to share the finished log with everyone in it.',
+    { t: 'Groups', d: 'Create a <b>group</b> from the home screen and invite your team by email. Pick the group in <b>New match</b> to share the finished log with everyone in it.',
       pic: '<div class="tuc tugp"><div class="tugh"><span>Mine</span><span class="on">Euros 2028</span></div><div class="tugs">France</div><div class="tugr"><span class="tutc f">1 Jul</span><span class="tug1"><span class="tud sm" style="background:#3b6fd4"></span>France</span><b>2\u20131</b><span class="tug2">Germany<span class="tud sm" style="background:#8a8a8a"></span></span><span class="tugb">Sam</span></div><div class="tugr"><span class="tutc f">25 Jun</span><span class="tug1"><span class="tud sm" style="background:#3b6fd4"></span>France</span><b>0\u20130</b><span class="tug2">Netherlands<span class="tud sm" style="background:#f07f1a"></span></span><span class="tugb">Priya</span></div><div class="tugr"><span class="tutc f">17 Jun</span><span class="tug1"><span class="tud sm" style="background:#c8323c"></span>Belgium</span><b>1\u20132</b><span class="tug2">France<span class="tud sm" style="background:#3b6fd4"></span></span><span class="tugb">Alex</span></div></div>' }
   ];
   var tutI = 0, tutFirst = false;
@@ -2167,10 +2186,13 @@
   }
 
   /* ================= boot ================= */
-  keepJoin(); bindComposer(); bindGlobal(); bindNotes(); bindTutorial(); renderAuth();
+  bindComposer(); bindGlobal(); bindNotes(); bindTutorial(); renderAuth();
   setInterval(tick, 100);
   setInterval(checkEnded, 20000);
+  setInterval(function () { if (!document.hidden && S.uid && !match()) fetchInvites(); }, 45000);
+  setInterval(function () { if (invites.length) showInvite(); }, 1500);
   document.addEventListener('visibilitychange', checkEnded);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.uid && !match()) fetchInvites(); });
   sb.auth.getSession().then(function (r) { onSession(r.data.session); });
   sb.auth.onAuthStateChange(function (_ev, session) { setTimeout(function () { onSession(session); }, 0); });
 })();
