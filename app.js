@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 180;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 181;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -456,7 +456,7 @@
     openModal(title || 'Buy sessions', h('div', { class: 'mb buyb' }, opts,
       h('div', { class: 'buyval', text: 'One-off payment. Sessions are valid for 12 months.' }),
       h('label', { class: 'buyok', for: 'buyOk' }, ok, h('span', null, 'I agree to the ', h('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms of Service' }), ', including immediate access to my sessions and losing my 14-day right to cancel once I use one.'))),
-      [go]);
+      [h('button', { class: 'btn backb', text: 'Back', onclick: closeModal }), go]);
     $('modal').classList.add('buym');
   }
   /* Back from Stripe's payment page: the payment is checked straight away rather than waiting for Stripe's own message. */
@@ -1782,8 +1782,8 @@
 
     /* Appearance and Usage side by side */
     var thm = h('div', { class: 'sgrp' }, head('Appearance'), seg('Appearance', [['dark', 'Dark'], ['light', 'Light']], effTheme(), function (t) { setSettings({ theme: t }); chooseTheme(t); }));
-    var useSec = h('div', { class: 'sgrp' });
-    colR.appendChild(thm); colR.appendChild(useSec);
+    var useSec = h('div', { class: 'sgrp suse' });
+    colR.appendChild(useSec); colR.appendChild(thm);
     /* Usage: admins see the API balance and per-user counts; everyone else sees their own monthly allowance.
        The server decides who is an admin, so nothing leaks to other accounts. */
     var lower = h('div', { class: 'sgrp sfill' }); colR.appendChild(lower);
