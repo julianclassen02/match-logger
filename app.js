@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 184;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 185;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -702,10 +702,15 @@
     el.take = function () { return ok() ? mail.value.trim().toLowerCase() : ''; }; el.clear = function () { mail.value = ''; b.disabled = true; mail.focus(); };
     return el;
   }
-  function openGroups() {
-    var list = h('div', { class: 'glist' });
+  /* One window: a new group (name, people, admin setting) on top, your groups below. Nothing is saved until Create. */
+  var grpNew = null;
+  function openGroups(keep) {
+    if (keep !== true || !grpNew) grpNew = { name: '', typed: '', mails: [], all: false };
+    var d = grpNew, list = h('div', { class: 'glist' });
+    function drawList() {
+    list.textContent = '';
     groups.forEach(function (g) {
-var row = h('div', { class: 'grow gsplit' }); list.appendChild(row);
+      var row = h('div', { class: 'grow gsplit' }); list.appendChild(row);
       function plain() {
         row.textContent = '';
         row.appendChild(h('button', { class: 'gopen', onclick: function () { openGroup(g.id); } }, h('span', { class: 'gn', text: g.name }), h('span', { class: 'gc', text: g.members.length + (g.members.length === 1 ? ' member' : ' members') }), h('span', { class: 'gar', 'aria-hidden': 'true', text: '\u203a' })));
@@ -719,41 +724,39 @@ var row = h('div', { class: 'grow gsplit' }); list.appendChild(row);
       plain();
     });
     if (!groups.length) list.appendChild(h('div', { class: 'grow gnone', text: 'No groups yet' }));
+    }
+    drawList();
     var inv = h('div', { class: 'glist' });
     invites.forEach(function (v) {
       var join = h('button', { class: 'btn sm primary', text: 'Join', onclick: function () { answer(v, true, join); } });
       inv.appendChild(h('div', { class: 'grow' }, h('span', { class: 'gn', text: v.name }), h('span', { class: 'gc', text: 'from ' + v.by }), join, h('button', { class: 'gx', 'aria-label': 'Remove invite to ' + v.name, title: 'Remove invite', text: '\u00d7', onclick: function (e) { answer(v, false, e.currentTarget); } })));
     });
-    async function answer(v, yes, btn) { btn.disabled = true; if (await answerInvite(v, yes)) { if (yes) closeModal(); else openGroups(); } else btn.disabled = false; }
-    var inp = h('input', { placeholder: 'Group name', maxlength: '40', 'aria-label': 'Group name', autocomplete: 'off', spellcheck: 'false' });
-    var mk = h('button', { class: 'btn primary', text: 'Create', disabled: true, onclick: next });
-    function next() { var n = inp.value.replace(/\s+/g, ' ').trim(); if (n) openNewGroup(n); }
-    inp.addEventListener('input', function () { mk.disabled = !inp.value.trim(); });
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); next(); } });
-    groupModal('Groups', [gsec('New group', '', h('div', { class: 'gline' }, inp, mk)), invites.length ? gsec(invites.length === 1 ? 'Invite' : 'Invites', '', inv) : null, gsec('Manage groups', 'fill', list)]);
-    var was = JSON.stringify(groups);
-    fetchGroups().then(function () { if ($('modal').contains(list) && !$('modalScrim').hidden && !inp.value && JSON.stringify(groups) !== was) openGroups(); });
-  }
-  /* Nothing is saved until Done: Exit (or the x) leaves no group behind. */
-  function openNewGroup(name) {
-    var mails = [], all = false, list = h('div', { class: 'glist' });
-    function draw() {
-      list.textContent = '';
-      if (!mails.length) list.appendChild(h('div', { class: 'grow gnone', text: 'Nobody added yet' }));
-      mails.forEach(function (e) { list.appendChild(h('div', { class: 'grow' }, h('span', { class: 'gn', text: e }), h('button', { class: 'gx', 'aria-label': 'Remove ' + e, title: 'Remove', text: '\u00d7', onclick: function () { mails = mails.filter(function (x) { return x !== e; }); draw(); } }))); });
+    async function answer(v, yes, btn) { btn.disabled = true; if (await answerInvite(v, yes)) { if (yes) closeModal(); else openGroups(true); } else btn.disabled = false; }
+    var inp = h('input', { class: 'gname', placeholder: 'Group name', maxlength: '40', 'aria-label': 'Group name', autocomplete: 'off', spellcheck: 'false', value: d.name });
+    var chips = h('div', { class: 'gchips' }), me = S.email.toLowerCase();
+    var line = emailLine('Add', function (e) { if (addMail(e)) { d.typed = ''; line.clear(); } }), mail = line.firstChild;
+    var mk = h('button', { class: 'btn primary', text: 'Create', disabled: !d.name.trim(), onclick: create });
+    function addMail(e) { if (e === me) { toast('You are in the group already'); return false; } if (d.mails.indexOf(e) < 0) d.mails.push(e); drawChips(); return true; }
+    function drawChips() {
+      chips.textContent = ''; chips.hidden = !d.mails.length;
+      d.mails.forEach(function (e) { chips.appendChild(h('span', { class: 'gchip' }, h('span', { text: e }), h('button', { 'aria-label': 'Remove ' + e, title: 'Remove', text: '\u00d7', onclick: function () { d.mails = d.mails.filter(function (x) { return x !== e; }); drawChips(); } }))); });
+      chips.scrollTop = chips.scrollHeight;
     }
-    function add(e) { if (e === S.email.toLowerCase()) { toast('You are in the group already'); return; } if (mails.indexOf(e) < 0) mails.push(e); draw(); line.clear(); }
-    var line = emailLine('Add', add);
-    var done = h('button', { class: 'btn primary', text: 'Done', onclick: async function () {
-      var typed = line.take(); if (typed && typed !== S.email.toLowerCase() && mails.indexOf(typed) < 0) mails.push(typed);
-      done.disabled = true;
-      var r = await groupCall('create_group', { gname: name, everyone_admin: all, mails: mails });
-      if (!r.ok) { done.disabled = false; draw(); toast(/too_many/.test(r.why) ? 'You have reached 20 groups' : /bad_email/.test(r.why) ? 'Check the email addresses' : /full/.test(r.why) ? 'A group can have up to 100 people' : 'Could not create the group. Check your connection.'); return; }
-      closeModal(); await fetchGroups(); toast(name + ' created' + (mails.length ? ', ' + mails.length + ' invited' : ''));
-    } });
-    draw();
-    groupModal(name, [gsec('Invite people', '', line), adminBox(false, function (v) { all = v; }), gsec('Inviting', 'fill', list)], [h('button', { class: 'btn backb', text: 'Exit', onclick: openGroups }), done]);
-    line.firstChild.focus();
+    async function create() {
+      var name = d.name.replace(/\s+/g, ' ').trim(); if (!name || mk.disabled) return;
+      if (mail.value.trim()) { if (!line.take()) { toast('Check the email address'); mail.focus(); return; } if (!addMail(line.take())) return; d.typed = mail.value = ''; }
+      mk.disabled = true; var n = d.mails.length;
+      var r = await groupCall('create_group', { gname: name, everyone_admin: d.all, mails: d.mails });
+      if (!r.ok) { mk.disabled = false; toast(/too_many/.test(r.why) ? 'You have reached 20 groups' : /bad_email/.test(r.why) ? 'Check the email addresses' : /full/.test(r.why) ? 'A group can have up to 100 people' : 'Could not create the group. Check your connection.'); return; }
+      grpNew = null; await fetchGroups(); if ($('modal').contains(list) && !$('modalScrim').hidden) openGroups(); toast(name + ' created' + (n ? ', ' + n + ' invited' : ''));
+    }
+    inp.addEventListener('input', function () { d.name = inp.value; mk.disabled = !inp.value.trim(); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); mail.focus(); } });
+    mail.value = d.typed; mail.dispatchEvent(new Event('input')); mail.addEventListener('input', function () { d.typed = mail.value; });
+    drawChips();
+    groupModal('Groups', [gsec('New group', '', inp, line, chips, h('div', { class: 'gmake' }, adminBox(d.all, function (v) { d.all = v; }), mk)), invites.length ? gsec(invites.length === 1 ? 'Invite' : 'Invites', '', inv) : null, gsec('Manage groups', 'fill', list)]);
+    var was = JSON.stringify(groups);
+    fetchGroups().then(function () { if ($('modal').contains(list) && JSON.stringify(groups) !== was) drawList(); });
   }
   /* Deleting (or leaving) is only offered in the Manage groups list. */
   async function dropGroup(g) {
@@ -762,10 +765,10 @@ var row = h('div', { class: 'grow gsplit' }); list.appendChild(row);
     if (!r.ok) { toast('That did not work. Check your connection.'); return false; }
     if (g.owner) S.matches.forEach(function (x) { if (x.group_ids) x.group_ids = x.group_ids.filter(function (y) { return y !== g.id; }); });
     delete grpLogs[g.id]; if (homeTab === g.id) homeTab = 'mine';
-    await fetchGroups(); renderAll(); openGroups(); return true;
+    await fetchGroups(); renderAll(); openGroups(true); return true;
   }
   function openGroup(id) {
-    var g = groupById(id); if (!g) { openGroups(); return; }
+    var g = groupById(id); if (!g) { openGroups(true); return; }
     var line = emailLine('Invite', async function (to, b) {
       b.disabled = true; var r = await groupCall('invite_to_group', { gid: id, mail: to });
       if (!r.ok) { b.disabled = false; toast(/already_member/.test(r.why) ? 'They are already in this group' : /bad_email/.test(r.why) ? 'Check the email address' : /full/.test(r.why) ? 'This group is full' : /not_admin/.test(r.why) ? 'You are no longer an admin of this group' : 'Could not send the invite. Check your connection.'); return; }
@@ -802,7 +805,7 @@ var row = h('div', { class: 'grow gsplit' }); list.appendChild(row);
         await fetchGroups(); openGroup(id);
       }) : null,
       gsec(g.members.length + (g.members.length === 1 ? ' member' : ' members'), 'fill', mem)],
-      [h('button', { class: 'btn backb', text: 'Back', onclick: openGroups }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
+      [h('button', { class: 'btn backb', text: 'Back', onclick: function () { openGroups(true); } }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
   }
   /* Invites arrive inside the app: a pop-up on the home screen the first time, then a dot on the Groups icon until answered. */
   function seenInvites() { try { return JSON.parse(localStorage.getItem('ml:inv:' + S.uid)) || []; } catch (e) { return []; } }
