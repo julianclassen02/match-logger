@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 193;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 194;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -865,9 +865,11 @@
     if (!S.uid || match() || overlayOpen()) return;
     var key = 'ml:shr:' + S.uid, seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch (e) {}
     var fresh = sharedLogs().filter(function (x) { return seen.indexOf(x.id) < 0 && Date.now() - new Date(x.at) < 7 * 864e5; }), x = fresh[0]; if (!x) return;
+    fresh = fresh.filter(function (y) { return y.by === x.by; });  /* one person at a time */
     try { localStorage.setItem(key, JSON.stringify(seen.concat(fresh.map(function (y) { return y.id; })).slice(-100))); } catch (e) {}
     var one = fresh.length === 1;
-    openModal(x.by + ' shared ' + (one ? 'a log' : fresh.length + ' logs') + ' with you', h('div', { hidden: true }),
+    var body = h('div', { class: 'mb shrl' }); fresh.slice(0, 5).forEach(function (y) { body.appendChild(h('div', null, h('span', { text: logName(y) }), h('span', { class: 'shrd', text: fmtDate(y.created_at) }))); });
+    openModal(x.by + ' shared ' + (one ? 'a log' : fresh.length + ' logs') + ' with you', body,
       [h('button', { class: 'btn primary', text: 'View', onclick: function () { homeTab = '@me'; grpQ = ''; renderHome(); if (one) openSummary(x); else closeModal(); } })]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
   }
