@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 187;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 188;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1720,8 +1720,8 @@
           h('span', { class: 'pdate mono', text: fmtDate(m.created_at) }),
           matchCell(m),
           h('span', { class: 'pcomp', text: m.competition || '' }),
-          h('span', { class: 'picons' }, groupNames(m.group_ids).length ? h('span', { class: 'pnote pshare', title: 'Shared with ' + groupNames(m.group_ids).join(', ') }, groupIcon()) : h('span'),
-            hasNotes(m) ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : h('span'),
+          h('span', { class: 'picons' }, groupNames(m.group_ids).length ? h('span', { class: 'pnote pshare', title: 'Shared with ' + groupNames(m.group_ids).join(', ') }, groupIcon()) : null,
+            hasNotes(m) ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : null,
             h('span', { class: 'peye' }, eyeIcon()))));
         row.appendChild(h('button', { class: 'pdel', 'aria-label': 'Delete match', title: 'Delete match', text: '\u00d7', onclick: ask }));
       }
