@@ -404,8 +404,7 @@ body.dragsub .pp.sbd{opacity:.4}
 .balls.inl .ball{width:16px;height:16px;box-shadow:none}
 .balls.inl .ball+.ball{margin-left:-4px}
 .bmore{font:600 9px var(--mono);color:var(--muted);margin-left:2px;align-self:center}
-#evs.dup{border-color:var(--bad)}
-.evserr{position:absolute;left:0;top:calc(100% + 4px);z-index:4;white-space:nowrap;font-size:11.5px;color:var(--bad);background:var(--bg);padding:1px 4px;border-radius:4px}
+#evs.dup,.lr .evs.dup{border-color:var(--bad)}
 .ghost .gsub{font-size:12px;color:var(--faint)}
 .spin.sm{width:12px;height:12px;border-width:2px}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:spin .8s linear infinite}
@@ -678,15 +677,21 @@ body.dragsub .pp.sbd{opacity:.4}
 .gsearch{width:100%;height:44px;padding:0 14px;font-size:15px;border-radius:8px}
 .pmain.gmain{grid-template-columns:62px minmax(0,1fr) minmax(0,130px) minmax(0,120px) 26px}
 .pby{font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nmcomp .cfield select,.gline input{width:100%;height:44px;padding:0 12px;font-size:16px;min-width:0;border-radius:6px}
-.nmcomp .checks.one{grid-template-columns:1fr}.nmcomp .checks label:has(input:disabled){opacity:.45;cursor:default}
-.modal.grpm{width:min(600px,calc(100% - 32px))}.grpm>.mh{padding:14px 22px}.grpm>.mf{padding:12px 22px}.grpb{padding:22px;gap:22px}.grpm .backb{margin-right:auto}
+.gline input{width:100%;height:44px;padding:0 12px;font-size:16px;min-width:0;border-radius:6px}
+.nmcomp .checks label:has(input:disabled){opacity:.45;cursor:default}
+.nmshare .checks{grid-column:1;grid-template-columns:auto auto;gap:8px}.nmshare .checks label{padding:0 6px;gap:6px;font-size:13px;letter-spacing:-.01em}.nmshare .checks .switch{width:16px;height:16px;margin:0;flex:none}.nmshare .gpick{grid-column:3}
+.gpick{position:relative;min-width:0}.gpick.off{opacity:.45}
+.gpb{width:100%;height:44px;padding:0 14px 0 12px;display:flex;align-items:center;gap:12px;border:1px solid var(--line2);border-radius:6px;background:var(--raise);font-size:16px;text-align:left;cursor:pointer}.gpb:disabled{cursor:default}.gpb svg{flex:none;color:var(--muted)}
+.gpt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gpt.none{color:var(--faint)}
+.gpl{position:absolute;z-index:30;top:calc(100% + 6px);right:0;min-width:100%;max-width:300px;max-height:230px;overflow:auto;padding:4px;background:var(--bg);border:1px solid var(--line2);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.gpl label{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-radius:5px;font-size:15px;cursor:pointer}.gpl label:hover{background:var(--raise)}.gpl label span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gpl .switch{width:18px;height:18px;margin:0;flex:none}
+.modal.grpm{width:min(600px,calc(100% - 32px));height:min(509px,calc(100% - 32px));display:flex;flex-direction:column}.grpm>.mh,.grpm>.mf{flex:none}.grpm>.grpb{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}.grpb>*{flex:none}.grpb>.fill{flex:1 0 130px;min-height:0;display:flex;flex-direction:column}.fill>.glist{max-height:none;min-height:0}.gadm{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer;justify-self:start;align-self:flex-start}.gadm .switch{margin:0}.gnone{color:var(--faint)}.grpm>.mh{padding:14px 22px}.grpm>.mf{padding:12px 22px}.grpb{padding:22px;gap:22px}.grpm .backb{margin-right:auto}
 .grpsec{display:grid;gap:10px}.gline{display:flex;gap:10px}.gline .btn{flex:none;height:44px;padding:0 18px;border-radius:8px}.gline .btn:disabled{opacity:.45}
 .glist{border:1px solid var(--line2);border-radius:8px;overflow:hidden auto;max-height:300px}
 .grow{width:100%;display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px;text-align:left;font-size:15px}.grow+.grow{border-top:1px solid var(--line)}button.grow:hover{background:var(--raise)}
 .grow>.btn.quiet{margin-right:-10px}.gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gc{font-size:13px;color:var(--muted)}.gar{font-size:20px;color:var(--faint);line-height:1}
 .sumodal>.mh .sumtools{margin-left:auto;display:flex;align-items:center;gap:10px}.sumodal>.mh .sumtools .btn{margin:0}.sumodal>.mh .sumtools~.xbtn{margin-left:0}
-.sumtools select{height:28px;padding:0 6px;font-size:13px;max-width:190px}.sumnt{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap}.sumnt[hidden]{display:none}.sumnt .switch{width:16px;height:16px}
+.sumtools .gpb{height:28px;padding:0 10px;gap:8px;font-size:13px;max-width:190px}.sumnt{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap}.sumnt[hidden]{display:none}.sumnt .switch{width:16px;height:16px}
 .tugp{max-width:480px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px 14px 6px}
 .tugh{display:flex;gap:18px;border-bottom:1px solid var(--line)}.tugh span{padding:8px 2px;color:var(--muted);margin-bottom:-1px}.tugh .on{color:var(--text);font-weight:600;border-bottom:2px solid var(--accent-fill)}
 .tugs{height:32px;display:flex;align-items:center;margin:9px 0 3px;padding:0 10px;border:1px solid var(--accent);border-radius:6px;background:var(--raise)}
@@ -751,7 +756,7 @@ body.dragsub .pp.sbd{opacity:.4}
         <div class="stamp live" id="stamp"><span id="stTc"></span><span class="m" id="stMin"></span></div>
         <div class="field"><input id="who" placeholder="Name" aria-label="Name" autocomplete="off" spellcheck="false"><div class="menu" id="whoMenu" hidden></div></div>
         <div class="field"><input id="what" placeholder="Description" aria-label="Description" autocomplete="off" spellcheck="false"><div class="menu" id="whatMenu" hidden></div></div>
-        <div class="field"><input id="evs" placeholder="Clip" aria-label="EVS clip number" autocomplete="off" inputmode="numeric"><div class="evserr" id="evsErr" hidden></div></div>
+        <div class="field"><input id="evs" placeholder="Clip" aria-label="EVS clip number" autocomplete="off" inputmode="numeric"></div>
         <button class="btn primary" id="logBtn">Log</button>
       </div>
       <div class="filters" id="filters"></div>
@@ -770,8 +775,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1798064179"></script>
-<script src="logic.js?v=1798064179"></script>
-<script src="app.js?v=1798064179"></script>
+<script src="config.js?v=1798110888"></script>
+<script src="logic.js?v=1798110888"></script>
+<script src="app.js?v=1798110888"></script>
 </body>
 </html>

@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 183;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 184;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -128,7 +128,7 @@
   }
   function saveMatch(m) {
     m.updated_at = new Date().toISOString();
-    queue('matches', 'up', m.id, { id: m.id, user_id: S.uid, home: m.home, away: m.away, competition: m.competition || '', has_et: !!m.has_et, has_pens: !!m.has_pens, tc_offset_min: m.tc_offset_min || 0, ended_at: m.ended_at || null, score: m.score || { h: 0, a: 0 }, lineups: m.lineups, periods: m.periods, notes: m.notes || '', group_id: m.group_id || null, share_notes: !!m.share_notes, created_at: m.created_at, updated_at: m.updated_at });
+    queue('matches', 'up', m.id, { id: m.id, user_id: S.uid, home: m.home, away: m.away, competition: m.competition || '', has_et: !!m.has_et, has_pens: !!m.has_pens, tc_offset_min: m.tc_offset_min || 0, ended_at: m.ended_at || null, score: m.score || { h: 0, a: 0 }, lineups: m.lineups, periods: m.periods, notes: m.notes || '', group_ids: m.group_ids || [], share_notes: !!m.share_notes, created_at: m.created_at, updated_at: m.updated_at });
     writeCache();
   }
 
@@ -431,7 +431,7 @@
   }
   function newMatch(d) {
     var m = { id: d.id || uuid(), user_id: S.uid, home: d.home || 'Home', away: d.away || 'Away', competition: d.competition || '', has_et: !!d.has_et, has_pens: !!d.has_pens,
-      lineups: [0, 1].map(function (i) { var l = d.lineups && d.lineups[i]; return { players: l ? l.players : [], formation: l ? l.formation : '', ct: (d.ct || DEF_CT)[i] }; }), periods: {}, group_id: d.group_id || null, share_notes: !!d.share_notes, created_at: new Date().toISOString() };
+      lineups: [0, 1].map(function (i) { var l = d.lineups && d.lineups[i]; return { players: l ? l.players : [], formation: l ? l.formation : '', ct: (d.ct || DEF_CT)[i] }; }), periods: {}, group_ids: d.group_ids || [], share_notes: !!d.share_notes, created_at: new Date().toISOString() };
     S.matches.unshift(m); saveMatch(m); switchMatch(m.id);
     return m;
   }
@@ -512,6 +512,7 @@
     var aw = h('input', { id: 'nmAway', placeholder: 'Away team', autocomplete: 'off' });
     function go() {
       if (!d.competition) { toast('Enter the competition'); return; }
+      if (d.shareBad && d.shareBad()) { toast('Choose a group, or untick Share with group'); return; }
       d.home = hm.value.trim(); d.away = aw.value.trim();
       var blank = { blankHome: !d.home, blankAway: !d.away }, rd = d.read, shots = d.shots.slice();
       var m = newMatch(d); closeModal(); $('who').focus();
@@ -610,11 +611,20 @@
       h('div', { class: 'nmrow' }, h('div', { class: 'nmlab', text: 'Competition' }), comp),
       h('div', { class: 'nmrow' }, h('div', { class: 'nmlab' }, h('span', { text: 'Lineups' })), zone, fileIn));
     if (groups.length) {
-      var last = settings().share; d.group_id = groupById(last) ? last : '';
-      var gs = groupSelect(d.group_id, function (v) { d.group_id = v; nt.disabled = !v; if (!v) { nt.checked = false; d.share_notes = false; } setSettings({ share: v }); }); gs.id = 'nmShare';
-      var nt = h('input', { type: 'checkbox', class: 'switch', id: 'nmNotes', disabled: !d.group_id, onchange: function () { d.share_notes = nt.checked; } });
-      body.insertBefore(h('div', { class: 'nmrow' }, h('div', { class: 'nmlab', text: 'Share with' }),
-        h('div', { class: 'nmcomp' }, h('div', { class: 'cfield' }, gs), h('div', { class: 'checks one' }, h('label', { for: 'nmNotes' }, nt, 'Include notes')))), body.lastChild);
+      /* starts as it was left last time; with only one group there is nothing to choose */
+      var last = settings().share.split(',').filter(groupById), pick = last.length ? last : groups.length === 1 ? [groups[0].id] : [];
+      var gp = groupPick(pick, function (ids) { pick = ids; keep(); }, 'Choose groups'); gp.id = 'nmGroups';
+      var on = h('input', { type: 'checkbox', class: 'switch', id: 'nmShare', checked: last.length > 0, onchange: function () { keep(); if (on.checked && !pick.length) gp.open(); } });
+      var nt = h('input', { type: 'checkbox', class: 'switch', id: 'nmNotes', onchange: function () { keep(); } });
+      var keep = function (first) {
+        if (!on.checked) nt.checked = false; nt.disabled = !on.checked; gp.off(!on.checked);
+        d.group_ids = on.checked ? pick.slice() : []; d.share_notes = nt.checked;
+        d.shareBad = function () { if (!on.checked || pick.length) return false; gp.open(); return true; };
+        if (!first) setSettings({ share: d.group_ids.join(',') });
+      };
+      keep(true);
+      body.insertBefore(h('div', { class: 'nmrow' }, h('div', { class: 'nmlab', text: 'Share' }),
+        h('div', { class: 'nmcomp nmshare' }, h('div', { class: 'checks' }, h('label', { for: 'nmShare' }, on, 'Share with group'), h('label', { for: 'nmNotes' }, nt, 'Include notes')), gp)), body.lastChild);
     }
     var x = h('button', { class: 'sx', 'aria-label': 'Close', title: 'Close', text: '\u00d7', onclick: closeModal });
     openModal('New match', body, [links, h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Enter', onclick: go })]);
@@ -653,25 +663,51 @@
       grpLogs[id] = r.data; if (!same && homeTab === id && !match()) drawGroupLogs();
     } catch (e) { if (!grpLogs[id] && homeTab === id && !match()) drawGroupLogs(true); }
   }
-  function groupSelect(cur, pick) {
-    var sel = h('select', { 'aria-label': 'Share with' }, h('option', { value: '', text: 'Just me' }));
-    groups.forEach(function (g) { sel.appendChild(h('option', { value: g.id, text: g.name })); });
-    sel.value = cur || ''; sel.addEventListener('change', function () { pick(sel.value); });
-    sel.addEventListener('keydown', function (e) { e.stopPropagation(); });
-    return sel;
+  function groupNames(ids) { return (ids || []).map(groupById).filter(Boolean).map(function (g) { return g.name; }); }
+  /* A box that opens a list of groups to tick. */
+  function groupPick(ids, change, empty) {
+    ids = ids.slice();
+    var txt = h('span', { class: 'gpt' }), btn = h('button', { type: 'button', class: 'gpb', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, txt), list = h('div', { class: 'gpl', hidden: true, role: 'group', 'aria-label': 'Groups' }), el = h('div', { class: 'gpick' }, btn, list);
+    btn.insertAdjacentHTML('beforeend', '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 4.500 6 8l3.500-3.500"/></svg>');
+    function label() { var n = groupNames(ids); txt.textContent = n.length > 2 ? n.length + ' groups' : n.join(', ') || empty; txt.classList.toggle('none', !n.length); btn.title = n.join(', '); }
+    function away(e) { if (!el.contains(e.target)) show(false); }
+    function esc(e) { if (e.key !== 'Escape') return; if (!el.isConnected) { show(false); return; } e.preventDefault(); e.stopPropagation(); show(false); btn.focus(); }
+    function show(o) {
+      list.hidden = !o; btn.setAttribute('aria-expanded', String(o));
+      window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', esc, true);
+      if (o) { window.addEventListener('pointerdown', away, true); window.addEventListener('keydown', esc, true); }
+    }
+    groups.forEach(function (g) {
+      list.appendChild(h('label', null, h('input', { type: 'checkbox', class: 'switch', checked: ids.indexOf(g.id) >= 0, onchange: function (e) { ids = ids.filter(function (x) { return x !== g.id; }); if (e.target.checked) ids.push(g.id); label(); change(ids.slice()); } }), h('span', { text: g.name })));
+    });
+    btn.addEventListener('click', function () { show(list.hidden); });
+    el.open = function () { show(true); }; el.off = function (no) { btn.disabled = no; el.classList.toggle('off', no); if (no) show(false); };
+    label(); return el;
   }
-  function savedText(m) { var g = groupById(m.group_id); return g ? 'Log saved and shared with ' + g.name : 'Log saved to Past matches'; }
+  function savedText(m) { var n = groupNames(m.group_ids); return n.length ? 'Log saved and shared with ' + (n.length > 2 ? n.length + ' groups' : n.join(' and ')) : 'Log saved to Past matches'; }
   function groupIcon() { var s = h('span', { class: 'gi', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.2c.5-3.4 3-5.4 6.2-5.4s5.700 2 6.200 5.400"/><path d="M15.600 4.900a3.300 3.300 0 0 1 0 6.200"/><path d="M17.700 14.200c1.900.7 3.200 2.400 3.500 5"/></svg>'; return s; }
   function copyText(t, done) { navigator.clipboard.writeText(t).then(function () { toast(done); }, function () { toast('Could not copy'); }); }
   async function groupCall(fn, args) {
     try { var r = await sb.rpc(fn, args); if (!r.error) return { ok: true, data: r.data }; return { ok: false, why: r.error.message || '' }; } catch (e) { return { ok: false, why: '' }; }
   }
   function groupModal(title, body, footer) { var b = h('div', { class: 'mb grpb' }); body.forEach(function (x) { if (x) b.appendChild(x); }); openModal(title, b, footer); $('modal').classList.add('grpm'); }
+  function gsec(title, cls) { var x = h('div', { class: 'grpsec' + (cls ? ' ' + cls : '') }, h('div', { class: 'label', text: title })); for (var i = 2; i < arguments.length; i++) if (arguments[i]) x.appendChild(arguments[i]); return x; }
+  function adminBox(on, change) { return h('label', { class: 'gadm' }, h('input', { type: 'checkbox', class: 'switch', checked: on, onchange: function (e) { change(e.target.checked, e.target); } }), 'Make everyone an admin'); }
+  function emailLine(word, done) {
+    var mail = h('input', { type: 'email', placeholder: 'Email address', 'aria-label': 'Email address', autocomplete: 'off', spellcheck: 'false' });
+    var ok = function () { return /^\S+@\S+\.\S+$/.test(mail.value.trim()); }, b = h('button', { class: 'btn', text: word, disabled: true, onclick: function () { done(mail.value.trim().toLowerCase(), b); } });
+    mail.addEventListener('input', function () { b.disabled = !ok(); });
+    mail.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!b.disabled) done(mail.value.trim().toLowerCase(), b); } });
+    var el = h('div', { class: 'gline' }, mail, b);
+    el.take = function () { return ok() ? mail.value.trim().toLowerCase() : ''; }; el.clear = function () { mail.value = ''; b.disabled = true; mail.focus(); };
+    return el;
+  }
   function openGroups() {
     var list = h('div', { class: 'glist' });
     groups.forEach(function (g) {
       list.appendChild(h('button', { class: 'grow', onclick: function () { openGroup(g.id); } }, h('span', { class: 'gn', text: g.name }), h('span', { class: 'gc', text: g.members.length + (g.members.length === 1 ? ' member' : ' members') }), h('span', { class: 'gar', 'aria-hidden': 'true', text: '\u203a' })));
     });
+    if (!groups.length) list.appendChild(h('div', { class: 'grow gnone', text: 'No groups yet' }));
     var inv = h('div', { class: 'glist' });
     invites.forEach(function (v) {
       var join = h('button', { class: 'btn sm primary', text: 'Join', onclick: function () { answer(v, true, join); } });
@@ -679,36 +715,49 @@
     });
     async function answer(v, yes, btn) { btn.disabled = true; if (await answerInvite(v, yes)) { if (yes) closeModal(); else openGroups(); } else btn.disabled = false; }
     var inp = h('input', { placeholder: 'Group name', maxlength: '40', 'aria-label': 'Group name', autocomplete: 'off', spellcheck: 'false' });
-    var mk = h('button', { class: 'btn primary', text: 'Create', disabled: true, onclick: create });
+    var mk = h('button', { class: 'btn primary', text: 'Create', disabled: true, onclick: next });
+    function next() { var n = inp.value.replace(/\s+/g, ' ').trim(); if (n) openNewGroup(n); }
     inp.addEventListener('input', function () { mk.disabled = !inp.value.trim(); });
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && inp.value.trim()) { e.preventDefault(); create(); } });
-    async function create() {
-      if (mk.disabled) return; mk.disabled = true;
-      var r = await groupCall('create_group', { gname: inp.value });
-      if (!r.ok) { mk.disabled = false; toast(/too_many/.test(r.why) ? 'You have reached 20 groups' : 'Could not create the group. Check your connection.'); return; }
-      await fetchGroups(); openGroup(r.data);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); next(); } });
+    groupModal('Groups', [gsec('New group', '', h('div', { class: 'gline' }, inp, mk)), invites.length ? gsec(invites.length === 1 ? 'Invite' : 'Invites', '', inv) : null, gsec('Manage groups', 'fill', list)]);
+    var was = JSON.stringify(groups);
+    fetchGroups().then(function () { if ($('modal').contains(list) && !$('modalScrim').hidden && !inp.value && JSON.stringify(groups) !== was) openGroups(); });
+  }
+  /* Nothing is saved until Done: Exit (or the x) leaves no group behind. */
+  function openNewGroup(name) {
+    var mails = [], all = false, list = h('div', { class: 'glist' });
+    function draw() {
+      list.textContent = '';
+      if (!mails.length) list.appendChild(h('div', { class: 'grow gnone', text: 'Nobody added yet' }));
+      mails.forEach(function (e) { list.appendChild(h('div', { class: 'grow' }, h('span', { class: 'gn', text: e }), h('button', { class: 'gx', 'aria-label': 'Remove ' + e, title: 'Remove', text: '\u00d7', onclick: function () { mails = mails.filter(function (x) { return x !== e; }); draw(); } }))); });
     }
-    groupModal('Groups', [invites.length ? h('div', { class: 'grpsec' }, h('div', { class: 'label', text: invites.length === 1 ? 'Invite' : 'Invites' }), inv) : null, groups.length ? (invites.length ? h('div', { class: 'grpsec' }, h('div', { class: 'label', text: 'Your groups' }), list) : list) : null, h('div', { class: 'grpsec' }, h('div', { class: 'label', text: 'New group' }), h('div', { class: 'gline' }, inp, mk))]);
-    if (!groups.length && !invites.length) inp.focus();
-    fetchGroups().then(function (now) { if ($('modal').contains(list) || $('modal').contains(inp)) { if (!inp.value && now.length !== list.children.length) openGroups(); } });
+    function add(e) { if (e === S.email.toLowerCase()) { toast('You are in the group already'); return; } if (mails.indexOf(e) < 0) mails.push(e); draw(); line.clear(); }
+    var line = emailLine('Add', add);
+    var done = h('button', { class: 'btn primary', text: 'Done', onclick: async function () {
+      var typed = line.take(); if (typed && typed !== S.email.toLowerCase() && mails.indexOf(typed) < 0) mails.push(typed);
+      done.disabled = true;
+      var r = await groupCall('create_group', { gname: name, everyone_admin: all, mails: mails });
+      if (!r.ok) { done.disabled = false; draw(); toast(/too_many/.test(r.why) ? 'You have reached 20 groups' : /bad_email/.test(r.why) ? 'Check the email addresses' : /full/.test(r.why) ? 'A group can have up to 100 people' : 'Could not create the group. Check your connection.'); return; }
+      closeModal(); await fetchGroups(); toast(name + ' created' + (mails.length ? ', ' + mails.length + ' invited' : ''));
+    } });
+    draw();
+    groupModal(name, [gsec('Invite people', '', line), adminBox(false, function (v) { all = v; }), gsec('Inviting', 'fill', list)], [h('button', { class: 'btn backb', text: 'Exit', onclick: openGroups }), done]);
+    line.firstChild.focus();
   }
   function openGroup(id) {
     var g = groupById(id); if (!g) { openGroups(); return; }
-    var mail = h('input', { type: 'email', placeholder: 'Email address', 'aria-label': 'Email address', autocomplete: 'off', spellcheck: 'false' });
-    var send = h('button', { class: 'btn primary', text: 'Invite', disabled: true, onclick: invite });
-    mail.addEventListener('input', function () { send.disabled = !/^\S+@\S+\.\S+$/.test(mail.value.trim()); });
-    mail.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!send.disabled) invite(); } });
-    async function invite() {
-      send.disabled = true; var to = mail.value.trim(), r = await groupCall('invite_to_group', { gid: id, mail: to });
-      if (!r.ok) { send.disabled = false; toast(/already_member/.test(r.why) ? 'They are already in this group' : /bad_email/.test(r.why) ? 'Check the email address' : /full/.test(r.why) ? 'This group is full' : 'Could not send the invite. Check your connection.'); return; }
+    var line = emailLine('Invite', async function (to, b) {
+      b.disabled = true; var r = await groupCall('invite_to_group', { gid: id, mail: to });
+      if (!r.ok) { b.disabled = false; toast(/already_member/.test(r.why) ? 'They are already in this group' : /bad_email/.test(r.why) ? 'Check the email address' : /full/.test(r.why) ? 'This group is full' : /not_admin/.test(r.why) ? 'You are no longer an admin of this group' : 'Could not send the invite. Check your connection.'); return; }
       await fetchGroups(); openGroup(id); toast('Invited ' + to); var again = $('modal').querySelector('input[type=email]'); if (again) again.focus();
-    }
+    });
     var mem = h('div', { class: 'glist' });
     g.members.forEach(function (u) {
       var row = h('div', { class: 'grow' });
       function plain() {
         row.textContent = ''; row.appendChild(h('span', { class: 'gn', text: u.name + (u.me ? ' (you)' : '') }));
-        row.appendChild(u.owner ? h('span', { class: 'gc', text: 'Owner' }) : g.owner ? h('button', { class: 'btn sm quiet', text: 'Remove', onclick: ask }) : h('span'));
+        if (u.owner || g.all_admin) row.appendChild(h('span', { class: 'gc', text: u.owner ? 'Owner' : 'Admin' }));
+        if (g.admin && !u.owner && !u.me) row.appendChild(h('button', { class: 'btn sm quiet', text: 'Remove', onclick: ask }));
       }
       function ask() {
         row.textContent = ''; row.appendChild(h('span', { class: 'gn', text: 'Remove ' + u.name + '?' }));
@@ -731,13 +780,18 @@
       out.disabled = true;
       var r = g.owner ? await groupCall('delete_group', { gid: id }) : await groupCall('remove_group_member', { gid: id, uid: me && me.id });
       if (!r.ok) { out.disabled = false; toast('That did not work. Check your connection.'); return; }
-      if (g.owner) S.matches.forEach(function (x) { if (x.group_id === id) { x.group_id = null; } });
+      if (g.owner) S.matches.forEach(function (x) { if (x.group_ids) x.group_ids = x.group_ids.filter(function (y) { return y !== id; }); });
       delete grpLogs[id]; if (homeTab === id) homeTab = 'mine';
       await fetchGroups(); renderAll(); openGroups();
     } });
     groupModal(g.name, [
-      g.owner ? h('div', { class: 'grpsec' }, h('div', { class: 'label', text: 'Invite someone' }), h('div', { class: 'gline' }, mail, send)) : null,
-      h('div', { class: 'grpsec' }, h('div', { class: 'label', text: g.members.length + (g.members.length === 1 ? ' member' : ' members') }), mem)],
+      g.admin ? gsec('Invite people', '', line) : null,
+      g.owner ? adminBox(g.all_admin, async function (v, box) {
+        box.disabled = true; var r = await groupCall('set_group_admins', { gid: id, everyone: v }); box.disabled = false;
+        if (!r.ok) { box.checked = !v; toast('Could not change it. Check your connection.'); return; }
+        await fetchGroups(); openGroup(id);
+      }) : null,
+      gsec(g.members.length + (g.members.length === 1 ? ' member' : ' members'), 'fill', mem)],
       [h('button', { class: 'btn backb', text: 'Back', onclick: openGroups }), out]);
   }
   /* Invites arrive inside the app: a pop-up on the home screen the first time, then a dot on the Groups icon until answered. */
@@ -768,20 +822,22 @@
     openModal('Join ' + v.name + '?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: v.by + ' invited you to share match logs.' })), [go]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
   }
+  function firstName() { return ((S.profile && S.profile.display_name) || '').trim().split(' ')[0] || 'Mine'; }
   function groupTabs() {
     var t = h('div', { class: 'gtabs', role: 'tablist', 'aria-label': 'Past matches' });
-    [{ id: 'mine', name: 'Mine' }].concat(groups).forEach(function (g) {
+    [{ id: 'mine', name: firstName() }].concat(groups).forEach(function (g) {
       t.appendChild(h('button', { role: 'tab', 'aria-selected': String(homeTab === g.id), text: g.name, onclick: function () { if (homeTab === g.id) return; homeTab = g.id; grpQ = ''; renderHome(); } }));
     });
     return t;
   }
   /* Searching matches every word against the teams, competition and who logged it. */
+  function findMatches(all) { var words = L.norm(grpQ).split(' ').filter(Boolean); return all.filter(function (m) { var t = L.norm([m.home, m.away, m.competition, m.by || ''].join(' ')); return words.every(function (w) { return t.indexOf(w) >= 0; }); }); }
   function drawGroupLogs(failed) {
     var box = $('glogs'); if (!box) return;
-    var all = grpLogs[homeTab], words = L.norm(grpQ).split(' ').filter(Boolean);
+    var all = grpLogs[homeTab];
     box.textContent = '';
     if (!all) { box.appendChild(h('div', { class: 'pempty', text: failed ? 'Could not load these logs. Check your connection.' : 'Loading\u2026' })); return; }
-    var list = all.filter(function (m) { var t = L.norm([m.home, m.away, m.competition, m.by].join(' ')); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+    var list = findMatches(all);
     var cnt = document.querySelector('.phead .pcount'); if (cnt) cnt.textContent = String(list.length);
     if (!list.length) { box.appendChild(h('div', { class: 'pempty', text: all.length ? 'No matches found' : 'No shared logs yet' })); return; }
     var lastMonth = '';
@@ -970,7 +1026,7 @@
   function clearComposer() {
     if (!whoInp) return;
     whoInp.value = ''; whatInp.value = ''; evsInp.value = '';
-    evsInp.classList.remove('dup'); $('evsErr').hidden = true;
+    markDup('');
     comp.stamp = null; comp.whoRef = null; whoMenu.hide(); whatMenu.hide(); renderStamp();
   }
   function whoItems(q) {
@@ -1005,6 +1061,12 @@
     }
     return { who: text.trim(), kind: 'other', team: null, number: null };
   }
+  function hasDup(r) { return !!ui.dup && r.kind !== 'marker' && String(r.evs || '').trim() === ui.dup; }
+  function markDup(clip) {
+    if ((ui.dup || '') === clip) return;
+    ui.dup = clip; evsInp.classList.toggle('dup', !!clip); evsInp.setAttribute('aria-invalid', String(!!clip));
+    renderLog(); var row = clip && $('log').querySelector('.evs.dup'); if (row) row.scrollIntoView({ block: 'nearest' });
+  }
   function commit() {
     var m = match();
     if (!m) { openNewMatch(); return; }
@@ -1012,8 +1074,8 @@
     if (!whoText && !whatText) { whoInp.focus(); return; }
     var clip = evsInp.value.trim();
     if (clip && S.events.some(function (r) { return r.kind !== 'marker' && String(r.evs || '').trim() === clip; })) {
-      /* a clip number already in the log: say so quietly and stay in the box to fix it */
-      evsInp.classList.add('dup'); $('evsErr').textContent = 'Clip ' + clip + ' is already logged'; $('evsErr').hidden = false;
+      /* a clip number already in the log: red outline here and on the row that has it, and stay in the box to fix it */
+      markDup(clip);
       evsInp.focus(); evsInp.select(); return;
     }
     var what = whatText;  /* descriptions are kept exactly as typed: no suggestions, nothing learnt */
@@ -1066,7 +1128,7 @@
         evsInp.focus();  /* the clip box is next; Enter there logs the row */
       }
     });
-    evsInp.addEventListener('input', function () { evsInp.classList.remove('dup'); $('evsErr').hidden = true; composerChanged(); });
+    evsInp.addEventListener('input', function () { markDup(''); composerChanged(); });
     evsInp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); commit(); }
       else if (e.key === 'Escape') { e.preventDefault(); clearComposer(); whoInp.focus(); }
@@ -1080,11 +1142,11 @@
     var list = S.events.slice().reverse();
     if (toks.length) list = list.filter(function (r) {
       var hay = L.norm([r.who, r.what, r.evs, r.min_label, L.fmtTC(r.tc), r.number != null ? '#' + r.number : '', r.team != null && t[r.team] ? t[r.team].name : ''].join(' '));
-      return toks.every(function (x) { return hay.indexOf(x) >= 0; });
+      return hasDup(r) || toks.every(function (x) { return hay.indexOf(x) >= 0; });
     });
     /* kick off, half time etc. stay visible under every filter so the AP keeps their bearings */
-    if (ui.teams.length) list = list.filter(function (r) { return r.kind === 'marker' || (r.team != null && ui.teams.indexOf(r.team) >= 0); });
-    if (ui.tones.length) list = list.filter(function (r) { return r.kind === 'marker' || ui.tones.indexOf(toneOfRow(r)) >= 0; });
+    if (ui.teams.length) list = list.filter(function (r) { return r.kind === 'marker' || hasDup(r) || (r.team != null && ui.teams.indexOf(r.team) >= 0); });
+    if (ui.tones.length) list = list.filter(function (r) { return r.kind === 'marker' || hasDup(r) || ui.tones.indexOf(toneOfRow(r)) >= 0; });
     return list;
   }
   function deleteEvent(r) {
@@ -1111,6 +1173,7 @@
       }));
       if (r.kind === 'team') whoCell.appendChild(h('span', { class: 'teamtag', text: 'Team' }));
       var evs = h('input', { class: 'evs' + (r.evs ? ' has' : ''), value: r.evs, placeholder: '', 'aria-label': 'EVS clip number', inputmode: 'numeric', autocomplete: 'off' });
+      if (hasDup(r)) { evs.classList.add('dup'); evs.style.width = 'calc(' + r.evs.length + 'ch + 26px)'; }
       evs.addEventListener('change', function () {
         r.evs = evs.value.trim(); evs.classList.toggle('has', !!r.evs);
         queue('events', 'up', r.id, r); writeCache(); renderFilters();
@@ -1598,7 +1661,6 @@
 
 
   /* ================= home screen (no match open) ================= */
-  var homeQ = '';
   function renderHome() {
     var on = !match(), app = $('app'), hs = $('homeScr');
     app.classList.toggle('onhome', on); hs.hidden = !on;
@@ -1615,22 +1677,23 @@
       h('span', { class: 'nctext' }, h('span', { class: 'nct', text: 'New match' }), h('span', { class: 'ncs', text: 'Teams, competition and lineup screenshots' }))));
 
     var all = S.matches.slice().sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
-    homeQ = ''; var q = '';
-    var list = all.filter(function (m) { return !q || L.norm([m.home, m.away, m.competition].join(' ')).indexOf(q) >= 0; });
     /* the count sits right above the column of view icons */
     wrap.appendChild(h('div', { class: 'phead' }, h('div', { class: 'phin' }, h('span', { class: 'ptitle', text: 'Past matches' }), homeTab !== 'mine' ? h('span', { class: 'pcount', text: String((grpLogs[homeTab] || []).length) }) : all.length ? h('span', { class: 'pcount', text: String(all.length) }) : h('span')), h('span')));
 
     if (groups.length) wrap.appendChild(groupTabs());
-    if (homeTab !== 'mine') {
-      var gq = h('input', { class: 'gsearch', id: 'homeSearch', placeholder: 'Search by team, competition or name', 'aria-label': 'Search shared logs', autocomplete: 'off', spellcheck: 'false', value: grpQ });
-      gq.addEventListener('input', function () { grpQ = gq.value; drawGroupLogs(); });
-      gq.addEventListener('keydown', function (e) { if (e.key === 'Escape' && grpQ) { e.stopPropagation(); gq.value = grpQ = ''; drawGroupLogs(); } });
-      wrap.appendChild(gq); wrap.appendChild(h('div', { class: 'plist', id: 'glogs' })); hs.appendChild(wrap);
-      drawGroupLogs(); fetchGroupLogs(homeTab);
-      if (keepFocus) { gq.focus(); gq.setSelectionRange(gq.value.length, gq.value.length); }
-      tickHome(); return;
+    var mine = homeTab === 'mine', draw = mine ? drawMine : drawGroupLogs, gq = null;
+    if (!mine || all.length) {
+      gq = h('input', { class: 'gsearch', id: 'homeSearch', placeholder: mine ? 'Search by team or competition' : 'Search by team, competition or name', 'aria-label': 'Search past matches', autocomplete: 'off', spellcheck: 'false', value: grpQ });
+      gq.addEventListener('input', function () { grpQ = gq.value; draw(); });
+      gq.addEventListener('keydown', function (e) { if (e.key === 'Escape' && grpQ) { e.stopPropagation(); gq.value = grpQ = ''; draw(); } });
+      wrap.appendChild(gq);
     }
-    var box = h('div', { class: 'plist' });
+    var box = h('div', { class: 'plist', id: mine ? 'mlogs' : 'glogs' }); wrap.appendChild(box); hs.appendChild(wrap);
+    draw(); if (!mine) fetchGroupLogs(homeTab);
+    if (keepFocus && gq) { gq.focus(); gq.setSelectionRange(gq.value.length, gq.value.length); }
+    tickHome();
+    function drawMine() {
+    box.textContent = ''; var list = findMatches(all), cnt = wrap.querySelector('.phead .pcount'); if (cnt) cnt.textContent = String(list.length);
     if (!all.length) box.appendChild(h('div', { class: 'pempty' }, h('div', { text: 'No matches yet' }), h('div', { class: 'pempty2', text: 'Matches you log will appear here.' })));
     else if (!list.length) box.appendChild(h('div', { class: 'pempty' }, h('div', { text: 'No matches found' })));
     var lastMonth = '';
@@ -1655,10 +1718,7 @@
       }
       plain(); box.appendChild(row);
     });
-    wrap.appendChild(box);
-    hs.appendChild(wrap);
-    if (keepFocus) { var si = $('homeSearch'); if (si) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); } }
-    tickHome();
+    }
   }
   function removeMatch(id) {
     S.matches = S.matches.filter(function (x) { return x.id !== id; });
@@ -1806,8 +1866,8 @@
            '<svg class="tuarrow" viewBox="0 0 100 50" fill="none"><path d="M92 9 C 66 9, 40 18, 20 34" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/><path d="M21 25 L18 36 L29 37" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tubench"><div class="tubl tudrag"><span class="tup sm">19</span>Schade</div><div class="tubl"><span class="tup sm">14</span>Lewis-Potter</div><div class="tubl"><span class="tup sm">23</span>Yarmoliuk</div></div></div>' },
     { t: 'Notes', d: 'Press <b>Esc</b> to open your notes: each line records the timecode as you start typing. Press <b>Esc</b> again to close notes and return to log screen.',
       pic: '<div class="tuc tunt"><div class="tuesc"><kbd>Esc</kbd></div><div class="tunotes"><div class="tunr"><span class="tutc f">20:09:12</span><span class="tumin f">18\'</span><span>Defensive line too high, space in behind</span></div><div class="tunr"><span class="tutc f">20:15:40</span><span class="tumin f">24\'</span><span>High press working, three turnovers</span></div><div class="tunr"><span class="tutc f">20:21:03</span><span class="tumin f">30\'</span><span>Check VAR angle for the handball</span></div></div></div>' },
-    { t: 'Groups', d: 'Create a <b>group</b> from the home screen and invite your team by email. Pick the group in <b>New match</b> to share the finished log with everyone in it.',
-      pic: '<div class="tuc tugp"><div class="tugh"><span>Mine</span><span class="on">Euros 2028</span></div><div class="tugs">France</div><div class="tugr"><span class="tutc f">1 Jul</span><span class="tug1"><span class="tud sm" style="background:#3b6fd4"></span>France</span><b>2\u20131</b><span class="tug2">Germany<span class="tud sm" style="background:#8a8a8a"></span></span><span class="tugb">Sam</span></div><div class="tugr"><span class="tutc f">25 Jun</span><span class="tug1"><span class="tud sm" style="background:#3b6fd4"></span>France</span><b>0\u20130</b><span class="tug2">Netherlands<span class="tud sm" style="background:#f07f1a"></span></span><span class="tugb">Priya</span></div><div class="tugr"><span class="tutc f">17 Jun</span><span class="tug1"><span class="tud sm" style="background:#c8323c"></span>Belgium</span><b>1\u20132</b><span class="tug2">France<span class="tud sm" style="background:#3b6fd4"></span></span><span class="tugb">Alex</span></div></div>' }
+    { t: 'Groups', d: 'Create a <b>group</b> from the home screen and invite your team by email. Tick <b>Share with group</b> in New match to share the finished log with everyone in it.',
+      pic: '<div class="tuc tugp"><div class="tugh"><span class="tume"></span><span class="on">Euros 2028</span></div><div class="tugs">France</div><div class="tugr"><span class="tutc f">1 Jul</span><span class="tug1"><span class="tud sm" style="background:#3b6fd4"></span>France</span><b>2\u20131</b><span class="tug2">Germany<span class="tud sm" style="background:#8a8a8a"></span></span><span class="tugb">Sam</span></div><div class="tugr"><span class="tutc f">25 Jun</span><span class="tug1"><span class="tud sm" style="background:#3b6fd4"></span>France</span><b>0\u20130</b><span class="tug2">Netherlands<span class="tud sm" style="background:#f07f1a"></span></span><span class="tugb">Priya</span></div><div class="tugr"><span class="tutc f">17 Jun</span><span class="tug1"><span class="tud sm" style="background:#c8323c"></span>Belgium</span><b>1\u20132</b><span class="tug2">France<span class="tud sm" style="background:#3b6fd4"></span></span><span class="tugb">Alex</span></div></div>' }
   ];
   var tutI = 0, tutFirst = false;
   function tutOpen() { return !$('tutScrim').hidden; }
@@ -1825,7 +1885,7 @@
     var box = $('tut'), p = TUT[tutI], last = tutI === TUT.length - 1;
     box.textContent = '';
     box.appendChild(h('div', { class: 'mh tuh' }, h('h2', { text: 'How to use Timecode' }), h('button', { class: 'sx', 'aria-label': 'Close', title: 'Close', text: '\u00d7', onclick: closeTutorial })));
-    var pic = h('div', { class: 'tupic' }); pic.innerHTML = p.pic; box.appendChild(pic);
+    var pic = h('div', { class: 'tupic' }); pic.innerHTML = p.pic; var me = pic.querySelector('.tume'); if (me) me.textContent = firstName(); box.appendChild(pic);
     var body = h('div', { class: 'tubody' });
     body.appendChild(h('div', { class: 'tustep', text: (tutI + 1) + ' of ' + TUT.length }));
     body.appendChild(h('h2', { class: 'tut', text: p.t }));
@@ -1884,9 +1944,10 @@
     xb.addEventListener('click', function () { summaryOpen = false; });
     var last = null, tools = h('span', { class: 'sumtools' });
     if (!x.shared && groups.length) {
-      var nl = h('label', { class: 'sumnt', hidden: !x.group_id || !hasNotes(x) }, h('input', { type: 'checkbox', class: 'switch', checked: !!x.share_notes, onchange: function (e) { x.share_notes = e.target.checked; saveMatch(x); } }), 'Include notes');
+      var canNote = function () { return groupNames(x.group_ids).length > 0 && hasNotes(x); };
+      var nl = h('label', { class: 'sumnt', hidden: !canNote() }, h('input', { type: 'checkbox', class: 'switch', checked: !!x.share_notes, onchange: function (e) { x.share_notes = e.target.checked; saveMatch(x); } }), 'Include notes');
       tools.appendChild(nl);
-      tools.appendChild(groupSelect(groupById(x.group_id) ? x.group_id : '', function (v) { x.group_id = v || null; if (!v) x.share_notes = false; nl.querySelector('input').checked = !!x.share_notes; nl.hidden = !v || !hasNotes(x); saveMatch(x); var g = groupById(v); toast(g ? 'Shared with ' + g.name : 'No longer shared'); }));
+      tools.appendChild(groupPick((x.group_ids || []).filter(groupById), function (ids) { x.group_ids = ids; if (!ids.length) x.share_notes = false; nl.querySelector('input').checked = !!x.share_notes; nl.hidden = !canNote(); saveMatch(x); }, 'Not shared'));
     }
     tools.appendChild(h('button', { class: 'btn sm', text: 'Copy log', onclick: function () { if (last) copyText(logText(x, last, L.scoreText(x.shared ? x.score : L.scoreOf(last, goalKeys()))), 'Log copied'); } }));
     xb.before(tools);
