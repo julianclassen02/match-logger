@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 198;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 199;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -521,7 +521,7 @@
     var aw = h('input', { id: 'nmAway', placeholder: 'Away team', autocomplete: 'off' });
     function go() {
       if (!d.competition) { toast('Enter the competition'); return; }
-      if (d.shareBad && d.shareBad()) { toast('Choose a group, or untick Share log'); return; }
+      if (d.shareBad && d.shareBad()) { toast('Choose a group, or untick Share logs'); return; }
       d.home = hm.value.trim(); d.away = aw.value.trim();
       var blank = { blankHome: !d.home, blankAway: !d.away }, rd = d.read, shots = d.shots.slice();
       var m = newMatch(d); closeModal(); $('who').focus();
@@ -633,7 +633,7 @@
       };
       keep(true);
       body.insertBefore(h('div', { class: 'nmrow' }, h('div', { class: 'nmlab', text: 'Share' }),
-        h('div', { class: 'nmcomp nmshare' }, h('div', { class: 'checks' }, h('label', { for: 'nmShare' }, on, 'Share log'), h('label', { for: 'nmNotes' }, nt, 'Add notes')), gp)), body.lastChild);
+        h('div', { class: 'nmcomp nmshare' }, h('div', { class: 'checks' }, h('label', { for: 'nmShare' }, on, 'Share logs'), h('label', { for: 'nmNotes' }, nt, 'Add notes')), gp)), body.lastChild);
     }
     var x = h('button', { class: 'sx', 'aria-label': 'Close', title: 'Close', text: '\u00d7', onclick: closeModal });
     openModal('New match', body, [links, h('button', { class: 'btn quiet', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Enter', onclick: go })]);
