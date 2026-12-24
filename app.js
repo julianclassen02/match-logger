@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 190;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 191;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1793,7 +1793,7 @@
     if (groups.length || sharedLogs().length) wrap.appendChild(groupTabs());
     var mine = homeTab === 'mine', draw = mine ? drawMine : drawGroupLogs, gq = null;
     if (!mine || all.length) {
-      gq = h('input', { class: 'gsearch', id: 'homeSearch', placeholder: mine ? 'Search by team or competition' : 'Search by team, competition or name', 'aria-label': 'Search past matches', autocomplete: 'off', spellcheck: 'false', value: grpQ });
+      gq = h('input', { class: 'gsearch', id: 'homeSearch', placeholder: mine ? 'Search by team or competition' : 'Search by team, competition or user', 'aria-label': 'Search past matches', autocomplete: 'off', spellcheck: 'false', value: grpQ });
       gq.addEventListener('input', function () { grpQ = gq.value; draw(); });
       gq.addEventListener('keydown', function (e) { if (e.key === 'Escape' && grpQ) { e.stopPropagation(); gq.value = grpQ = ''; draw(); } });
       wrap.appendChild(gq);
