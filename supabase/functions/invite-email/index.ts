@@ -18,7 +18,7 @@ const SITE = "https://timecodelog.com/";
 
 function letter(to: string, by: string, kind: string, name: string) {
   const link = SITE + "#join=" + encodeURIComponent(to), log = kind === "log";
-  const title = log ? (name ? `${by} shared ${name} with you` : `${by} shared a match log with you`) : `${by} invited you to ${name || "a group"}`;
+  const title = log ? `${by} shared a log with you` : `${by} invited you to ${name || "a group"}`;
   const about = "Create an account with this email address to see " + (log ? "the log." : "the logs shared in the group.");
   return {
     from: "Timecode <no-reply@timecodelog.com>",
