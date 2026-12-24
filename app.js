@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 188;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 189;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1957,12 +1957,6 @@
     var xb = m.querySelector('.mh button'); xb.textContent = '\u00d7'; xb.className = 'btn quiet xbtn'; xb.setAttribute('aria-label', 'Close');
     xb.addEventListener('click', function () { summaryOpen = false; });
     var last = null, tools = h('span', { class: 'sumtools' });
-    if (!x.shared && groups.length) {
-      var canNote = function () { return groupNames(x.group_ids).length > 0 && hasNotes(x); };
-      var nl = h('label', { class: 'sumnt', hidden: !canNote() }, h('input', { type: 'checkbox', class: 'switch', checked: !!x.share_notes, onchange: function (e) { x.share_notes = e.target.checked; saveMatch(x); } }), 'Include notes');
-      tools.appendChild(nl);
-      tools.appendChild(groupPick((x.group_ids || []).filter(groupById), function (ids) { x.group_ids = ids; if (!ids.length) x.share_notes = false; nl.querySelector('input').checked = !!x.share_notes; nl.hidden = !canNote(); saveMatch(x); if (!match()) renderHome(); }, 'Not shared'));
-    }
     tools.appendChild(h('button', { class: 'btn sm', text: 'Copy log', onclick: function () { if (last) copyText(logText(x, last, L.scoreText(x.shared ? x.score : L.scoreOf(last, goalKeys()))), 'Log copied'); } }));
     xb.before(tools);
     function paint(events) {
