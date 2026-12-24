@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 203;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 204;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -190,7 +190,7 @@
   /* ================= auth ================= */
   var authMode = 'in';
   /* Off until launch: switches sign-up from access codes to email confirmation and promo codes. */
-  var PAID = !!window.PAID_SIGNUP;
+  var PAID = !!window.PAID_SIGNUP, PROMO = !!window.PROMO_CODES;  /* the promo code box is off for now */
   /* The link in an invite email opens sign-up with the address filled in; an open invite stands in for the access code. */
   var joinMail = (function () {
     var m = /^#join=([^&]{3,400})$/.exec(location.hash); if (!m) return '';
@@ -210,7 +210,7 @@
   function renderAuth() {
     var up = authMode === 'up';
     $('authForm').hidden = false; $('inbox').hidden = true;
-    $('codeRow').hidden = !up || (!PAID && !!(joinMail || linkToken())); $('nameRow').hidden = !up; $('authTerms').hidden = !(up && PAID);
+    $('codeRow').hidden = !up || (PAID ? !PROMO : !!(joinMail || linkToken())); $('nameRow').hidden = !up; $('authTerms').hidden = !(up && PAID);
     if (PAID) $('codeLabel').textContent = 'Promo code (optional)';
     $('authGo').textContent = up ? 'Create account' : 'Sign in';
     $('aPass').autocomplete = up ? 'new-password' : 'current-password';
@@ -241,7 +241,7 @@
         var first = $('aFirst').value.trim(), last = $('aLast').value.trim();
         if (!first || !last) { err.textContent = 'Enter your first and last name.'; return; }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Invalid email'; return; }
-        var code = $('aCode').value.trim().toUpperCase();
+        var code = PAID && !PROMO ? '' : $('aCode').value.trim().toUpperCase();
         if (!code && !PAID && !joinMail && !linkToken()) { err.textContent = 'Enter your access code.'; return; }
         if (pass.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
         var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: PAID ? undefined : code, promo_code: PAID ? code : undefined, join_token: linkToken() || undefined, display_name: first + ' ' + last }, emailRedirectTo: location.origin + location.pathname } });

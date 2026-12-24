@@ -5,5 +5,6 @@ window.MATCH_LOGGER_CONFIG = {
   supabaseKey: 'sb_publishable_jid_i2XLjaH5j-9etTmGLQ_3xw64nbN'
 };
 
-// Sign-up is open to anyone: no access codes, optional promo code.
+// Sign-up is open to anyone: no access codes. Set PROMO_CODES to true to show the promo code box.
 window.PAID_SIGNUP = true;
+window.PROMO_CODES = false;
