@@ -255,7 +255,7 @@
       return;
     }
     if (S.uid === session.user.id) return;
-    S.uid = session.user.id; S.email = session.user.email || ''; homeTab = 'mine'; grpQ = ''; grpLogs = {}; groups = readGroups(); invites = [];
+    S.uid = session.user.id; S.email = session.user.email || ''; homeTab = 'mine'; grpQ = ''; grpLogs = {}; groups = readGroups(); invites = []; sentTo = {}; grpBack = null;
     $('auth').hidden = true; $('app').hidden = false;
     loadOutbox();
     var c = readCache();
@@ -269,7 +269,7 @@
     fetchUsage(); paidReturn();
     flush();
     await pull(); if (S.uid !== session.user.id) return;
-    await fetchGroups(); await fetchInvites();
+    await fetchGroups(); await fetchInvites(); await fetchShared();
     if (S.uid === session.user.id && !settings().tut && !match()) { if ($('modalScrim').hidden) openTutorial(true); else tutAfter = true; }  /* an invite comes first */
   }
 
@@ -649,7 +649,7 @@
   /* ================= groups ================= */
   /* A group sees the finished logs its members share with it. Other people's logs come from the group_* functions on the
      server, never from the matches table, and are read-only. */
-  var groups = [], invites = [], homeTab = 'mine', grpQ = '', grpLogs = {};
+  var groups = [], invites = [], sentTo = {}, homeTab = 'mine', grpQ = '', grpLogs = {};
   function readGroups() { try { var g = JSON.parse(localStorage.getItem('ml:groups:' + S.uid)); return Array.isArray(g) ? g : []; } catch (e) { return []; } }
   function groupById(id) { return groups.filter(function (g) { return g.id === id; })[0] || null; }
   async function fetchGroups() {
@@ -658,14 +658,14 @@
       var r = await sb.rpc('my_groups'); if (r.error || !Array.isArray(r.data) || S.uid !== uid) return groups;
       groups = r.data;
       try { localStorage.setItem('ml:groups:' + uid, JSON.stringify(groups)); } catch (e) {}
-      if (homeTab !== 'mine' && !groupById(homeTab)) homeTab = 'mine';
+      if (homeTab !== 'mine' && homeTab !== '@me' && !groupById(homeTab)) homeTab = 'mine';
       if (!match()) renderHome();
     } catch (e) { /* offline */ }
     return groups;
   }
   async function fetchGroupLogs(id) {
     try {
-      var r = await sb.rpc('group_matches', { gid: id }); if (r.error) throw r.error;
+      var r = id === '@me' ? await sb.rpc('shared_with_me') : await sb.rpc('group_matches', { gid: id }); if (r.error) throw r.error;
       r.data.forEach(function (x) { x.shared = true; });
       var same = grpLogs[id] && JSON.stringify(grpLogs[id]) === JSON.stringify(r.data);
       grpLogs[id] = r.data; if (!same && homeTab === id && !match()) drawGroupLogs();
@@ -694,7 +694,7 @@
   }
   function savedText(m) { var n = groupNames(m.group_ids); return n.length ? 'Log saved and shared with ' + (n.length > 2 ? n.length + ' groups' : n.join(' and ')) : 'Log saved to Past matches'; }
   /* People without an account get an email; the server decides who still needs one. */
-  function mailInvites(gid) { try { sb.functions.invoke('invite-email', { body: { group_id: gid } }).catch(function () {}); } catch (e) {} }
+  function mailInvites(gid) { try { sb.functions.invoke('invite-email', { body: { id: gid } }).catch(function () {}); } catch (e) {} }
   function groupIcon() { var s = h('span', { class: 'gi', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.2c.5-3.4 3-5.4 6.2-5.4s5.700 2 6.200 5.400"/><path d="M15.600 4.900a3.300 3.300 0 0 1 0 6.200"/><path d="M17.700 14.200c1.900.7 3.200 2.400 3.500 5"/></svg>'; return s; }
   function copyText(t, done) { navigator.clipboard.writeText(t).then(function () { toast(done); }, function () { toast('Could not copy'); }); }
   async function groupCall(fn, args) {
@@ -713,8 +713,9 @@
     return el;
   }
   /* One window: a new group (name, people, admin setting) on top, your groups below. Nothing is saved until Create. */
-  var grpNew = null;
+  var grpNew = null, grpBack = null;
   function openGroups(keep) {
+    grpBack = null;
     if (keep !== true || !grpNew) grpNew = { name: '', typed: '', mails: [], all: false };
     var d = grpNew, list = h('div', { class: 'glist' });
     function drawList() {
@@ -816,7 +817,7 @@
         await fetchGroups(); openGroup(id);
       }) : null,
       gsec(g.members.length + (g.members.length === 1 ? ' member' : ' members'), 'fill', mem)],
-      [h('button', { class: 'btn backb', text: 'Back', onclick: function () { openGroups(true); } }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
+      [h('button', { class: 'btn backb', text: 'Back', onclick: function () { var b = grpBack; grpBack = null; if (b) b(); else openGroups(true); } }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
   }
   /* Invites arrive inside the app: a pop-up on the home screen the first time, then a dot on the Groups icon until answered. */
   function seenInvites() { try { return JSON.parse(localStorage.getItem('ml:inv:' + S.uid)) || []; } catch (e) { return []; } }
@@ -846,10 +847,80 @@
     openModal('Join ' + v.name + '?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: v.by + ' invited you to share match logs.' })), [go]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
   }
+  /* One-off shares: sentTo is who you shared your own logs with; logs others shared with you sit under their own tab. */
+  async function fetchShared() {
+    var uid = S.uid; if (!uid) return;
+    try {
+      var r = await Promise.all([sb.rpc('my_shares'), sb.rpc('shared_with_me')]); if (S.uid !== uid) return;
+      var was = JSON.stringify([sentTo, grpLogs['@me']]);
+      if (!r[0].error && r[0].data) sentTo = r[0].data;
+      if (!r[1].error && Array.isArray(r[1].data)) { r[1].data.forEach(function (x) { x.shared = true; }); grpLogs['@me'] = r[1].data; if (homeTab === '@me' && !r[1].data.length) homeTab = 'mine'; }
+      if (!match() && JSON.stringify([sentTo, grpLogs['@me']]) !== was) renderHome();
+      showShared();
+    } catch (e) { /* offline */ }
+  }
+  function sharedLogs() { return grpLogs['@me'] || []; }
+  function showShared() {
+    if (!S.uid || match() || overlayOpen()) return;
+    var key = 'ml:shr:' + S.uid, seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch (e) {}
+    var fresh = sharedLogs().filter(function (x) { return seen.indexOf(x.id) < 0 && Date.now() - new Date(x.at) < 7 * 864e5; }), x = fresh[0]; if (!x) return;
+    try { localStorage.setItem(key, JSON.stringify(seen.concat(fresh.map(function (y) { return y.id; })).slice(-100))); } catch (e) {}
+    var one = fresh.length === 1;
+    openModal(x.by + ' shared ' + (one ? 'a log' : fresh.length + ' logs'), h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: fresh.slice(0, 3).map(logName).join(', ') })),
+      [h('button', { class: 'btn primary', text: 'View', onclick: function () { homeTab = '@me'; grpQ = ''; renderHome(); if (one) openSummary(x); else closeModal(); } })]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+  }
+  function logName(x) { return x.home + ' ' + L.scoreText(x.score) + ' ' + x.away; }
+  function sharedNames(m) { return groupNames(m.group_ids).concat(sentTo[m.id] || []); }
+  /* Everything about sharing one finished log. Each choice is saved as it is made. */
+  function openShare(x) {
+    var mails = (sentTo[x.id] || []).slice(), here = function () { return $('modal').contains(chips) && !$('modalScrim').hidden; };
+    function refresh() { if (!match()) renderHome(); }
+    var tick = h('div', { class: 'gpills' });
+    groups.forEach(function (g) {
+      tick.appendChild(h('label', null, h('input', { type: 'checkbox', class: 'switch', checked: (x.group_ids || []).indexOf(g.id) >= 0, onchange: function (e) {
+        x.group_ids = (x.group_ids || []).filter(function (y) { return y !== g.id; }); if (e.target.checked) x.group_ids.push(g.id);
+        saveMatch(x); delete grpLogs[g.id]; refresh();
+      } }), h('span', { text: g.name })));
+    });
+    var inp = h('input', { placeholder: 'Group name', maxlength: '40', 'aria-label': 'Group name', autocomplete: 'off', spellcheck: 'false' }), mk = h('button', { class: 'btn', text: 'Create', disabled: true, onclick: create });
+    inp.addEventListener('input', function () { mk.disabled = !inp.value.trim(); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); create(); } });
+    async function create() {
+      var name = inp.value.replace(/\s+/g, ' ').trim(); if (!name || mk.disabled) return; mk.disabled = true;
+      var r = await groupCall('create_group', { gname: name, everyone_admin: false, mails: [] });
+      if (!r.ok) { mk.disabled = false; toast(/too_many/.test(r.why) ? 'You have reached 20 groups' : 'Could not create the group. Check your connection.'); return; }
+      x.group_ids = (x.group_ids || []).concat(r.data); saveMatch(x); await fetchGroups(); refresh();
+      toast(name + ' created with this log in it'); if (here()) { grpBack = function () { openShare(x); }; openGroup(r.data); }
+    }
+    var line = emailLine('Share', async function (to, b) {
+      if (to === S.email.toLowerCase()) { toast('This is your own log'); return; }
+      if (mails.indexOf(to) >= 0) { line.clear(); return; }
+      b.disabled = true; var r = await groupCall('share_match', { mid: x.id, mail: to });
+      if (!r.ok) { b.disabled = false; toast(/bad_email/.test(r.why) ? 'Check the email address' : /too_many/.test(r.why) ? 'A log can be shared with up to 20 people' : 'Could not share it. Check your connection.'); return; }
+      mails.push(to); sentTo[x.id] = mails.slice(); mailInvites(x.id); drawChips(); refresh(); if (here()) line.clear(); toast('Shared with ' + to);
+    });
+    var chips = h('div', { class: 'gchips' });
+    function drawChips() {
+      chips.textContent = ''; chips.hidden = !mails.length;
+      mails.forEach(function (e) { chips.appendChild(h('span', { class: 'gchip' }, h('span', { text: e }), h('button', { 'aria-label': 'Stop sharing with ' + e, title: 'Stop sharing', text: '\u00d7', onclick: async function (ev) {
+        ev.currentTarget.disabled = true; var r = await groupCall('unshare_match', { mid: x.id, mail: e }); if (!r.ok) { drawChips(); toast('Could not stop sharing. Check your connection.'); return; }
+        mails = mails.filter(function (y) { return y !== e; }); sentTo[x.id] = mails.slice(); if (!mails.length) delete sentTo[x.id]; drawChips(); refresh();
+      } }))); });
+    }
+    drawChips();
+    groupModal('Share ' + logName(x), [
+      groups.length ? gsec('Add to a group', '', tick) : null,
+      gsec('Add to a new group', '', h('div', { class: 'gline' }, inp, mk)),
+      gsec('Share by email', '', line, chips),
+      hasNotes(x) ? h('label', { class: 'gadm' }, h('input', { type: 'checkbox', class: 'switch', checked: !!x.share_notes, onchange: function (e) { x.share_notes = e.target.checked; saveMatch(x); } }), 'Include notes') : null],
+      [h('button', { class: 'btn backb', text: 'Back', onclick: function () { openSummary(x); } }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
+    $('modal').classList.add('shrm');
+  }
   function firstName() { return ((S.profile && S.profile.display_name) || '').trim().split(' ')[0] || 'Mine'; }
   function groupTabs() {
     var t = h('div', { class: 'gtabs', role: 'tablist', 'aria-label': 'Past matches' });
-    [{ id: 'mine', name: firstName() }].concat(groups).forEach(function (g) {
+    [{ id: 'mine', name: firstName() }].concat(groups, sharedLogs().length ? [{ id: '@me', name: 'Shared with me' }] : []).forEach(function (g) {
       t.appendChild(h('button', { role: 'tab', 'aria-selected': String(homeTab === g.id), text: g.name, onclick: function () { if (homeTab === g.id) return; homeTab = g.id; grpQ = ''; renderHome(); } }));
     });
     return t;
@@ -869,8 +940,22 @@
       var mon = new Date(m.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
       if (mon !== lastMonth) { box.appendChild(h('div', { class: 'pmonth', text: mon })); lastMonth = mon; }
       function pre() { loadEvents(m.id, true).catch(function () {}); }
-      box.appendChild(h('div', { class: 'prow' }, h('button', { class: 'pmain gmain', title: 'View log', onclick: function () { openSummary(m); }, onpointerenter: pre, onfocus: pre },
-        h('span', { class: 'pdate mono', text: fmtDate(m.created_at) }), matchCell(m), h('span', { class: 'pcomp', text: m.competition || '' }), h('span', { class: 'pby', title: 'Logged by ' + m.by, text: m.mine ? 'You' : m.by }), h('span', { class: 'peye' }, eyeIcon())), h('span')));
+      var row = h('div', { class: 'prow' }); box.appendChild(row);
+      function plain() {
+        row.textContent = ''; row.classList.remove('asking');
+        row.appendChild(h('button', { class: 'pmain gmain', title: 'View log', onclick: function () { openSummary(m); }, onpointerenter: pre, onfocus: pre },
+        h('span', { class: 'pdate mono', text: fmtDate(m.created_at) }), matchCell(m), h('span', { class: 'pcomp', text: m.competition || '' }), h('span', { class: 'pby', title: 'Logged by ' + m.by, text: m.mine ? 'You' : m.by }), h('span', { class: 'peye' }, eyeIcon())));
+        row.appendChild(homeTab === '@me' ? h('button', { class: 'pdel', 'aria-label': 'Remove from my list', title: 'Remove from my list', text: '\u00d7', onclick: ask }) : h('span'));
+      }
+      function ask() {
+        row.textContent = ''; row.classList.add('asking');
+        row.appendChild(h('span', { class: 'pq', text: 'Remove ' + m.home + ' v ' + m.away + ' from your list?' }));
+        row.appendChild(h('span', { class: 'pqb' }, h('button', { class: 'btn sm quiet', text: 'Cancel', onclick: plain }), h('button', { class: 'btn sm danger', text: 'Remove', onclick: async function () {
+          var r = await groupCall('drop_shared', { mid: m.id }); if (!r.ok) { plain(); toast('Could not remove it. Check your connection.'); return; }
+          grpLogs['@me'] = sharedLogs().filter(function (y) { return y.id !== m.id; }); if (!sharedLogs().length) homeTab = 'mine'; renderHome();
+        } })));
+      }
+      plain();
     });
   }
   function matchCell(m) {
@@ -1698,13 +1783,13 @@
     var wrap = h('div', { class: 'hwrap' });
     wrap.appendChild(h('button', { class: 'newcard', onclick: openNewMatch },
       (function () { var s = h('span', { class: 'ncplus', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 2v16M2 10h16"/></svg>'; return s; })(),
-      h('span', { class: 'nctext' }, h('span', { class: 'nct', text: 'New match' }), h('span', { class: 'ncs', text: 'Teams, competition and lineup screenshots' }))));
+      h('span', { class: 'nctext' }, h('span', { class: 'nct', text: 'New match' }), h('span', { class: 'ncs', text: 'Enter teams, competition and lineup screenshots' }))));
 
     var all = S.matches.slice().sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
     /* the count sits right above the column of view icons */
     wrap.appendChild(h('div', { class: 'phead' }, h('div', { class: 'phin' }, h('span', { class: 'ptitle', text: 'Past matches' }), homeTab !== 'mine' ? h('span', { class: 'pcount', text: String((grpLogs[homeTab] || []).length) }) : all.length ? h('span', { class: 'pcount', text: String(all.length) }) : h('span')), h('span')));
 
-    if (groups.length) wrap.appendChild(groupTabs());
+    if (groups.length || sharedLogs().length) wrap.appendChild(groupTabs());
     var mine = homeTab === 'mine', draw = mine ? drawMine : drawGroupLogs, gq = null;
     if (!mine || all.length) {
       gq = h('input', { class: 'gsearch', id: 'homeSearch', placeholder: mine ? 'Search by team or competition' : 'Search by team, competition or name', 'aria-label': 'Search past matches', autocomplete: 'off', spellcheck: 'false', value: grpQ });
@@ -1731,7 +1816,7 @@
           h('span', { class: 'pdate mono', text: fmtDate(m.created_at) }),
           matchCell(m),
           h('span', { class: 'pcomp', text: m.competition || '' }),
-          h('span', { class: 'picons' }, groupNames(m.group_ids).length ? h('span', { class: 'pnote pshare', title: 'Shared with ' + groupNames(m.group_ids).join(', ') }, groupIcon()) : null,
+          h('span', { class: 'picons' }, sharedNames(m).length ? h('span', { class: 'pnote pshare', title: 'Shared with ' + sharedNames(m).join(', ') }, groupIcon()) : null,
             hasNotes(m) ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : null,
             h('span', { class: 'peye' }, eyeIcon()))));
         row.appendChild(h('button', { class: 'pdel', 'aria-label': 'Delete match', title: 'Delete match', text: '\u00d7', onclick: ask }));
@@ -1969,6 +2054,7 @@
     var xb = m.querySelector('.mh button'); xb.textContent = '\u00d7'; xb.className = 'btn quiet xbtn'; xb.setAttribute('aria-label', 'Close');
     xb.addEventListener('click', function () { summaryOpen = false; });
     var last = null, tools = h('span', { class: 'sumtools' });
+    if (!x.shared && x.ended_at) { var sb1 = h('button', { class: 'iconbtn shrb', 'aria-label': 'Share', title: 'Share', onclick: function () { openShare(x); } }, groupIcon()); tools.appendChild(sb1); }
     tools.appendChild(h('button', { class: 'btn sm', text: 'Copy log', onclick: function () { if (last) copyText(logText(x, last, L.scoreText(x.shared ? x.score : L.scoreOf(last, goalKeys()))), 'Log copied'); } }));
     xb.before(tools);
     function paint(events) {
@@ -2270,10 +2356,10 @@
   bindComposer(); bindGlobal(); bindNotes(); bindTutorial(); renderAuth();
   setInterval(tick, 100);
   setInterval(checkEnded, 20000);
-  setInterval(function () { if (!document.hidden && S.uid && !match()) fetchInvites(); }, 45000);
+  setInterval(function () { if (!document.hidden && S.uid && !match()) fetchInvites().then(fetchShared); }, 45000);
   setInterval(function () { if (invites.length) showInvite(); }, 1500);
   document.addEventListener('visibilitychange', checkEnded);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.uid && !match()) fetchInvites(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.uid && !match()) fetchInvites().then(fetchShared); });
   sb.auth.getSession().then(function (r) { onSession(r.data.session); });
   sb.auth.onAuthStateChange(function (_ev, session) { setTimeout(function () { onSession(session); }, 0); });
 })();

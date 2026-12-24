@@ -1,4 +1,4 @@
-// Timecode: emails the open invites of a group to people who have no account yet.
+// Timecode: emails people who have no account yet about an invite to a group, or a log shared with them.
 // Who may send, who still needs an email and the daily limits are decided in the database (claim_invite_emails).
 // The answer never says whether an address has an account. Secret: RESEND_API_KEY.
 const CORS = {
@@ -11,14 +11,15 @@ const json = (o: unknown, status = 200) =>
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 // Names are typed by users: anything that looks like a web or email address is not repeated in an email.
 const safe = (s: string, other: string) => {
-  const t = s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  const t = s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, " ").replace(/\s+/g, " ").trim().slice(0, 90);
   return !t || /\/\/|@|www\.|[\p{L}\d-]\.[\p{L}]{2,}/iu.test(t) ? other : t;
 };
 const SITE = "https://timecodelog.com/";
 
-function letter(to: string, by: string, group: string) {
-  const link = SITE + "#join=" + encodeURIComponent(to), title = `${by} invited you to ${group}`;
-  const about = "Timecode is a match logger for assistant producers. Create an account with this email address to see the logs shared in the group.";
+function letter(to: string, by: string, kind: string, name: string) {
+  const link = SITE + "#join=" + encodeURIComponent(to), log = kind === "log";
+  const title = log ? (name ? `${by} shared ${name} with you` : `${by} shared a match log with you`) : `${by} invited you to ${name || "a group"}`;
+  const about = "Timecode is a match logger for assistant producers. Create an account with this email address to see " + (log ? "the log." : "the logs shared in the group.");
   const out = by === "Someone" ? "If you weren't expecting this, you can ignore this email." : `If you don't know ${by}, you can ignore this email.`;
   return {
     from: "Timecode <no-reply@timecodelog.com>",
@@ -45,19 +46,19 @@ Deno.serve(async (req) => {
     const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, KEY = Deno.env.get("RESEND_API_KEY");
     const who = await fetch(SB + "/auth/v1/user", { headers: { apikey: ANON, Authorization: req.headers.get("Authorization") || "" } });
     if (!who.ok) return json({ error: "not_signed_in" }, 401);
-    const user = await who.json(), gid = String((await req.json()).group_id || "");
-    if (!/^[0-9a-f-]{36}$/i.test(gid)) return json({ error: "bad_group" }, 400);
+    const user = await who.json(), ref = String((await req.json()).id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(ref)) return json({ error: "bad_id" }, 400);
     if (!KEY) return json({ error: "no_email_key" }, 500);
 
     const admin = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" };
-    const c = await fetch(`${SB}/rest/v1/rpc/claim_invite_emails`, { method: "POST", headers: admin, body: JSON.stringify({ gid, uid: user.id }) });
+    const c = await fetch(`${SB}/rest/v1/rpc/claim_invite_emails`, { method: "POST", headers: admin, body: JSON.stringify({ ref_id: ref, uid: user.id }) });
     if (!c.ok) return json({ error: "not_allowed" }, 403);
-    const rows: { id: string; email: string; group_name: string; by_name: string }[] = await c.json();
+    const rows: { id: string; email: string; kind: string; title: string; by_name: string }[] = await c.json();
     if (rows.length) {
       const r = await fetch("https://api.resend.com/emails/batch", {
         method: "POST",
         headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json", "x-batch-validation": "permissive" },
-        body: JSON.stringify(rows.map((x) => letter(x.email, safe(x.by_name, "Someone"), safe(x.group_name, "a group")))),
+        body: JSON.stringify(rows.map((x) => letter(x.email, safe(x.by_name, "Someone"), x.kind, safe(x.title, "")))),
       });
       if (!r.ok) {
         console.error("resend", r.status, (await r.text()).slice(0, 300));
