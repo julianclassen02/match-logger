@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 188;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 189;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -190,10 +190,17 @@
   var authMode = 'in';
   /* Off until launch: switches sign-up from access codes to email confirmation and promo codes. */
   var PAID = !!window.PAID_SIGNUP;
+  /* The link in an invite email opens sign-up with the address filled in; an open invite stands in for the access code. */
+  var joinMail = (function () {
+    var m = /^#join=([^&]{3,400})$/.exec(location.hash); if (!m) return '';
+    try { history.replaceState(null, '', location.pathname + location.search); m = decodeURIComponent(m[1]); } catch (e) { return ''; }
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m) ? m : '';
+  })();
+  if (joinMail) { authMode = 'up'; $('aEmail').value = joinMail; }
   function renderAuth() {
     var up = authMode === 'up';
     $('authForm').hidden = false; $('inbox').hidden = true;
-    $('codeRow').hidden = !up; $('nameRow').hidden = !up; $('authTerms').hidden = !(up && PAID);
+    $('codeRow').hidden = !up || (!PAID && !!joinMail); $('nameRow').hidden = !up; $('authTerms').hidden = !(up && PAID);
     if (PAID) $('codeLabel').textContent = 'Promo code (optional)';
     $('authGo').textContent = up ? 'Create account' : 'Sign in';
     $('aPass').autocomplete = up ? 'new-password' : 'current-password';
@@ -225,9 +232,10 @@
         if (!first || !last) { err.textContent = 'Enter your first and last name.'; return; }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Invalid email'; return; }
         var code = $('aCode').value.trim().toUpperCase();
-        if (!code && !PAID) { err.textContent = 'Enter your access code.'; return; }
+        if (!code && !PAID && !joinMail) { err.textContent = 'Enter your access code.'; return; }
         if (pass.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
         var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: PAID ? undefined : code, promo_code: PAID ? code : undefined, display_name: first + ' ' + last }, emailRedirectTo: location.origin + location.pathname } });
+        if (r.error && joinMail && !PAID && /database error|access_code/i.test(r.error.message)) { joinMail = ''; renderAuth(); err.textContent = 'No open invite for this email. Enter an access code.'; $('aCode').focus(); return; }
         if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? (PAID ? (code ? 'Invalid promo code' : 'Could not create the account. Try again.') : 'Invalid access code') : /email/i.test(r.error.message) && /valid|format/i.test(r.error.message) ? 'Invalid email' : r.error.message; return; }
         if (!r.data.session) {
           if (r.data.user && r.data.user.identities && !r.data.user.identities.length) { err.textContent = 'An account with this email already exists.'; return; }
@@ -243,7 +251,7 @@
 
   async function onSession(session) {
     if (!session) {
-      S.uid = null; document.title = 'Timecode'; $('app').hidden = true; $('auth').hidden = false; renderAuth(); $('aEmail').focus();
+      S.uid = null; document.title = 'Timecode'; $('app').hidden = true; $('auth').hidden = false; renderAuth(); $(joinMail ? 'aFirst' : 'aEmail').focus();
       return;
     }
     if (S.uid === session.user.id) return;
@@ -262,7 +270,7 @@
     flush();
     await pull(); if (S.uid !== session.user.id) return;
     await fetchGroups(); await fetchInvites();
-    if (S.uid === session.user.id && !settings().tut && !match()) openTutorial(true);
+    if (S.uid === session.user.id && !settings().tut && !match()) { if ($('modalScrim').hidden) openTutorial(true); else tutAfter = true; }  /* an invite comes first */
   }
 
   function pendingIds(table) {
@@ -685,6 +693,8 @@
     label(); return el;
   }
   function savedText(m) { var n = groupNames(m.group_ids); return n.length ? 'Log saved and shared with ' + (n.length > 2 ? n.length + ' groups' : n.join(' and ')) : 'Log saved to Past matches'; }
+  /* People without an account get an email; the server decides who still needs one. */
+  function mailInvites(gid) { try { sb.functions.invoke('invite-email', { body: { group_id: gid } }).catch(function () {}); } catch (e) {} }
   function groupIcon() { var s = h('span', { class: 'gi', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.2c.5-3.4 3-5.4 6.2-5.4s5.700 2 6.200 5.400"/><path d="M15.600 4.900a3.300 3.300 0 0 1 0 6.200"/><path d="M17.700 14.200c1.900.7 3.200 2.400 3.500 5"/></svg>'; return s; }
   function copyText(t, done) { navigator.clipboard.writeText(t).then(function () { toast(done); }, function () { toast('Could not copy'); }); }
   async function groupCall(fn, args) {
@@ -748,6 +758,7 @@
       mk.disabled = true; var n = d.mails.length;
       var r = await groupCall('create_group', { gname: name, everyone_admin: d.all, mails: d.mails });
       if (!r.ok) { mk.disabled = false; toast(/too_many/.test(r.why) ? 'You have reached 20 groups' : /bad_email/.test(r.why) ? 'Check the email addresses' : /full/.test(r.why) ? 'A group can have up to 100 people' : 'Could not create the group. Check your connection.'); return; }
+      if (n) mailInvites(r.data);
       grpNew = null; await fetchGroups(); if ($('modal').contains(list) && !$('modalScrim').hidden) openGroups(); toast(name + ' created' + (n ? ', ' + n + ' invited' : ''));
     }
     inp.addEventListener('input', function () { d.name = inp.value; mk.disabled = !inp.value.trim(); });
@@ -772,7 +783,7 @@
     var line = emailLine('Invite', async function (to, b) {
       b.disabled = true; var r = await groupCall('invite_to_group', { gid: id, mail: to });
       if (!r.ok) { b.disabled = false; toast(/already_member/.test(r.why) ? 'They are already in this group' : /bad_email/.test(r.why) ? 'Check the email address' : /full/.test(r.why) ? 'This group is full' : /not_admin/.test(r.why) ? 'You are no longer an admin of this group' : 'Could not send the invite. Check your connection.'); return; }
-      await fetchGroups(); openGroup(id); toast('Invited ' + to); var again = $('modal').querySelector('input[type=email]'); if (again) again.focus();
+      mailInvites(id); await fetchGroups(); openGroup(id); toast('Invited ' + to); var again = $('modal').querySelector('input[type=email]'); if (again) again.focus();
     });
     var mem = h('div', { class: 'glist' });
     g.members.forEach(function (u) {
@@ -1934,7 +1945,8 @@
     if (footer) { var f = h('div', { class: 'mf' }); footer.forEach(function (b) { if (b) f.appendChild(b); }); m.appendChild(f); }
     $('modalScrim').hidden = false;
   }
-  function closeModal() { $('modalScrim').hidden = true; summaryOpen = false; }
+  var tutAfter = false;
+  function closeModal() { $('modalScrim').hidden = true; summaryOpen = false; if (tutAfter) { tutAfter = false; if (S.uid && !settings().tut && !match()) openTutorial(true); } }
   /* Read-only review of a past match, shown over whatever screen the AP was on. Close with the x (or Esc) to return there. */
   var summaryOpen = false;
   /* Past-match logs are fetched once and kept in memory; hovering a row starts the fetch, so the pop-up opens filled. */
