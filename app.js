@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 194;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 195;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -697,7 +697,6 @@
   /* People without an account get an email; the server decides who still needs one. */
   function mailInvites(gid) { try { sb.functions.invoke('invite-email', { body: { id: gid } }).catch(function () {}); } catch (e) {} }
   function groupIcon() { var s = h('span', { class: 'gi', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.2c.5-3.4 3-5.4 6.2-5.4s5.700 2 6.200 5.400"/><path d="M15.600 4.900a3.300 3.300 0 0 1 0 6.200"/><path d="M17.700 14.200c1.900.7 3.200 2.400 3.500 5"/></svg>'; return s; }
-  function copyText(t, done) { navigator.clipboard.writeText(t).then(function () { toast(done); }, function () { toast('Could not copy'); }); }
   async function groupCall(fn, args) {
     try { var r = await sb.rpc(fn, args); if (!r.error) return { ok: true, data: r.data }; return { ok: false, why: r.error.message || '' }; } catch (e) { return { ok: false, why: '' }; }
   }
@@ -998,11 +997,81 @@
   function matchCell(m) {
     return h('span', { class: 'pmatch' }, h('span', { class: 'pteam ph' }, h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 0)) }), h('span', { class: 'ptn', text: m.home })), h('b', { class: 'pscore', text: L.scoreText(m.score) }), h('span', { class: 'pteam pa' }, h('span', { class: 'ptn', text: m.away }), h('i', { class: 'pdot', style: 'background:' + ctColor(teamCt(m, 1)) })));
   }
-  /* Plain columns, so it pastes into an email, a doc or a spreadsheet. */
-  function logText(x, events, score) {
-    var out = [x.home + ' ' + score + ' ' + x.away, [x.competition, fmtDate(x.created_at), x.shared && x.by ? 'Logged by ' + x.by : ''].filter(Boolean).join(' \u00b7 '), '', ['Timecode', 'Minute', 'Name', 'Description', 'Clip'].join('\t')];
-    events.forEach(function (r) { out.push([tcShort(r.tc), r.min_label === '-' ? '' : r.min_label, r.kind === 'marker' ? r.what : r.who, r.kind === 'marker' ? '' : r.what, r.evs || ''].join('\t')); });
-    return out.join('\n');
+  /* ================= export a finished log ================= */
+  function saveFile(blob, name) {
+    var a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 20000);
+  }
+  function longDate(iso) { try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
+  function fileName(x, score, ext) { return (x.home + ' ' + score + ' ' + x.away + ' ' + longDate(x.created_at)).replace(/\u2013/g, '-').replace(/[\\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '.' + ext; }
+  function isBreak(r) { return r.min_label === L.BREAK[r.period] && r.period !== 'p'; }
+  function exportCsv(x, events, score) {
+    /* spreadsheets set to a decimal comma expect semicolons between the columns */
+    var sep = (1.1).toLocaleString().indexOf(',') > 0 ? ';' : ',';
+    function cell(v) { v = String(v == null ? '' : v); if (/^([=@\t]|[+\-].)/.test(v)) v = "'" + v; return /[",;\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }  /* never lets a description run as a formula */
+    var rows = [['Timecode', 'Minute', 'Team', 'Name', 'Description', 'Clip']];
+    events.forEach(function (r) {
+      if (r.kind === 'marker') rows.push([tcShort(r.tc), isBreak(r) || r.min_label === '-' ? '' : r.min_label, '', '', r.what, r.evs || '']);
+      else rows.push([r.tc == null ? '' : tcShort(r.tc), r.min_label === '-' ? '' : r.min_label, r.team === 0 ? x.home : r.team === 1 ? x.away : '', r.who, r.what, r.evs || '']);
+    });
+    saveFile(new Blob(['\ufeff' + rows.map(function (r) { return r.map(cell).join(sep); }).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }), fileName(x, score, 'csv'));
+  }
+  /* The PDF maker and its fonts are only fetched the first time someone exports one. */
+  var pdfKit = null;
+  function loadPdfKit() {
+    function font(n) { return fetch('vendor/' + n).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { var u = new Uint8Array(b), t = ''; for (var i = 0; i < u.length; i += 8192) t += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(t); }); }
+    if (!pdfKit) pdfKit = Promise.all([new Promise(function (ok, no) { var s = h('script', { src: 'vendor/jspdf.umd.min.js' }); s.onload = ok; s.onerror = no; document.head.appendChild(s); }), font('pdf-regular.ttf'), font('pdf-semibold.ttf')]).catch(function (e) { pdfKit = null; throw e; });
+    return pdfKit;
+  }
+  async function exportPdf(x, events, score) {
+    var kit = await loadPdfKit(), d = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
+    ['regular', 'semibold'].forEach(function (n, i) { d.addFileToVFS(n + '.ttf', kit[i + 1]); d.addFont(n + '.ttf', 'tc', i ? 'bold' : 'normal'); });
+    var M = 40, W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight(), end = H - 46, y = 0;
+    var cols = [M, M + 66, M + 112, M + 246, W - M - 46], wide = [60, 40, 122, W - M - 46 - (M + 246) - 12, 46];
+    function font(bold, size, c) { d.setFont('tc', bold ? 'bold' : 'normal'); d.setFontSize(size); d.setTextColor(c || '#1a1a1a'); }
+    function fit(t, w) { t = String(t || ''); if (d.getTextWidth(t) <= w) return t; while (t && d.getTextWidth(t + '\u2026') > w) t = t.slice(0, -1); return t + '\u2026'; }
+    function heads() { font(false, 8, '#777777'); ['TIMECODE', 'MINUTE', 'NAME', 'DESCRIPTION', 'CLIP'].forEach(function (t, i) { d.text(t, cols[i], y); }); y += 7; d.setDrawColor('#d5d5d2'); d.setLineWidth(.6); d.line(M, y, W - M, y); }
+    function room(need, table) { if (y + need <= end) return; d.addPage(); y = M + 6; if (table) heads(); }
+    var hex = [0, 1].map(function (i) { return cssHex(ctColor(teamCt(x, i))); });
+    d.setProperties({ title: x.home + ' ' + score + ' ' + x.away, creator: 'Timecode' });
+    y = M + 14; font(true, 18); d.splitTextToSize(x.home + ' ' + score + ' ' + x.away, W - 2 * M).forEach(function (t) { d.text(t, M, y); y += 22; });
+    font(false, 10, '#666666'); y -= 4; d.text(fit([x.competition, longDate(x.created_at), 'Logged by ' + (x.shared ? x.by : (S.profile && S.profile.display_name) || S.email)].filter(Boolean).join('  \u00b7  '), W - 2 * M), M, y); y += 28;
+    heads();
+    events.forEach(function (r) {
+      if (r.kind === 'marker') {
+        room(30, true); d.setFillColor(isBreak(r) ? '#ecb92e' : '#38c97b'); d.rect(M, y + 3, W - 2 * M, 20, 'F');
+        font(true, 9.5, '#101510'); d.text(tcShort(r.tc), M + 6, y + 16.5); if (!isBreak(r)) d.text(String(r.min_label || ''), cols[1], y + 16.5); d.text(fit(String(r.what || '').toUpperCase(), 300), cols[2], y + 16.5); y += 26; return;
+      }
+      font(false, 10); var lines = d.splitTextToSize(String(r.what || ''), wide[3]), need = Math.max(1, lines.length) * 13 + 9; room(need, true);
+      var b = y + 14.5; font(false, 10, '#8a6900'); d.text(r.tc == null ? '' : tcShort(r.tc), cols[0], b); font(true, 10); d.text(r.min_label === '-' ? '' : String(r.min_label || ''), cols[1], b);
+      if (r.team === 0 || r.team === 1) { d.setFillColor(hex[r.team]); d.setDrawColor('#bbbbbb'); d.setLineWidth(.4); d.circle(cols[2] + 3, b - 3.5, 3, 'FD'); }
+      font(false, 10); d.text(fit(r.who, wide[2] - 12), cols[2] + 12, b); lines.forEach(function (t, i) { d.text(t, cols[3], b + i * 13); }); font(true, 10, '#157a47'); d.text(fit(r.evs, wide[4]), cols[4], b);
+      y += need; d.setDrawColor('#e6e6e3'); d.setLineWidth(.5); d.line(M, y, W - M, y);
+    });
+    if (!events.length) { font(false, 10, '#666666'); d.text('Nothing was logged in this match', M, y + 18); y += 24; }
+    var notes = parseNotes(x.notes);
+    if (notes.length) {
+      room(60); y += 28; font(true, 12); d.text('Notes', M, y); y += 6;
+      notes.forEach(function (n) { font(false, 10); var lines = d.splitTextToSize(n.t, W - M - cols[2]); room(lines.length * 13 + 6); font(false, 10, '#777777'); d.text(n.tc != null ? tcShort(n.tc) : '', cols[0], y + 13); d.text(String(n.min || ''), cols[1], y + 13); font(false, 10); lines.forEach(function (t, i) { d.text(t, cols[2], y + 13 + i * 13); }); y += lines.length * 13 + 5; });
+    }
+    var n = d.getNumberOfPages(); for (var i = 1; i <= n; i++) { d.setPage(i); font(false, 8, '#8a8a8a'); d.text('Timecode', M, H - 24); d.text(i + ' / ' + n, W - M, H - 24, { align: 'right' }); }
+    saveFile(d.output('blob'), fileName(x, score, 'pdf'));
+  }
+  function cssHex(c) { var k = document.createElement('canvas').getContext('2d'); k.fillStyle = c; return /^#/.test(k.fillStyle) ? k.fillStyle : '#888888'; }
+  /* An icon that opens a two-line list: CSV or PDF. */
+  function exportBtn(get) {
+    var list = h('div', { class: 'gpl expl', hidden: true, role: 'menu' }), btn = h('button', { class: 'iconbtn shrb', 'aria-label': 'Export', title: 'Export', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: function () { show(list.hidden); } }), el = h('span', { class: 'gpick' }, btn, list);
+    btn.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.500M7.500 8 12 3.500 16.500 8"/><path d="M4 14.500v4A2 2 0 0 0 6 20.500h12a2 2 0 0 0 2-2v-4"/></svg>';
+    function away(e) { if (!el.contains(e.target)) show(false); }
+    function esc(e) { if (e.key !== 'Escape') return; if (el.isConnected) { e.preventDefault(); e.stopPropagation(); btn.focus(); } show(false); }
+    function show(o) { list.hidden = !o; btn.setAttribute('aria-expanded', String(o)); window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', esc, true); if (o) { window.addEventListener('pointerdown', away, true); window.addEventListener('keydown', esc, true); } }
+    [['CSV file', exportCsv], ['PDF file', exportPdf]].forEach(function (o) {
+      list.appendChild(h('button', { role: 'menuitem', text: o[0], onclick: async function () {
+        var g = get(); show(false); if (!g) { toast('Still loading, try again'); return; }
+        try { await o[1](g.x, g.events, g.score); } catch (e) { toast('Could not make the file. Check your connection.'); }
+      } }));
+    });
+    return el;
   }
   /* ================= clock ================= */
   /* Timecode is the time of day from the laptop clock, plus the match's offset. */
@@ -2093,7 +2162,7 @@
     xb.addEventListener('click', function () { summaryOpen = false; });
     var last = null, tools = h('span', { class: 'sumtools' });
     if (!x.shared && x.ended_at) { var sb1 = h('button', { class: 'iconbtn shrb', 'aria-label': 'Share', title: 'Share', onclick: function () { openShare(x); } }, groupIcon()); tools.appendChild(sb1); }
-    tools.appendChild(h('button', { class: 'btn sm', text: 'Copy log', onclick: function () { if (last) copyText(logText(x, last, L.scoreText(x.shared ? x.score : L.scoreOf(last, goalKeys()))), 'Log copied'); } }));
+    tools.appendChild(exportBtn(function () { return last && { x: x, events: last, score: L.scoreText(x.shared ? x.score : L.scoreOf(last, goalKeys())) }; }));
     xb.before(tools);
     function paint(events) {
       var key = JSON.stringify(events.map(function (e) { return [e.id, e.who, e.what, e.evs, e.tc, e.min_label]; }));
