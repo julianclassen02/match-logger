@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 204;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 205;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -725,7 +725,7 @@
   function linkBtn(go) { return h('button', { class: 'btn', text: 'Link', title: 'Create an invite link', onclick: function (e) { go(e.currentTarget); } }); }
   var GROUP_MAX = 50;
   function emailLine(word, done, max) {
-    var mail = h('input', { type: 'email', placeholder: 'Email address' + (max ? ' (max ' + max + ')' : ''), 'aria-label': 'Email address', autocomplete: 'off', spellcheck: 'false' });
+    var mail = h('input', { type: 'email', placeholder: 'Email address' + (max ? ' (max ' + max + ' users)' : ''), 'aria-label': 'Email address', autocomplete: 'off', spellcheck: 'false' });
     var ok = function () { return /^\S+@\S+\.\S+$/.test(mail.value.trim()); }, b = h('button', { class: 'btn', text: word, disabled: true, onclick: function () { done(mail.value.trim().toLowerCase(), b); } });
     mail.addEventListener('input', function () { b.disabled = !ok(); });
     mail.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!b.disabled) done(mail.value.trim().toLowerCase(), b); } });
