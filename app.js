@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 213;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 214;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -2016,7 +2016,7 @@
       }
       function ask() {
         row.textContent = ''; row.classList.add('asking');
-        var also = sharedWhere(m); row.appendChild(h('span', { class: 'pq' }, 'Delete ' + m.home + ' v ' + m.away + ' and its log?', also ? h('span', { class: 'pqs', text: 'It will also be removed ' + (groupNames(m.group_ids).length ? 'from ' : 'for ') + also + '.' }) : null));
+        var also = sharedWhere(m); row.appendChild(h('span', { class: 'pq' }, 'Delete ' + m.home + ' v ' + m.away + ' and its log?', h('span', { class: 'pqs', text: (also ? 'It will also be removed ' + (groupNames(m.group_ids).length ? 'from ' : 'for ') + also + '. ' : '') + 'This action cannot be undone.' })));
         row.appendChild(h('span', { class: 'pqb' }, h('button', { class: 'btn sm quiet', text: 'Cancel', onclick: plain }), h('button', { class: 'btn sm danger', text: 'Delete', onclick: function () { removeMatch(m.id); } })));
       }
       plain(); box.appendChild(row);
