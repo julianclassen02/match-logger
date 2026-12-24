@@ -910,9 +910,9 @@
     }
     drawChips();
     groupModal('Share ' + logName(x), [
-      groups.length ? gsec('Add to a group', '', tick) : null,
+      groups.length ? gsec('Add to an existing group', '', tick) : null,
       gsec('Add to a new group', '', h('div', { class: 'gline' }, inp, mk)),
-      gsec('Share by email', '', line, chips),
+      gsec('Share with individual users', '', line, chips),
       hasNotes(x) ? h('label', { class: 'gadm' }, h('input', { type: 'checkbox', class: 'switch', checked: !!x.share_notes, onchange: function (e) { x.share_notes = e.target.checked; saveMatch(x); } }), 'Include notes') : null],
       [h('button', { class: 'btn backb', text: 'Back', onclick: function () { openSummary(x); } }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
     $('modal').classList.add('shrm');
