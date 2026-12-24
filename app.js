@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 200;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 201;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -197,11 +197,20 @@
     try { history.replaceState(null, '', location.pathname + location.search); m = decodeURIComponent(m[1]); } catch (e) { return ''; }
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m) ? m : '';
   })();
+  /* A group link is remembered through sign-up, which may finish in another tab, for up to 7 days. */
+  function linkFromUrl() {
+    var m = /^#group=([0-9a-f]{32})$/.exec(location.hash); if (!m) return false;
+    try { history.replaceState(null, '', location.pathname + location.search); localStorage.setItem('ml:join', JSON.stringify({ t: m[1], at: Date.now() })); } catch (e) {}
+    return true;
+  }
+  function linkToken() { try { var j = JSON.parse(localStorage.getItem('ml:join')); return j && Date.now() - j.at < 7 * 864e5 ? j.t : ''; } catch (e) { return ''; } }
+  function dropLink() { try { localStorage.removeItem('ml:join'); } catch (e) {} }
+  if (linkFromUrl()) authMode = 'up';
   if (joinMail) { authMode = 'up'; $('aEmail').value = joinMail; }
   function renderAuth() {
     var up = authMode === 'up';
     $('authForm').hidden = false; $('inbox').hidden = true;
-    $('codeRow').hidden = !up || (!PAID && !!joinMail); $('nameRow').hidden = !up; $('authTerms').hidden = !(up && PAID);
+    $('codeRow').hidden = !up || (!PAID && !!(joinMail || linkToken())); $('nameRow').hidden = !up; $('authTerms').hidden = !(up && PAID);
     if (PAID) $('codeLabel').textContent = 'Promo code (optional)';
     $('authGo').textContent = up ? 'Create account' : 'Sign in';
     $('aPass').autocomplete = up ? 'new-password' : 'current-password';
@@ -233,10 +242,10 @@
         if (!first || !last) { err.textContent = 'Enter your first and last name.'; return; }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Invalid email'; return; }
         var code = $('aCode').value.trim().toUpperCase();
-        if (!code && !PAID && !joinMail) { err.textContent = 'Enter your access code.'; return; }
+        if (!code && !PAID && !joinMail && !linkToken()) { err.textContent = 'Enter your access code.'; return; }
         if (pass.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
-        var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: PAID ? undefined : code, promo_code: PAID ? code : undefined, display_name: first + ' ' + last }, emailRedirectTo: location.origin + location.pathname } });
-        if (r.error && joinMail && !PAID && /database error|access_code/i.test(r.error.message)) { joinMail = ''; renderAuth(); err.textContent = 'No open invite for this email. Enter an access code.'; $('aCode').focus(); return; }
+        var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: PAID ? undefined : code, promo_code: PAID ? code : undefined, join_token: linkToken() || undefined, display_name: first + ' ' + last }, emailRedirectTo: location.origin + location.pathname } });
+        if (r.error && (joinMail || linkToken()) && !PAID && /database error|access_code/i.test(r.error.message)) { var viaLink = !joinMail; joinMail = ''; dropLink(); renderAuth(); err.textContent = viaLink ? 'That link no longer works. Enter an access code.' : 'No open invite for this email. Enter an access code.'; $('aCode').focus(); return; }
         if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? (PAID ? (code ? 'Invalid promo code' : 'Could not create the account. Try again.') : 'Invalid access code') : /email/i.test(r.error.message) && /valid|format/i.test(r.error.message) ? 'Invalid email' : r.error.message; return; }
         if (!r.data.session) {
           if (r.data.user && r.data.user.identities && !r.data.user.identities.length) { err.textContent = 'An account with this email already exists.'; return; }
@@ -252,7 +261,7 @@
 
   async function onSession(session) {
     if (!session) {
-      S.uid = null; document.title = 'Timecode'; $('app').hidden = true; $('auth').hidden = false; renderAuth(); $(joinMail ? 'aFirst' : 'aEmail').focus();
+      S.uid = null; document.title = 'Timecode'; $('app').hidden = true; $('auth').hidden = false; renderAuth(); $(authMode === 'up' ? 'aFirst' : 'aEmail').focus();
       return;
     }
     if (S.uid === session.user.id) return;
@@ -270,7 +279,8 @@
     fetchUsage(); paidReturn();
     flush();
     await pull(); if (S.uid !== session.user.id) return;
-    await fetchGroups(); await fetchInvites(); await fetchShared();
+    S.metaLink = !settings().tut && session.user.user_metadata && session.user.user_metadata.join_token || '';
+    await fetchGroups(); await checkLink(); await fetchInvites(); await fetchShared();
     if (S.uid === session.user.id && !settings().tut && !match()) { if ($('modalScrim').hidden) openTutorial(true); else tutAfter = true; }  /* an invite comes first */
   }
 
@@ -703,8 +713,12 @@
   function groupModal(title, body, footer) { var b = h('div', { class: 'mb grpb' }); body.forEach(function (x) { if (x) b.appendChild(x); }); openModal(title, b, footer); $('modal').classList.add('grpm'); }
   function gsec(title, cls) { var x = h('div', { class: 'grpsec' + (cls ? ' ' + cls : '') }, h('div', { class: 'label', text: title })); for (var i = 2; i < arguments.length; i++) if (arguments[i]) x.appendChild(arguments[i]); return x; }
   function adminBox(on, change) { return h('label', { class: 'gadm' }, h('input', { type: 'checkbox', class: 'switch', checked: on, onchange: function (e) { change(e.target.checked, e.target); } }), 'Make everyone an admin'); }
-  function emailLine(word, done) {
-    var mail = h('input', { type: 'email', placeholder: 'Email address', 'aria-label': 'Email address', autocomplete: 'off', spellcheck: 'false' });
+  function linkUrl(t) { return location.origin + location.pathname.replace(/index\.html$/, '') + '#group=' + t; }
+  async function copyLink(t, said) { try { await navigator.clipboard.writeText(linkUrl(t)); toast(said || 'Link copied'); } catch (e) { toast('Press Copy to copy the link'); } }
+  function linkBtn(go) { return h('button', { class: 'btn', text: 'Link', title: 'Create an invite link', onclick: function (e) { go(e.currentTarget); } }); }
+  var GROUP_MAX = 50;
+  function emailLine(word, done, max) {
+    var mail = h('input', { type: 'email', placeholder: 'Email address' + (max ? ' (max ' + max + ')' : ''), 'aria-label': 'Email address', autocomplete: 'off', spellcheck: 'false' });
     var ok = function () { return /^\S+@\S+\.\S+$/.test(mail.value.trim()); }, b = h('button', { class: 'btn', text: word, disabled: true, onclick: function () { done(mail.value.trim().toLowerCase(), b); } });
     mail.addEventListener('input', function () { b.disabled = !ok(); });
     mail.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!b.disabled) done(mail.value.trim().toLowerCase(), b); } });
@@ -745,21 +759,26 @@
     async function answer(v, yes, btn) { btn.disabled = true; if (await answerInvite(v, yes)) { if (yes) closeModal(); else openGroups(true); } else btn.disabled = false; }
     var inp = h('input', { class: 'gname', placeholder: 'Group name', maxlength: '40', 'aria-label': 'Group name', autocomplete: 'off', spellcheck: 'false', value: d.name });
     var chips = h('div', { class: 'gchips' }), me = S.email.toLowerCase();
-    var line = emailLine('Add', function (e) { if (addMail(e)) { d.typed = ''; line.clear(); } }), mail = line.firstChild;
-    var mk = h('button', { class: 'btn primary', text: 'Create', disabled: !d.name.trim(), onclick: create });
+    var line = emailLine('Add', function (e) { if (addMail(e)) { d.typed = ''; line.clear(); } }, GROUP_MAX), mail = line.firstChild;
+    line.appendChild(linkBtn(function () { if (!d.name.trim()) { toast('Enter a group name first'); inp.focus(); return; } create(true); }));
+    var mk = h('button', { class: 'btn primary', text: 'Create', disabled: !d.name.trim(), onclick: function () { create(); } });
     function addMail(e) { if (e === me) { toast('You are in the group already'); return false; } if (d.mails.indexOf(e) < 0) d.mails.push(e); drawChips(); return true; }
     function drawChips() {
       chips.textContent = ''; chips.hidden = !d.mails.length;
       d.mails.forEach(function (e) { chips.appendChild(h('span', { class: 'gchip' }, h('span', { text: e }), h('button', { 'aria-label': 'Remove ' + e, title: 'Remove', text: '\u00d7', onclick: function () { d.mails = d.mails.filter(function (x) { return x !== e; }); drawChips(); } }))); });
       chips.scrollTop = chips.scrollHeight;
     }
-    async function create() {
+    async function create(link) {
       var name = d.name.replace(/\s+/g, ' ').trim(); if (!name || mk.disabled) return;
       if (mail.value.trim()) { if (!line.take()) { toast('Check the email address'); mail.focus(); return; } if (!addMail(line.take())) return; d.typed = mail.value = ''; }
       mk.disabled = true; var n = d.mails.length;
       var r = await groupCall('create_group', { gname: name, everyone_admin: d.all, mails: d.mails });
-      if (!r.ok) { mk.disabled = false; toast(/too_many/.test(r.why) ? 'You have reached 20 groups' : /bad_email/.test(r.why) ? 'Check the email addresses' : /full/.test(r.why) ? 'A group can have up to 100 people' : 'Could not create the group. Check your connection.'); return; }
+      if (!r.ok) { mk.disabled = false; toast(/too_many/.test(r.why) ? 'You have reached 20 groups' : /bad_email/.test(r.why) ? 'Check the email addresses' : /full/.test(r.why) ? 'A group can have up to 50 people' : 'Could not create the group. Check your connection.'); return; }
       if (n) mailInvites(r.data);
+      if (link) {
+        var t = await groupCall('group_link', { gid: r.data, make: true }); grpNew = null; await fetchGroups(); openGroup(r.data);
+        if (t.ok) copyLink(t.data, name + ' created, link copied'); else toast(name + ' created. Could not make the link, try again.'); return;
+      }
       grpNew = null; await fetchGroups(); if ($('modal').contains(list) && !$('modalScrim').hidden) openGroups(); toast(name + ' created' + (n ? ', ' + n + ' invited' : ''));
     }
     inp.addEventListener('input', function () { d.name = inp.value; mk.disabled = !inp.value.trim(); });
@@ -785,7 +804,17 @@
       b.disabled = true; var r = await groupCall('invite_to_group', { gid: id, mail: to });
       if (!r.ok) { b.disabled = false; toast(/already_member/.test(r.why) ? 'They are already in this group' : /bad_email/.test(r.why) ? 'Check the email address' : /full/.test(r.why) ? 'This group is full' : /not_admin/.test(r.why) ? 'You are no longer an admin of this group' : 'Could not send the invite. Check your connection.'); return; }
       mailInvites(id); await fetchGroups(); openGroup(id); toast('Invited ' + to); var again = $('modal').querySelector('input[type=email]'); if (again) again.focus();
-    });
+    }, GROUP_MAX);
+    line.appendChild(linkBtn(async function (b) {
+      if (g.link) { copyLink(g.link); return; }
+      b.disabled = true; var r = await groupCall('group_link', { gid: id, make: true }); b.disabled = false;
+      if (!r.ok) { toast('Could not make the link. Check your connection.'); return; }
+      await fetchGroups(); openGroup(id); copyLink(r.data);
+    }));
+    var lnk = g.admin && g.link ? h('div', { class: 'glink' }, h('span', { text: linkUrl(g.link).replace(/^https?:\/\//, '') }), h('button', { class: 'btn sm', text: 'Copy', onclick: function () { copyLink(g.link); } }), h('button', { class: 'gx', 'aria-label': 'Turn off link', title: 'Turn off link', text: '\u00d7', onclick: async function (e) {
+      e.currentTarget.disabled = true; var r = await groupCall('group_link', { gid: id, make: false }); if (!r.ok) { toast('Could not turn it off. Check your connection.'); openGroup(id); return; }
+      await fetchGroups(); openGroup(id); toast('Link turned off');
+    } })) : null;
     var mem = h('div', { class: 'glist' });
     g.members.forEach(function (u) {
       var row = h('div', { class: 'grow' });
@@ -810,13 +839,13 @@
       } })));
     });
     groupModal(g.name, [
-      g.admin ? gsec('Invite people', '', line) : null,
+      g.admin ? gsec('Invite people', '', line, lnk) : null,
       g.owner ? adminBox(g.all_admin, async function (v, box) {
         box.disabled = true; var r = await groupCall('set_group_admins', { gid: id, everyone: v }); box.disabled = false;
         if (!r.ok) { box.checked = !v; toast('Could not change it. Check your connection.'); return; }
         await fetchGroups(); openGroup(id);
       }) : null,
-      gsec(g.members.length + (g.members.length === 1 ? ' member' : ' members'), 'fill', mem)],
+      gsec(g.members.length + (g.members.length === 1 ? ' member' : ' members') + ' (max ' + GROUP_MAX + ')', 'fill', mem)],
       [h('button', { class: 'btn backb', text: 'Back', onclick: function () { var b = grpBack; grpBack = null; if (b) b(); else openGroups(true); } }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
   }
   /* Invites arrive inside the app: a pop-up on the home screen the first time, then a dot on the Groups icon until answered. */
@@ -920,6 +949,23 @@
     $('modal').classList.add('shrm');
     $('modal').querySelector('.mh h2').after(h('span', { class: 'shrd', text: fmtDate(x.created_at) }));
   }
+  /* Opened from a group link: ask before joining. */
+  async function checkLink() {
+    var t = linkToken() || S.metaLink; if (!t || !S.uid || match() || overlayOpen()) return;
+    var r = await groupCall('link_preview', { tok: t }); if (!r.ok || match() || overlayOpen()) return;
+    var v = r.data; dropLink(); S.metaLink = '';
+    if (!v) { toast('That group link no longer works'); return; }
+    if (v.member) { homeTab = v.id; renderHome(); toast('You are already in ' + v.name); return; }
+    if (v.full) { toast(v.name + ' is full'); return; }
+    var go = h('button', { class: 'btn primary', text: 'Join', onclick: async function () {
+      go.disabled = true; var j = await groupCall('join_by_link', { tok: t });
+      if (!j.ok) { go.disabled = false; toast(/group_full/.test(j.why) ? v.name + ' is full' : /no_link/.test(j.why) ? 'That group link no longer works' : 'Could not join. Check your connection.'); return; }
+      invites = invites.filter(function (x) { return x.id !== v.id; }); homeTab = v.id; await fetchGroups(); markInvites(); closeModal(); toast('You joined ' + v.name);
+    } });
+    openModal('Join ' + v.name + '?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: v.by + ' invited you to join a group.' })), [go]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+  }
+  window.addEventListener('hashchange', function () { if (!linkFromUrl()) return; if (S.uid) checkLink(); else { authMode = 'up'; renderAuth(); } });
   function firstName() { return ((S.profile && S.profile.display_name) || '').trim().split(' ')[0] || 'Mine'; }
   function groupTabs() {
     var t = h('div', { class: 'gtabs', role: 'tablist', 'aria-label': 'Past matches' }), saved = settings().tabs;
@@ -2463,7 +2509,7 @@
   bindComposer(); bindGlobal(); bindNotes(); bindTutorial(); renderAuth();
   setInterval(tick, 100);
   setInterval(checkEnded, 20000);
-  setInterval(function () { if (!document.hidden && S.uid && !match()) fetchInvites().then(fetchShared); }, 45000);
+  setInterval(function () { if (!document.hidden && S.uid && !match()) checkLink().then(fetchInvites).then(fetchShared); }, 45000);
   setInterval(function () { if (invites.length) showInvite(); }, 1500);
   document.addEventListener('visibilitychange', checkEnded);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.uid && !match()) fetchInvites().then(fetchShared); });
