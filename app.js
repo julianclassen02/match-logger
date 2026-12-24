@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 197;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 198;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -900,7 +900,7 @@
       if (mails.indexOf(to) >= 0) { line.clear(); return; }
       b.disabled = true; var r = await groupCall('share_match', { mid: x.id, mail: to });
       if (!r.ok) { b.disabled = false; toast(/bad_email/.test(r.why) ? 'Check the email address' : /too_many/.test(r.why) ? 'A log can be shared with up to 20 people' : 'Could not share it. Check your connection.'); return; }
-      mails.push(to); sentTo[x.id] = mails.slice(); mailInvites(x.id); drawChips(); refresh(); if (here()) line.clear(); toast('Shared with ' + to);
+      mails.push(to); sentTo[x.id] = mails.slice(); mailInvites(x.id); drawChips(); chips.scrollTop = chips.scrollHeight; refresh(); if (here()) line.clear(); toast('Shared with ' + to);
     });
     var chips = h('div', { class: 'gchips' });
     function drawChips() {
@@ -912,8 +912,8 @@
     }
     drawChips();
     groupModal('Share ' + logName(x), [
-      groups.length ? gsec('Add to an existing group', '', tick) : null,
-      gsec('Add to a new group', '', h('div', { class: 'gline' }, inp, mk)),
+      groups.length ? gsec('Share to existing group', '', tick) : null,
+      gsec('Share to new group', '', h('div', { class: 'gline' }, inp, mk)),
       gsec('Share with individual users', '', line, chips),
       hasNotes(x) ? h('label', { class: 'gadm' }, h('input', { type: 'checkbox', class: 'switch', checked: !!x.share_notes, onchange: function (e) { x.share_notes = e.target.checked; saveMatch(x); } }), 'Add notes') : null],
       [h('button', { class: 'btn backb', text: 'Back', onclick: function () { openSummary(x); } }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
