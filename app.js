@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 192;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 193;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -97,6 +97,7 @@
       removedTags: Array.isArray(s.removedTags) ? s.removedTags : [],
       gnotes: typeof s.gnotes === 'string' ? s.gnotes : '',  /* general notes from the home screen */
       share: typeof s.share === 'string' ? s.share : '',  /* group last picked in New match */
+      tabs: Array.isArray(s.tabs) ? s.tabs : [],  /* order of the Past matches tabs */
       tut: !!s.tut  /* has seen the tutorial */
     };
   }
@@ -920,11 +921,44 @@
   }
   function firstName() { return ((S.profile && S.profile.display_name) || '').trim().split(' ')[0] || 'Mine'; }
   function groupTabs() {
-    var t = h('div', { class: 'gtabs', role: 'tablist', 'aria-label': 'Past matches' });
-    [{ id: 'mine', name: firstName() }].concat(groups, sharedLogs().length ? [{ id: '@me', name: 'Shared with me' }] : []).forEach(function (g) {
-      t.appendChild(h('button', { role: 'tab', 'aria-selected': String(homeTab === g.id), text: g.name, onclick: function () { if (homeTab === g.id) return; homeTab = g.id; grpQ = ''; renderHome(); } }));
+    var t = h('div', { class: 'gtabs', role: 'tablist', 'aria-label': 'Past matches' }), saved = settings().tabs;
+    function rank(g) { var i = saved.indexOf(g.id); return i < 0 ? 999 : i; }  /* a tab that is new goes last */
+    [{ id: 'mine', name: firstName() }].concat(groups, sharedLogs().length ? [{ id: '@me', name: 'Shared with me' }] : []).map(function (g, i) { return { g: g, i: i }; }).sort(function (a, b) { return rank(a.g) - rank(b.g) || a.i - b.i; }).forEach(function (o) {
+      var g = o.g;
+      t.appendChild(h('button', { role: 'tab', 'data-tab': g.id, 'aria-selected': String(homeTab === g.id), text: g.name, onclick: function () { if (homeTab === g.id) return; homeTab = g.id; grpQ = ''; renderHome(); } }));
     });
+    dragTabs(t);
     return t;
+  }
+  /* Drag a tab sideways to move it; a plain click still opens it. The order is saved with the account. */
+  var tabDrag = null;
+  function dragTabs(t) {
+    t.addEventListener('pointerdown', function (e) {
+      var b = e.target.closest('button'); if (!b || e.button || t.children.length < 2) return;
+      var x0 = e.clientX, moved = false;
+      function move(ev) {
+        if (!moved) { if (Math.abs(ev.clientX - x0) < 6) return; moved = true; tabDrag = {}; b.classList.add('drag'); t.classList.add('dragging'); }
+        var dx = ev.clientX - x0, box = t.getBoundingClientRect(), at = b.offsetLeft + dx;
+        at = Math.max(t.firstChild.offsetLeft, Math.min(at, t.lastChild.offsetLeft + t.lastChild.offsetWidth - b.offsetWidth)); dx = at - b.offsetLeft;
+        var was = b.offsetLeft, p = b.previousSibling, n = b.nextSibling;
+        if (p && at < p.offsetLeft + p.offsetWidth / 2) t.insertBefore(b, p);
+        else if (n && at + b.offsetWidth > n.offsetLeft + n.offsetWidth / 2) t.insertBefore(n, b);
+        var shift = b.offsetLeft - was; x0 += shift; b.style.transform = 'translateX(' + (dx - shift) + 'px)';
+        if (ev.clientX > box.right - 20) t.scrollLeft += 8; else if (ev.clientX < box.left + 20) t.scrollLeft -= 8;
+      }
+      function up(ev) {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+        if (!moved) return;
+        /* the click that follows a drag must not open the tab */
+        window.addEventListener('click', stop, true); setTimeout(function () { window.removeEventListener('click', stop, true); }, 0);
+        var again = tabDrag && tabDrag.again; tabDrag = null; b.classList.remove('drag'); t.classList.remove('dragging'); b.style.transform = '';
+        var ids = Array.prototype.map.call(t.children, function (c) { return c.getAttribute('data-tab'); });
+        setSettings({ tabs: ids.concat(settings().tabs.filter(function (id) { return ids.indexOf(id) < 0 && (id === '@me' || groupById(id)); })) });
+        if (again) renderHome();
+      }
+      function stop(ev) { ev.preventDefault(); ev.stopPropagation(); }
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
   }
   /* Searching matches every word against the teams, competition and who logged it. */
   function findMatches(all) { var words = L.norm(grpQ).split(' ').filter(Boolean); return all.filter(function (m) { var t = L.norm([m.home, m.away, m.competition, m.by || ''].join(' ')); return words.every(function (w) { return t.indexOf(w) >= 0; }); }); }
@@ -1775,6 +1809,7 @@
     var on = !match(), app = $('app'), hs = $('homeScr');
     app.classList.toggle('onhome', on); hs.hidden = !on;
     if (!on) return;
+    if (tabDrag) { tabDrag.again = true; return; }
     var keepFocus = document.activeElement && document.activeElement.id === 'homeSearch';
     hs.textContent = '';
     hs.appendChild(h('div', { class: 'hbar' },
