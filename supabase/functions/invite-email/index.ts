@@ -19,20 +19,18 @@ const SITE = "https://timecodelog.com/";
 function letter(to: string, by: string, kind: string, name: string) {
   const link = SITE + "#join=" + encodeURIComponent(to), log = kind === "log";
   const title = log ? (name ? `${by} shared ${name} with you` : `${by} shared a match log with you`) : `${by} invited you to ${name || "a group"}`;
-  const about = "Timecode is a match logger for assistant producers. Create an account with this email address to see " + (log ? "the log." : "the logs shared in the group.");
-  const out = by === "Someone" ? "If you weren't expecting this, you can ignore this email." : `If you don't know ${by}, you can ignore this email.`;
+  const about = "Create an account with this email address to see " + (log ? "the log." : "the logs shared in the group.");
   return {
     from: "Timecode <no-reply@timecodelog.com>",
     to: [to],
     subject: title,
-    text: `${title}\n\n${about}\n\n${link}\n\n${out}`,
+    text: `${title}\n\n${about}\n\n${link}`,
     html: `<div style="background:#f6f6f5;padding:32px 16px;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',Arial,sans-serif;color:#191919">
   <div style="max-width:440px;margin:0 auto;background:#ffffff;border:1px solid #e2e2df;border-radius:12px;padding:32px 28px">
     <img src="${SITE}icons/icon-512.png" width="56" height="56" alt="Timecode" style="display:block;width:56px;height:56px;margin:0 auto;border:0;border-radius:12px">
-    <h1 style="font-size:20px;line-height:1.3;font-weight:600;text-align:center;margin:24px 0 8px">${esc(title)}</h1>
+    <h1 style="font-size:20px;line-height:1.3;font-weight:600;text-align:center;margin:24px 0 8px">${esc(log ? title : `${by} invited you to join a group`)}</h1>
     <p style="font-size:15px;line-height:1.55;color:#5e5e5a;text-align:center;margin:0 0 24px">${about}</p>
     <a href="${esc(link)}" style="display:block;background:#f7ae2b;color:#1a1100;text-decoration:none;font-size:16px;font-weight:600;text-align:center;padding:14px;border-radius:8px">Create account</a>
-    <p style="font-size:13px;line-height:1.5;color:#5e5e5a;text-align:center;margin:24px 0 0">${esc(out)}</p>
   </div>
 </div>`,
   };

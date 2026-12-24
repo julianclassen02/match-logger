@@ -844,7 +844,7 @@
     var seen = seenInvites(), v = invites.filter(function (x) { return seen.indexOf(x.id + x.at) < 0; })[0]; if (!v) return;
     try { localStorage.setItem('ml:inv:' + S.uid, JSON.stringify(seen.concat(v.id + v.at).slice(-50))); } catch (e) {}
     var go = h('button', { class: 'btn primary', text: 'Join', onclick: async function () { go.disabled = true; if (await answerInvite(v, true)) closeModal(); else go.disabled = false; } });
-    openModal('Join ' + v.name + '?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: v.by + ' invited you to share match logs.' })), [go]);
+    openModal('Join ' + v.name + '?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: v.by + ' invited you to join a group.' })), [go]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
   }
   /* One-off shares: sentTo is who you shared your own logs with; logs others shared with you sit under their own tab. */
