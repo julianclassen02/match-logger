@@ -705,7 +705,18 @@
   function openGroups() {
     var list = h('div', { class: 'glist' });
     groups.forEach(function (g) {
-      list.appendChild(h('button', { class: 'grow', onclick: function () { openGroup(g.id); } }, h('span', { class: 'gn', text: g.name }), h('span', { class: 'gc', text: g.members.length + (g.members.length === 1 ? ' member' : ' members') }), h('span', { class: 'gar', 'aria-hidden': 'true', text: '\u203a' })));
+var row = h('div', { class: 'grow gsplit' }); list.appendChild(row);
+      function plain() {
+        row.textContent = '';
+        row.appendChild(h('button', { class: 'gopen', onclick: function () { openGroup(g.id); } }, h('span', { class: 'gn', text: g.name }), h('span', { class: 'gc', text: g.members.length + (g.members.length === 1 ? ' member' : ' members') }), h('span', { class: 'gar', 'aria-hidden': 'true', text: '\u203a' })));
+        row.appendChild(h('button', { class: 'gx', 'aria-label': (g.owner ? 'Delete ' : 'Leave ') + g.name, title: g.owner ? 'Delete group' : 'Leave group', text: '\u00d7', onclick: ask }));
+      }
+      function ask() {
+        row.textContent = ''; row.appendChild(h('span', { class: 'gn', text: g.owner ? 'Delete ' + g.name + ' for everyone?' : 'Leave ' + g.name + '?' }));
+        var no = h('button', { class: 'btn sm quiet', text: 'Cancel', onclick: plain }), yes = h('button', { class: 'btn sm danger', text: g.owner ? 'Delete' : 'Leave', onclick: async function () { yes.disabled = true; if (!await dropGroup(g)) plain(); } });
+        row.appendChild(h('span', { class: 'pqb' }, no, yes)); no.focus();
+      }
+      plain();
     });
     if (!groups.length) list.appendChild(h('div', { class: 'grow gnone', text: 'No groups yet' }));
     var inv = h('div', { class: 'glist' });
@@ -744,6 +755,15 @@
     groupModal(name, [gsec('Invite people', '', line), adminBox(false, function (v) { all = v; }), gsec('Inviting', 'fill', list)], [h('button', { class: 'btn backb', text: 'Exit', onclick: openGroups }), done]);
     line.firstChild.focus();
   }
+  /* Deleting (or leaving) is only offered in the Manage groups list. */
+  async function dropGroup(g) {
+    var me = g.members.filter(function (u) { return u.me; })[0];
+    var r = g.owner ? await groupCall('delete_group', { gid: g.id }) : await groupCall('remove_group_member', { gid: g.id, uid: me && me.id });
+    if (!r.ok) { toast('That did not work. Check your connection.'); return false; }
+    if (g.owner) S.matches.forEach(function (x) { if (x.group_ids) x.group_ids = x.group_ids.filter(function (y) { return y !== g.id; }); });
+    delete grpLogs[g.id]; if (homeTab === g.id) homeTab = 'mine';
+    await fetchGroups(); renderAll(); openGroups(); return true;
+  }
   function openGroup(id) {
     var g = groupById(id); if (!g) { openGroups(); return; }
     var line = emailLine('Invite', async function (to, b) {
@@ -774,16 +794,6 @@
         await fetchGroups(); openGroup(id);
       } })));
     });
-    var armed = false, me = g.members.filter(function (u) { return u.me; })[0], word = g.owner ? 'Delete group' : 'Leave group';
-    var out = h('button', { class: 'btn danger', text: word, onclick: async function () {
-      if (!armed) { armed = true; out.textContent = g.owner ? 'Delete for everyone?' : 'Leave for good?'; setTimeout(function () { armed = false; out.textContent = word; }, 4000); return; }
-      out.disabled = true;
-      var r = g.owner ? await groupCall('delete_group', { gid: id }) : await groupCall('remove_group_member', { gid: id, uid: me && me.id });
-      if (!r.ok) { out.disabled = false; toast('That did not work. Check your connection.'); return; }
-      if (g.owner) S.matches.forEach(function (x) { if (x.group_ids) x.group_ids = x.group_ids.filter(function (y) { return y !== id; }); });
-      delete grpLogs[id]; if (homeTab === id) homeTab = 'mine';
-      await fetchGroups(); renderAll(); openGroups();
-    } });
     groupModal(g.name, [
       g.admin ? gsec('Invite people', '', line) : null,
       g.owner ? adminBox(g.all_admin, async function (v, box) {
@@ -792,7 +802,7 @@
         await fetchGroups(); openGroup(id);
       }) : null,
       gsec(g.members.length + (g.members.length === 1 ? ' member' : ' members'), 'fill', mem)],
-      [h('button', { class: 'btn backb', text: 'Back', onclick: openGroups }), out]);
+      [h('button', { class: 'btn backb', text: 'Back', onclick: openGroups }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
   }
   /* Invites arrive inside the app: a pop-up on the home screen the first time, then a dot on the Groups icon until answered. */
   function seenInvites() { try { return JSON.parse(localStorage.getItem('ml:inv:' + S.uid)) || []; } catch (e) { return []; } }
