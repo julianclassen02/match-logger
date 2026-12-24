@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 199;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 200;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -766,7 +766,7 @@
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); mail.focus(); } });
     mail.value = d.typed; mail.dispatchEvent(new Event('input')); mail.addEventListener('input', function () { d.typed = mail.value; });
     drawChips();
-    groupModal('Groups', [gsec('New group', '', inp, line, chips, h('div', { class: 'gmake' }, adminBox(d.all, function (v) { d.all = v; }), mk)), invites.length ? gsec(invites.length === 1 ? 'Invite' : 'Invites', '', inv) : null, gsec('Manage groups', 'fill', list)]);
+    groupModal('Groups', [gsec('Create new group', '', inp, line, chips, h('div', { class: 'gmake' }, adminBox(d.all, function (v) { d.all = v; }), mk)), invites.length ? gsec(invites.length === 1 ? 'Invite' : 'Invites', '', inv) : null, gsec('Manage existing groups', 'fill', list)]);
     var was = JSON.stringify(groups);
     fetchGroups().then(function () { if ($('modal').contains(list) && JSON.stringify(groups) !== was) drawList(); });
   }
