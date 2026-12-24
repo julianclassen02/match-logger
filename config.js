@@ -4,3 +4,6 @@ window.MATCH_LOGGER_CONFIG = {
   supabaseUrl: 'https://tifqvavdozuvhzhmodpo.supabase.co',
   supabaseKey: 'sb_publishable_jid_i2XLjaH5j-9etTmGLQ_3xw64nbN'
 };
+
+// Sign-up is open to anyone: no access codes, optional promo code.
+window.PAID_SIGNUP = true;
