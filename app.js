@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 205;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 210;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -105,6 +105,7 @@
   function sysTheme() { try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch (e) { return 'dark'; } }
   function effTheme() { var t = S.profile && S.profile.settings && S.profile.settings.theme; return t === 'light' || t === 'dark' ? t : sysTheme(); }
   function applyTheme(t) {
+    var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = t === 'light' ? '#f6f6f5' : '#191919';
     if (t === 'light') document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme');
   }
   function chooseTheme(t) { try { localStorage.setItem('ml:theme', t); } catch (e) {} applyTheme(t); }
@@ -188,6 +189,20 @@
   window.addEventListener('online', flush);
 
   /* ================= auth ================= */
+  /* Set in the page head: tablets log in full, phones only look at past matches, share and manage groups. */
+  var TOUCH = document.documentElement.classList.contains('touch'), PHONE = document.documentElement.classList.contains('phone');
+  if (TOUCH) (function () {
+    var root = document.documentElement, v = window.visualViewport;
+    function fit() {
+      root.classList.toggle('narrow', window.innerWidth < 960);
+      if (!v || v.scale > 1.05) return;
+      root.style.setProperty('--vvh', Math.round(v.height) + 'px');  /* what the on-screen keyboard leaves free */
+      if (window.scrollY) window.scrollTo(0, 0);
+      var a = document.activeElement; if (a && /INPUT|TEXTAREA/.test(a.tagName) && a.closest('.scrim')) a.scrollIntoView({ block: 'nearest' });
+    }
+    fit(); window.addEventListener('resize', fit); if (v) { v.addEventListener('resize', fit); v.addEventListener('scroll', fit); }
+    $('nFoot').textContent = 'Close notes'; $('nFoot').addEventListener('click', function () { closeNotes(); });
+  })();
   var authMode = 'in';
   /* Off until launch: switches sign-up from access codes to email confirmation and promo codes. */
   var PAID = !!window.PAID_SIGNUP, PROMO = !!window.PROMO_CODES;  /* the promo code box is off for now */
@@ -280,15 +295,16 @@
     syncTheme();
     S.matches = c.matches || [];
     /* Only a match that is still being logged can be the open one. A finished match goes back to the start screen (review it from Settings > Past matches). */
-    S.matchId = liveMatchId(c.matchId) || ('matchId' in c ? null : ((S.matches.filter(function (m) { return !m.ended_at; })[0] || {}).id || null));
+    S.matchId = liveMatchId(c.matchId) || (PHONE || 'matchId' in c ? null : ((S.matches.filter(function (m) { return !m.ended_at; })[0] || {}).id || null));
     S.events = (c.events && c.events[S.matchId]) || [];
     renderAll(); $('who').focus();
     fetchUsage(); paidReturn();
     flush();
     await pull(); if (S.uid !== session.user.id) return;
     S.metaLink = !settings().tut && session.user.user_metadata && session.user.user_metadata.join_token || '';
+    try { if (S.metaLink && localStorage.getItem('ml:joined') === S.metaLink) S.metaLink = ''; } catch (e) {}
     await fetchGroups(); await checkLink(); await fetchInvites(); await fetchShared();
-    if (S.uid === session.user.id && !settings().tut && !match()) { if ($('modalScrim').hidden) openTutorial(true); else tutAfter = true; }  /* an invite comes first */
+    if (S.uid === session.user.id && !settings().tut && !match() && !PHONE) { if ($('modalScrim').hidden) openTutorial(true); else tutAfter = true; }  /* an invite comes first */
   }
 
   function pendingIds(table) {
@@ -335,7 +351,7 @@
     } catch (e) { /* offline */ }
     return null;
   }
-  function liveMatchId(id) { var m = id && S.matches.filter(function (x) { return x.id === id; })[0]; return m && !m.ended_at ? m.id : null; }
+  function liveMatchId(id) { if (PHONE) return null; var m = id && S.matches.filter(function (x) { return x.id === id; })[0]; return m && !m.ended_at ? m.id : null; }
   function switchMatch(id) {
     if (S.matchId) { delete evMem[S.matchId]; delete evLoading[S.matchId]; } if (id) { delete evMem[id]; delete evLoading[id]; }
     S.matchId = id;
@@ -562,8 +578,8 @@
       zone.textContent = '';
       if (!d.shots.length) {
         zone.classList.remove('has');
-        zone.appendChild(h('span', { class: 'dz1', text: 'Drop lineup screenshots here' }));
-        zone.appendChild(h('span', { class: 'dz2', text: 'Or click to upload files' }));
+        zone.appendChild(h('span', { class: 'dz1', text: TOUCH ? 'Add lineup screenshots' : 'Drop lineup screenshots here' }));
+        zone.appendChild(h('span', { class: 'dz2', text: TOUCH ? 'Tap to choose photos' : 'Or click to upload files' }));
         return;
       }
       zone.classList.add('has');
@@ -960,7 +976,7 @@
   async function checkLink() {
     var t = linkToken() || S.metaLink; if (!t || !S.uid || match() || overlayOpen()) return;
     var r = await groupCall('link_preview', { tok: t }); if (!r.ok || match() || overlayOpen()) return;
-    var v = r.data; dropLink(); S.metaLink = '';
+    var v = r.data; dropLink(); S.metaLink = ''; try { localStorage.setItem('ml:joined', t); } catch (e) {}
     if (!v) { toast('That group link no longer works'); return; }
     if (v.member) { homeTab = v.id; renderHome(); toast('You are already in ' + v.name); return; }
     if (v.full) { toast(v.name + ' is full'); return; }
@@ -988,7 +1004,7 @@
   var tabDrag = null;
   function dragTabs(t) {
     t.addEventListener('pointerdown', function (e) {
-      var b = e.target.closest('button'); if (!b || e.button || t.children.length < 2) return;
+      var b = e.target.closest('button'); if (!b || e.button || e.pointerType === 'touch' || t.children.length < 2) return;
       var x0 = e.clientX, moved = false;
       function move(ev) {
         if (!moved) { if (Math.abs(ev.clientX - x0) < 6) return; moved = true; tabDrag = {}; b.classList.add('drag'); t.classList.add('dragging'); }
@@ -1052,6 +1068,13 @@
   }
   /* ================= export a finished log ================= */
   function saveFile(blob, name) {
+    if (TOUCH && navigator.canShare && window.File) {
+      var f = new File([blob], name, { type: blob.type.split(';')[0] });
+      if (navigator.canShare({ files: [f] })) {
+        navigator.share({ files: [f] }).catch(function (e) { if (e && e.name === 'NotAllowedError') toast('Your file is ready', 'Open', function () { navigator.share({ files: [f] }).catch(function () {}); }); });
+        return;
+      }
+    }
     var a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 20000);
   }
@@ -1702,8 +1725,10 @@
     });
   }
   function wireSubDrag(row, ti, p) {
+    if (TOUCH) row.addEventListener('touchmove', function (e) { if (row._hold) e.preventDefault(); }, { passive: false });
     row.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || e.pointerType === 'mouse' && e.buttons !== 1) return;
+      var finger = e.pointerType === 'touch', hold = finger ? setTimeout(function () { hold = 0; if (!match()) return; row._hold = true; begin(); move(e); }, 260) : 0;
       var sx = e.clientX, sy = e.clientY, on = false, ghost, gw = 0, gh = 0, pps = [], hot = null, m = match();
       function begin() {
         on = true; row._dragged = true;
@@ -1725,13 +1750,14 @@
         return best;
       }
       function move(ev) {
-        if (!on) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; begin(); }
+        if (!on) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; if (finger) { finish(false); return; } begin(); }
         ghost.style.transform = 'translate3d(' + (ev.clientX - gw / 2) + 'px,' + (ev.clientY - gh - 6) + 'px,0) rotate(-2deg)';
         var t = nearest(ev.clientX, ev.clientY);
         if (t !== hot) { if (hot) hot.classList.remove('hot'); if (t) t.classList.add('hot'); hot = t; }
       }
       function finish(commit) {
         window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); window.removeEventListener('keydown', key, true);
+        clearTimeout(hold); row._hold = false;
         setTimeout(function () { row._dragged = false; }, 60);
         if (!on) return;
         document.body.classList.remove('dragsub'); row.classList.remove('lifted');
@@ -1786,7 +1812,7 @@
       if (!team.players.length) {
         var fid = 'pf' + ti, pf = h('input', { type: 'file', id: fid, accept: 'image/*', multiple: true, hidden: true });
         pf.addEventListener('change', function () { panelShots(m, pf.files); pf.value = ''; });
-        box.appendChild(h('label', { class: 'ghost pdz', for: fid }, h('span', { class: 'dz1', text: 'Drop lineup screenshots here' }), h('span', { class: 'dz2', text: 'Or click to upload files' })));
+        box.appendChild(h('label', { class: 'ghost pdz', for: fid }, h('span', { class: 'dz1', text: TOUCH ? 'Add lineup screenshots' : 'Drop lineup screenshots here' }), h('span', { class: 'dz2', text: TOUCH ? 'Tap to choose photos' : 'Or click to upload files' })));
         box.appendChild(pf); return;
       }
       var starters = team.players.filter(function (p) { return p.starter; }), bench = team.players.filter(function (p) { return !p.starter; });
@@ -1945,6 +1971,7 @@
       (function () { var s = h('span', { class: 'ncplus', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 2v16M2 10h16"/></svg>'; return s; })(),
       h('span', { class: 'nctext' }, h('span', { class: 'nct', text: 'New match' }), h('span', { class: 'ncs', text: 'Enter teams, competition and lineup screenshots' }))));
 
+    if (PHONE && S.matches.length) wrap.appendChild(h('div', { class: 'lapnote', text: 'Log matches on a laptop or iPad' }));
     var all = S.matches.slice().sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
     /* the count sits right above the column of view icons */
     wrap.appendChild(h('div', { class: 'phead' }, h('div', { class: 'phin' }, h('span', { class: 'ptitle', text: 'Past matches' }), homeTab !== 'mine' ? h('span', { class: 'pcount', text: String((grpLogs[homeTab] || []).length) }) : all.length ? h('span', { class: 'pcount', text: String(all.length) }) : h('span')), h('span')));
@@ -1963,7 +1990,7 @@
     tickHome();
     function drawMine() {
     box.textContent = ''; var list = findMatches(all), cnt = wrap.querySelector('.phead .pcount'); if (cnt) cnt.textContent = String(list.length);
-    if (!all.length) box.appendChild(h('div', { class: 'pempty' }, h('div', { text: 'No matches yet' }), h('div', { class: 'pempty2', text: 'Matches you log will appear here.' })));
+    if (!all.length) box.appendChild(h('div', { class: 'pempty' }, h('div', { text: 'No matches yet' }), h('div', { class: 'pempty2', text: PHONE ? 'Log matches on a laptop or iPad and they will appear here.' : 'Matches you log will appear here.' })));
     else if (!list.length) box.appendChild(h('div', { class: 'pempty' }, h('div', { text: 'No matches found' })));
     var lastMonth = '';
     list.forEach(function (m) {
@@ -2134,7 +2161,7 @@
            '<span class="tup" style="left:50%;top:84%">1</span><span class="tup" style="left:22%;top:64%">2</span><span class="tup" style="left:41%;top:66%">5</span><span class="tup" style="left:59%;top:66%">6</span><span class="tup" style="left:78%;top:64%">3</span>' +
            '<span class="tup" style="left:32%;top:42%">8</span><span class="tup" style="left:68%;top:42%">10</span><span class="tup tuhl" style="left:50%;top:20%">9<em class="tuball"></em></span><span class="tup" style="left:20%;top:24%">7</span><span class="tup tutgt" style="left:80%;top:24%">11<em class="tusub"></em></span></div>' +
            '<svg class="tuarrow" viewBox="0 0 100 50" fill="none"><path d="M92 9 C 66 9, 40 18, 20 34" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/><path d="M21 25 L18 36 L29 37" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tubench"><div class="tubl tudrag"><span class="tup sm">19</span>Schade</div><div class="tubl"><span class="tup sm">14</span>Lewis-Potter</div><div class="tubl"><span class="tup sm">23</span>Yarmoliuk</div></div></div>' },
-    { t: 'Notes', d: 'Press <b>Esc</b> to open your notes: each line records the timecode as you start typing. Press <b>Esc</b> again to close notes and return to log screen.',
+    { t: 'Notes', d: TOUCH ? 'Tap the <b>pencil</b> to open your notes: each line records the timecode as you start typing. Tap <b>Close notes</b> to return to log screen.' : 'Press <b>Esc</b> to open your notes: each line records the timecode as you start typing. Press <b>Esc</b> again to close notes and return to log screen.',
       pic: '<div class="tuc tunt"><div class="tuesc"><kbd>Esc</kbd></div><div class="tunotes"><div class="tunr"><span class="tutc f">20:09:12</span><span class="tumin f">18\'</span><span>Defensive line too high, space in behind</span></div><div class="tunr"><span class="tutc f">20:15:40</span><span class="tumin f">24\'</span><span>High press working, three turnovers</span></div><div class="tunr"><span class="tutc f">20:21:03</span><span class="tumin f">30\'</span><span>Check VAR angle for the handball</span></div></div></div>' },
     { t: 'Groups', d: 'Create a <b>group</b> from the home screen and invite your team by email. Shared logs and notes can be viewed by everyone in the group.',
       pic: '<div class="tuc tugp"><div class="tugh"><span class="tume"></span><span class="on">Euros 2028</span></div><div class="tugs">Euros</div><div class="tugr"><span class="tutc f">1 Jul</span><span class="tug1"><span class="tud sm" style="background:#8a8a8a"></span>Germany</span><b>2\u20131</b><span class="tug2">France<span class="tud sm" style="background:#3b6fd4"></span></span><span class="tugb">User 1</span></div><div class="tugr"><span class="tutc f">25 Jun</span><span class="tug1"><span class="tud sm" style="background:#c8323c"></span>Spain</span><b>0\u20130</b><span class="tug2">England<span class="tud sm" style="background:#b9c4d6"></span></span><span class="tugb">User 2</span></div><div class="tugr"><span class="tutc f">17 Jun</span><span class="tug1"><span class="tud sm" style="background:#e0a62a"></span>Belgium</span><b>1\u20132</b><span class="tug2">France<span class="tud sm" style="background:#3b6fd4"></span></span><span class="tugb">User 3</span></div></div>' }
