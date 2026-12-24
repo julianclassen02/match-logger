@@ -916,6 +916,7 @@
       hasNotes(x) ? h('label', { class: 'gadm' }, h('input', { type: 'checkbox', class: 'switch', checked: !!x.share_notes, onchange: function (e) { x.share_notes = e.target.checked; saveMatch(x); } }), 'Include notes') : null],
       [h('button', { class: 'btn backb', text: 'Back', onclick: function () { openSummary(x); } }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
     $('modal').classList.add('shrm');
+    $('modal').querySelector('.mh h2').after(h('span', { class: 'shrd', text: fmtDate(x.created_at) }));
   }
   function firstName() { return ((S.profile && S.profile.display_name) || '').trim().split(' ')[0] || 'Mine'; }
   function groupTabs() {
