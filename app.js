@@ -61,7 +61,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 214;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 215;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -102,7 +102,7 @@
     };
   }
   /* No saved choice = follow the device (light or dark). Choosing in Settings pins it. */
-  function sysTheme() { try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch (e) { return 'dark'; } }
+  function sysTheme() { return 'light'; }  /* the default until someone picks dark */
   function effTheme() { var t = S.profile && S.profile.settings && S.profile.settings.theme; return t === 'light' || t === 'dark' ? t : sysTheme(); }
   function applyTheme(t) {
     var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = t === 'light' ? '#f6f6f5' : '#191919';
@@ -114,7 +114,6 @@
     if (t === 'light' || t === 'dark') chooseTheme(t);
     else { try { localStorage.removeItem('ml:theme'); } catch (e) {} applyTheme(sysTheme()); }
   }
-  try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', function () { var t = S.profile && S.profile.settings && S.profile.settings.theme; if (t !== 'light' && t !== 'dark') { applyTheme(sysTheme()); } }); } catch (e) {}
   function setSettings(patch) {
     var s = Object.assign(settings(), patch);
     S.profile.settings = s;

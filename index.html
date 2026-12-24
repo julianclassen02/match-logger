@@ -12,12 +12,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Timecode">
-<meta name="theme-color" content="#191919">
+<meta name="theme-color" content="#f6f6f5">
 <meta name="format-detection" content="telephone=no">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<script>try{var t=localStorage.getItem('ml:theme');if(t!=='light'&&t!=='dark')t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';if(t==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
+<script>var t;try{t=localStorage.getItem('ml:theme')}catch(e){}if(t!=='dark')document.documentElement.setAttribute('data-theme','light')</script>
 <script>/* iPad and other tablets log in full, held sideways; phones get past matches, sharing and groups. Laptops get neither class. */
 (function(){var n=navigator,c=document.documentElement.classList,t=/iPad|iPhone|iPod|Android/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1);if(!t)return;c.add('touch',Math.min(screen.width,screen.height)<600?'phone':'tablet')})()</script>
 <style>
@@ -830,8 +830,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1798123833"></script>
-<script src="logic.js?v=1798123833"></script>
-<script src="app.js?v=1798123833"></script>
+<script src="config.js?v=1798123951"></script>
+<script src="logic.js?v=1798123951"></script>
+<script src="app.js?v=1798123951"></script>
 </body>
 </html>
