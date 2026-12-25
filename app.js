@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 219;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 220;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -688,6 +688,22 @@
     var had = idle.join(); idle = r.data;
     if (idle.some(function (id) { return !S.matches.some(function (m) { return m.id === id && !m.ended_at; }); })) await pull();
     else if (idle.join() !== had && !document.querySelector('.prow.asking')) renderHome();
+  }
+  /* Start screen: picks up matches added, changed or deleted on another device. Only ids and times are compared, the full list loads when something differs. */
+  var syncing = false;
+  function homeBusy() { return !S.uid || match() || document.hidden || overlayOpen() || outbox.length || document.querySelector('.prow.asking'); }
+  async function syncHome() {
+    if (syncing || homeBusy()) return; syncing = true;
+    try {
+      var uid = S.uid, r = await sb.from('matches').select('id,updated_at').order('created_at', { ascending: false });
+      if (r.error || !Array.isArray(r.data) || S.uid !== uid || homeBusy()) return;
+      var here = {}, there = {}, diff = [];
+      S.matches.forEach(function (m) { here[m.id] = Date.parse(m.updated_at); });
+      r.data.forEach(function (m) { there[m.id] = 1; if (here[m.id] !== Date.parse(m.updated_at)) diff.push(m.id); });
+      if (!diff.length && !S.matches.some(function (m) { return !there[m.id]; })) return;
+      diff.forEach(function (id) { delete evMem[id]; delete evLoading[id]; });
+      var hs = $('homeScr'), top = hs.scrollTop; await pull(); hs.scrollTop = top;
+    } catch (e) { /* offline */ } finally { syncing = false; }
   }
   async function resumeMatch(id, btn) {
     btn.disabled = true; var r; try { r = await sb.rpc('match_resume', { mid: id, dev: DEV }); } catch (e) { r = { error: e }; }
@@ -2420,7 +2436,8 @@
     function change(fn) {
       var was = JSON.stringify(L.scoreOf(last, goalKeys())); fn(); evMem[x.id] = last;
       var now = L.scoreOf(last, goalKeys()), m0 = S.matches.filter(function (y) { return y.id === x.id; })[0] || x;
-      if (JSON.stringify(now) !== was) { x.score = m0.score = now; saveMatch(m0); if (!match()) renderHome(); }
+      x.score = m0.score = now; saveMatch(m0);  /* also tells your other devices that this log changed */
+      if (JSON.stringify(now) !== was && !match()) renderHome();
       /* a moment later, so the box clicked or tabbed to next keeps the cursor */
       setTimeout(function () {
         if (!$('modal').contains(body)) return;
@@ -2775,8 +2792,8 @@
   /* ================= boot ================= */
   bindComposer(); bindGlobal(); bindNotes(); bindTutorial(); renderAuth();
   setInterval(tick, 100);
-  setInterval(checkEnded, 20000); setInterval(beat, 30000); setInterval(fetchIdle, 30000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { beat(); fetchIdle(); } }); window.addEventListener('online', beat);
+  setInterval(checkEnded, 20000); setInterval(beat, 30000); setInterval(fetchIdle, 30000); setInterval(syncHome, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { beat(); fetchIdle(); syncHome(); } }); window.addEventListener('online', beat);
   setInterval(function () { if (!document.hidden && S.uid && !match()) checkLink().then(fetchInvites).then(fetchShared); }, 45000);
   setInterval(function () { if (invites.length) showInvite(); }, 1500);
   setInterval(lookForUpdate, 15 * 60000); setInterval(offerUpdate, 3000);
