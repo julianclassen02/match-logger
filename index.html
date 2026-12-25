@@ -75,6 +75,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .authswitch{color:var(--muted);font-size:13px;text-align:center}
 .authswitch button{color:var(--accent);font-weight:500}
 .err{color:var(--bad);font-size:13px;min-height:18px}
+.plab{display:flex;justify-content:space-between;align-items:center}.plab button{font-size:12.5px;line-height:1;color:var(--muted)}.plab button:hover{color:var(--text);text-decoration:underline;text-underline-offset:2px}
+.accf{gap:14px}.accf .label{margin-bottom:6px}.accf input{width:100%;height:42px;padding:0 12px;font-size:16px}.accf p{margin:0;color:var(--muted);line-height:1.5}.accf .err:empty{display:none}.accl .grow{font-size:14px}.accl .gc{flex:none;width:64px}
 
 /* ---------- app shell ---------- */
 #app{height:100%;display:grid;grid-template-rows:64px minmax(0,1fr)}
@@ -760,8 +762,8 @@ body.dragsub .pp.sbd{opacity:.4}
   <form class="authcard" id="authForm" novalidate>
     <div class="brand"><span class="mono">00:00:00:00</span></div>
     <div class="row two" id="nameRow" hidden><div><label class="label" for="aFirst">First name</label><input id="aFirst" autocomplete="given-name"></div><div><label class="label" for="aLast">Last name</label><input id="aLast" autocomplete="family-name"></div></div>
-    <div class="row"><label class="label" for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email"></div>
-    <div class="row"><label class="label" for="aPass">Password</label><div class="pw"><input id="aPass" type="password" autocomplete="current-password"><button type="button" class="pweye" id="pwEye" aria-label="Hold to show password" title="Hold to show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div></div>
+    <div class="row" id="emailRow"><label class="label" for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email"></div>
+    <div class="row" id="passRow"><div class="plab"><label class="label" for="aPass" id="passLabel">Password</label><button type="button" id="aForgot">Forgot password?</button></div><div class="pw"><input id="aPass" type="password" autocomplete="current-password"><button type="button" class="pweye" id="pwEye" aria-label="Hold to show password" title="Hold to show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div></div>
     <div class="row" id="codeRow" hidden><label class="label" id="codeLabel" for="aCode">Access code</label><input id="aCode" autocomplete="off" spellcheck="false" style="text-transform:uppercase"></div>
     <div class="err" id="authErr" role="alert"></div>
     <button class="btn primary" id="authGo" type="submit" style="height:42px;justify-content:center">Sign in</button>
@@ -772,7 +774,7 @@ body.dragsub .pp.sbd{opacity:.4}
   <div class="authcard inbox" id="inbox" hidden>
     <div class="brand"><span class="mono">00:00:00:00</span></div>
     <h1>Check your inbox</h1>
-    <p>Open the link we sent to <b id="inboxTo"></b> to finish creating your account.</p>
+    <p>Open the link we sent to <b id="inboxTo"></b> <span id="inboxFor">to finish creating your account.</span></p>
     <button class="btn primary" id="inboxBack" type="button">Back to sign in</button>
     <div class="authswitch"><button type="button" id="inboxAgain">Send again</button></div>
     <div class="inmsg" id="inboxMsg" role="status"></div>
@@ -830,8 +832,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1798123951"></script>
-<script src="logic.js?v=1798123951"></script>
-<script src="app.js?v=1798123951"></script>
+<script src="config.js?v=1798203093"></script>
+<script src="logic.js?v=1798203093"></script>
+<script src="app.js?v=1798203093"></script>
 </body>
 </html>

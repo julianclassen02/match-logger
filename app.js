@@ -2,6 +2,14 @@
   'use strict';
   var L = window.Logic, CFG = window.MATCH_LOGGER_CONFIG;
   var $ = function (id) { return document.getElementById(id); };
+  /* Links in our emails come back here with the outcome in the address. Read before the sign-in library sees it: a dead link would otherwise also sign this browser out. */
+  var linkMsg = '', resetting = /[#&]access_token=/.test(location.hash) && /[#&]type=recovery/.test(location.hash);
+  (function () {
+    var q = new URLSearchParams(location.hash.slice(1)), bad = q.get('error_code') || q.get('error');
+    if (!bad && !q.get('message')) return;
+    linkMsg = !bad ? 'Confirmed. Now open the link in your other inbox too.' : bad === 'otp_expired' ? 'That link has expired or was already used. Try signing in, or press Forgot password.' : 'That link did not work. Try again.';
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  })();
   var sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
 
   /* No preset descriptions: each account builds its own list as it logs. */
@@ -61,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 215;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 216;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -222,32 +230,61 @@
   if (linkFromUrl()) authMode = 'up';
   if (joinMail) { authMode = 'up'; $('aEmail').value = joinMail; }
   function renderAuth() {
-    var up = authMode === 'up';
+    var up = authMode === 'up', ask = authMode === 'forgot', set = authMode === 'reset';
+    $('emailRow').hidden = set; $('passRow').hidden = ask; $('aForgot').hidden = authMode !== 'in'; $('passLabel').textContent = set ? 'New password' : 'Password';
     $('authForm').hidden = false; $('inbox').hidden = true;
     $('codeRow').hidden = !up || (PAID ? !PROMO : !!(joinMail || linkToken())); $('nameRow').hidden = !up; $('authTerms').hidden = !(up && PAID);
     if (PAID) $('codeLabel').textContent = 'Promo code (optional)';
-    $('authGo').textContent = up ? 'Create account' : 'Sign in';
-    $('aPass').autocomplete = up ? 'new-password' : 'current-password';
+    $('authGo').textContent = up ? 'Create account' : ask ? 'Send link' : set ? 'Save password' : 'Sign in';
+    $('aPass').autocomplete = up || set ? 'new-password' : 'current-password';
     var sw = $('authSwitch'); sw.textContent = '';
+    if (set) return;
+    if (ask) { sw.appendChild(h('button', { type: 'button', text: 'Back to sign in', onclick: function () { authMode = 'in'; $('authErr').textContent = ''; renderAuth(); } })); return; }
     sw.appendChild(document.createTextNode(up ? 'Have an account? ' : 'New user? '));
     sw.appendChild(h('button', { type: 'button', text: up ? 'Sign in' : 'Create an account', onclick: function () { authMode = up ? 'in' : 'up'; $('authErr').textContent = ''; renderAuth(); } }));
   }
-  /* After sign-up: the account works once the link in the email is clicked. */
-  function showInbox(email) {
+  function mailBack() { return location.origin + location.pathname; }
+  function sendReset(email) { return sb.auth.resetPasswordForEmail(email, { redirectTo: mailBack() }); }
+  /* After sign-up: the account works once the link in the email is clicked. The same page follows a forgotten password. */
+  function showInbox(email, reset) {
+    $('inboxFor').textContent = reset ? 'to choose a new password.' : 'to finish creating your account.';
     $('authForm').hidden = true; $('inbox').hidden = false; $('inboxTo').textContent = email; $('inboxMsg').textContent = '';
     $('inboxBack').onclick = function () { authMode = 'in'; renderAuth(); $('aPass').value = ''; };
     var b = $('inboxAgain'); b.disabled = false;
     b.onclick = async function () {
       b.disabled = true;
-      var r = await sb.auth.resend({ type: 'signup', email: email, options: { emailRedirectTo: location.origin + location.pathname } });
+      var r = reset ? await sendReset(email) : await sb.auth.resend({ type: 'signup', email: email, options: { emailRedirectTo: mailBack() } });
       $('inboxMsg').textContent = r.error ? 'Could not send. Try again in a minute.' : 'Sent again';
       setTimeout(function () { b.disabled = false; }, 60000);
     };
+  }
+  var PASS_SHORT = 'Use at least 6 characters for the password.';
+  function mailOk(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e); }
+  /* The server's own wording is written for developers. */
+  function authWhy(e) {
+    var m = (e && e.message) || '', c = (e && e.code) || '';
+    return /rate_limit/.test(c) || /rate limit|only request this/i.test(m) ? 'Too many tries. Wait a minute and try again.' : c === 'same_password' || /different from the old/i.test(m) ? 'That is already your password.'
+      : c === 'email_exists' || /already.*registered/i.test(m) ? 'Another account uses that email.' : c === 'weak_password' ? PASS_SHORT : /fetch|network|timeout/i.test(m) ? 'Check your connection and try again.' : /email/i.test(c + m) && /invalid|valid/i.test(c + m) ? 'Invalid email' : 'That did not work. Try again.';
   }
   async function submitAuth(e) {
     e.preventDefault();
     var email = $('aEmail').value.trim(), pass = $('aPass').value, err = $('authErr'), go = $('authGo');
     err.textContent = '';
+    if (authMode === 'forgot') {
+      if (!mailOk(email)) { err.textContent = 'Enter your email.'; return; }
+      go.disabled = true;
+      try { var f = await sendReset(email); if (f.error) err.textContent = authWhy(f.error); else showInbox(email, true); } catch (x) { err.textContent = authWhy(x); } finally { go.disabled = false; }
+      return;
+    }
+    if (authMode === 'reset') {
+      if (pass.length < 6) { err.textContent = PASS_SHORT; return; }
+      go.disabled = true;
+      try {
+        var n = await sb.auth.updateUser({ password: pass }); if (n.error) { err.textContent = authWhy(n.error); return; }
+        resetting = false; authMode = 'in'; $('aPass').value = ''; var now = await sb.auth.getSession(); onSession(now.data.session); toast('Password changed');
+      } catch (x) { err.textContent = authWhy(x); } finally { go.disabled = false; }
+      return;
+    }
     if (!email || !pass) { err.textContent = 'Enter your email and password.'; return; }
     go.disabled = true;
     try {
@@ -257,7 +294,7 @@
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Invalid email'; return; }
         var code = PAID && !PROMO ? '' : $('aCode').value.trim().toUpperCase();
         if (!code && !PAID && !joinMail && !linkToken()) { err.textContent = 'Enter your access code.'; return; }
-        if (pass.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
+        if (pass.length < 6) { err.textContent = PASS_SHORT; return; }
         var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { access_code: PAID ? undefined : code, promo_code: PAID ? code : undefined, join_token: linkToken() || undefined, display_name: first + ' ' + last }, emailRedirectTo: location.origin + location.pathname } });
         if (r.error && (joinMail || linkToken()) && !PAID && /database error|access_code/i.test(r.error.message)) { var viaLink = !joinMail; joinMail = ''; dropLink(); renderAuth(); err.textContent = viaLink ? 'That link no longer works. Enter an access code.' : 'No open invite for this email. Enter an access code.'; $('aCode').focus(); return; }
         if (r.error) { err.textContent = /database error|access_code/i.test(r.error.message) ? (PAID ? (code ? 'Invalid promo code' : 'Could not create the account. Try again.') : 'Invalid access code') : /email/i.test(r.error.message) && /valid|format/i.test(r.error.message) ? 'Invalid email' : r.error.message; return; }
@@ -281,6 +318,9 @@
     location.reload();
   }
   async function onSession(session) {
+    if (session && resetting) { authMode = 'reset'; $('app').hidden = true; $('auth').hidden = false; renderAuth(); $('aPass').focus(); return; }
+    if (session && S.uid === session.user.id) S.email = session.user.email || S.email;
+    if (linkMsg) { var said = linkMsg; linkMsg = ''; if (session || /^Confirmed/.test(said)) toast(session ? said.split('. Try')[0] : said); else setTimeout(function () { $('authErr').textContent = said; }, 0); }
     if (!session) {
       S.uid = null; document.title = 'Timecode'; $('app').hidden = true; $('auth').hidden = false; renderAuth(); $(authMode === 'up' ? 'aFirst' : 'aEmail').focus();
       return;
@@ -304,6 +344,66 @@
     try { if (S.metaLink && localStorage.getItem('ml:joined') === S.metaLink) S.metaLink = ''; } catch (e) {}
     await fetchGroups(); await checkLink(); await fetchInvites(); await fetchShared();
     if (S.uid === session.user.id && !settings().tut && !match() && !PHONE) { if ($('modalScrim').hidden) openTutorial(true); else tutAfter = true; }  /* an invite comes first */
+  }
+
+  /* ================= account: email, password, delete ================= */
+  function openAccount() {
+    function row(label, value, go) { return h('div', { class: 'grow' }, h('span', { class: 'gc', text: label }), h('span', { class: 'gn', text: value, title: value }), h('button', { class: 'btn sm', text: 'Change', 'aria-label': 'Change ' + label.toLowerCase(), onclick: go })); }
+    openModal('Account', h('div', { class: 'mb accl' }, h('div', { class: 'glist' }, row('Email', S.email, changeEmail), row('Password', '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022', changePass))),
+      [h('button', { class: 'btn danger', style: 'margin-right:auto', text: 'Delete account', onclick: dropAccount }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+  }
+  /* Every change asks for the current password first. fields: [id, label, type, autocomplete]; run gets the values and returns an error text or nothing. */
+  function accountForm(title, note, fields, word, danger, run) {
+    var err = h('div', { class: 'err', role: 'alert' }), inps = fields.map(function (f) { return h('input', { type: f[2], id: f[0], autocomplete: f[3], spellcheck: 'false' }); });
+    var go = h('button', { class: 'btn ' + (danger ? 'danger' : 'primary'), type: 'submit', form: 'accForm', text: word });
+    var body = h('form', { class: 'mb accf', id: 'accForm', novalidate: true, onsubmit: async function (e) {
+      e.preventDefault(); if (go.disabled) return; err.textContent = '';
+      var v = inps.map(function (i) { return i.type === 'email' ? i.value.trim().toLowerCase() : i.value; }), at = inps[0];
+      go.disabled = true;
+      try { err.textContent = await run(v) || ''; } catch (x) { err.textContent = authWhy(x); }
+      go.disabled = false; if (err.textContent && at.isConnected) at.focus();
+    } }, note ? h('p', { text: note }) : null);
+    fields.forEach(function (f, i) { body.appendChild(h('div', null, h('div', { class: 'label' }, h('label', { for: f[0], text: f[1] })), inps[i])); });
+    body.appendChild(err);
+    openModal(title, body, [h('button', { class: 'btn backb', type: 'button', text: 'Back', onclick: openAccount }), go]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))'; inps[0].focus();
+  }
+  async function wrongPass(p) {
+    if (!p) return 'Enter your password.';
+    var r = await sb.auth.signInWithPassword({ email: S.email, password: p });
+    return !r.error ? '' : /invalid login|invalid_credentials/i.test(r.error.message + r.error.code) ? 'Wrong password.' : authWhy(r.error);
+  }
+  function changeEmail() {
+    accountForm('Change email', '', [['acMail', 'New email', 'email', 'off'], ['acPass', 'Password', 'password', 'current-password']], 'Save', false, async function (v) {
+      if (!mailOk(v[0])) return 'Invalid email';
+      if (v[0] === S.email.toLowerCase()) return 'That is already your email.';
+      var w = await wrongPass(v[1]); if (w) return w;
+      var r = await sb.auth.updateUser({ email: v[0] }, { emailRedirectTo: mailBack() }); if (r.error) return authWhy(r.error);
+      openModal('Check both inboxes', h('div', { class: 'mb accf' }, h('p', { text: 'Open the links we sent to ' + S.email + ' and ' + v[0] + '. Your email changes once both are opened.' })), [h('button', { class: 'btn primary', text: 'OK', onclick: closeModal })]);
+      $('modal').style.width = 'min(420px,calc(100% - 32px))';
+    });
+  }
+  function changePass() {
+    accountForm('Change password', '', [['acPass', 'Current password', 'password', 'current-password'], ['acNew', 'New password', 'password', 'new-password']], 'Save', false, async function (v) {
+      if (v[0] && v[1].length < 6) return PASS_SHORT;
+      var w = await wrongPass(v[0]); if (w) return w;
+      var r = await sb.auth.updateUser({ password: v[1] }); if (r.error) return authWhy(r.error);
+      closeModal(); toast('Password changed');
+    });
+  }
+  function dropAccount() {
+    var own = groups.filter(function (g) { return g.owner && g.members.length > 1; }).map(function (g) { return g.name; }), cr = credits();
+    var note = 'All your matches, logs and notes will be deleted, also for anyone you shared them with. ' +
+      (own.length ? (own.length > 2 ? 'The ' + own.length + ' groups you own' : own.join(' and ')) + ' will be deleted for everyone. ' : '') +
+      (cr && cr.left > 0 ? 'You will lose your ' + cr.left + ' unused session' + (cr.left === 1 ? '' : 's') + '. ' : '') + 'This action cannot be undone.';
+    accountForm('Delete account', note, [['acPass', 'Password', 'password', 'current-password']], 'Delete account', true, async function (v) {
+      var w = await wrongPass(v[0]); if (w) return w;
+      var r = await sb.rpc('delete_my_account'); if (r.error) return authWhy(r.error);
+      var id = S.uid; clearTimeout(retryT); clearTimeout(cacheT); clearTimeout(notesT); outbox = []; S.uid = null; S.matches = []; S.events = []; S.matchId = null;
+      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('ml:') === 0 && k.indexOf(id) >= 0) localStorage.removeItem(k); }); } catch (e) {}
+      closeModal(); $('settingsScrim').hidden = true; await signOut(); toast('Account deleted');
+    });
   }
 
   function pendingIds(table) {
@@ -1457,7 +1557,7 @@
     if (!match()) return;
     var rows = visible();
     box.appendChild(h('div', { class: 'lh' }, h('span', { text: 'Timecode' }), h('span', { text: 'Minute' }), h('span', { text: 'Name' }), h('span', { text: 'Description' }), h('span', { class: 'r', text: 'Clip' }), h('span')));
-    if (!S.events.length) { box.appendChild(h('div', { class: 'blank', text: 'Nothing logged yet' })); return; }
+    if (!S.events.length) { box.appendChild(h('div', { class: 'blank' }, h('div', null, h('div', { text: 'Nothing logged yet' }), h('div', { class: 'blank2', text: settings().useHk && !TOUCH ? 'Press 1 to log kick off' : (TOUCH ? 'Tap' : 'Click') + ' Kick off when the match starts' })))); return; }
     if (!rows.length) { box.appendChild(h('div', { class: 'blank', text: 'No rows match' })); return; }
     rows.forEach(function (r) {
       if (r.kind === 'marker') { box.appendChild(markerRow(r)); return; }
@@ -2011,7 +2111,8 @@
           h('span', { class: 'picons' }, sharedNames(m).length ? h('span', { class: 'pnote pshare', title: 'Shared with ' + sharedNames(m).join(', ') }, groupIcon()) : null,
             hasNotes(m) ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : null,
             h('span', { class: 'peye' }, eyeIcon()))));
-        row.appendChild(h('button', { class: 'pdel', 'aria-label': 'Delete match', title: 'Delete match', text: '\u00d7', onclick: ask }));
+        /* a match that is still being logged on another device can only be ended or left there */
+        row.appendChild(m.ended_at ? h('button', { class: 'pdel', 'aria-label': 'Delete match', title: 'Delete match', text: '\u00d7', onclick: ask }) : h('span'));
       }
       function ask() {
         row.textContent = ''; row.classList.add('asking');
@@ -2412,7 +2513,7 @@
     if (seen) drawUsage(seen); else drawFeedback();
     fetchUsage().then(function (a) { if (a && JSON.stringify(a) !== JSON.stringify(seen)) { var ae = document.activeElement; if (!(ae && body.contains(ae) && ae.tagName === 'INPUT')) { if (a.admin) fbDrawn = false; drawUsage(a); } } });
 
-    d.appendChild(h('div', { class: 'mf' }, h('span', { class: 'ver' }, h('span', { text: ver + ' \u00b7 ' }), h('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'mailto:support@timecodelog.com', text: 'Support' })), h('button', { class: 'btn', text: 'Sign out', onclick: function () { closeSettings(); signOut(); } })));
+    d.appendChild(h('div', { class: 'mf' }, h('span', { class: 'ver' }, h('span', { text: ver + ' \u00b7 ' }), h('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'mailto:support@timecodelog.com', text: 'Support' })), h('button', { class: 'btn', text: 'Account', onclick: openAccount }), h('button', { class: 'btn', text: 'Sign out', onclick: function () { closeSettings(); signOut(); } })));
   }
 
   /* ================= lineup import ================= */
@@ -2496,6 +2597,7 @@
   function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden || !$('tutScrim').hidden || notesOpen(); }
   function bindGlobal() {
     $('authForm').addEventListener('submit', submitAuth);
+    $('aForgot').addEventListener('click', function () { authMode = 'forgot'; $('authErr').textContent = ''; renderAuth(); $('aEmail').focus(); });
     /* press and hold the eye to see the password; letting go hides it again */
     (function () {
       var eye = $('pwEye'), p = $('aPass');

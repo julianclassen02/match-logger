@@ -111,7 +111,7 @@ create table if not exists public.admin_config (
   balance_usd numeric not null default 5,
   balance_set_at timestamptz not null default now(),
   topup_usd numeric not null default 5,
-  monthly_limit integer not null default 30,     -- sessions (matches with an import) per non-admin account per month
+  monthly_limit integer not null default 5,     -- sessions (matches with an import) per non-admin account per month
   usd_per_gbp numeric not null default 1.30      -- unused
 );
 alter table public.admin_config enable row level security;
