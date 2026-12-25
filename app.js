@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 216;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 217;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -129,8 +129,8 @@
     writeCache();
   }
   function match() { return S.matches.filter(function (m) { return m.id === S.matchId; })[0] || null; }
-  function teams() {
-    var m = match();
+  function teams(past) {
+    var m = past || match();
     if (!m) return [{ name: 'Home', players: [] }, { name: 'Away', players: [] }];
     var lu = Array.isArray(m.lineups) ? m.lineups : [];
     return [0, 1].map(function (i) { return { name: i ? m.away : m.home, formation: (lu[i] && lu[i].formation) || '', players: (lu[i] && lu[i].players) || [], subs: (lu[i] && lu[i].subs) || [] }; });
@@ -188,7 +188,8 @@
           if (retryable(res)) { setSync(true); retryT = setTimeout(flush, 4000); return; }
           toast('Could not save a change: ' + res.error.message);
         }
-        outbox.shift(); saveOutbox();
+        /* only what was just sent comes off the list: a newer version added meanwhile stays and goes next */
+        var at = outbox.indexOf(o); if (at >= 0) outbox.splice(at, 1); saveOutbox();
       }
       setSync();
     } finally { flushing = false; }
@@ -1442,10 +1443,10 @@
   function afterWho() { if (whatInp.value.trim()) evsInp.focus(); else whatInp.focus(); }
   function pickWho(it) { whoInp.value = it.label; comp.whoRef = it.ref; whoMenu.hide(); ensureStamp(); afterWho(); }
   function pickWhat(it) { whatInp.value = it.label; whatMenu.hide(); ensureStamp(); }
-  function resolveWho(text) {
+  function resolveWho(text, past) {  /* past: the two teams of a finished match being edited */
     if (!text) return { who: '', kind: 'other', team: null, number: null };
-    var nt = L.norm(text), t = teams();
-    if (comp.whoRef && L.norm(comp.whoRef.name) === nt) {
+    var nt = L.norm(text), t = past || teams();
+    if (!past && comp.whoRef && L.norm(comp.whoRef.name) === nt) {
       var r = comp.whoRef; return { who: r.name, kind: r.type, team: r.teamIdx, number: r.number == null ? null : r.number };
     }
     for (var ti = 0; ti < t.length; ti++) {
@@ -2346,10 +2347,40 @@
     [0, 1].forEach(function (i) { var c = ctColor(teamCt(x, i)); m.style.setProperty(i ? '--away' : '--home', c); m.style.setProperty(i ? '--away-ink' : '--home-ink', inkFor(c)); });
     var xb = m.querySelector('.mh button'); xb.textContent = '\u00d7'; xb.className = 'btn quiet xbtn'; xb.setAttribute('aria-label', 'Close');
     xb.addEventListener('click', function () { summaryOpen = false; });
-    var last = null, tools = h('span', { class: 'sumtools' });
+    var last = null, ready = false, editing = false, tools = h('span', { class: 'sumtools' });
+    if (!x.shared && x.ended_at && !PHONE) { var ed = h('button', { class: 'iconbtn shrb', 'aria-label': 'Edit', title: 'Edit', 'aria-pressed': 'false', onclick: function () { if (!ready) { toast('Still loading, try again'); return; } editing = !editing; ed.setAttribute('aria-pressed', String(editing)); ed.title = editing ? 'Done editing' : 'Edit'; repaint(); } }, noteIcon()); tools.appendChild(ed); }
     if (!x.shared && x.ended_at) { var sb1 = h('button', { class: 'iconbtn shrb', 'aria-label': 'Share', title: 'Share', onclick: function () { openShare(x); } }, groupIcon()); tools.appendChild(sb1); }
     tools.appendChild(exportBtn(function () { return last && { x: x, events: last, score: L.scoreText(x.shared ? x.score : L.scoreOf(last, goalKeys())) }; }));
     xb.before(tools);
+    function repaint() { shown = ''; paint(last); }
+    /* Every change saves by itself, like in the live log. The score follows when an edit adds or removes a goal. */
+    function change(fn) {
+      var was = JSON.stringify(L.scoreOf(last, goalKeys())); fn(); evMem[x.id] = last;
+      var now = L.scoreOf(last, goalKeys()), m0 = S.matches.filter(function (y) { return y.id === x.id; })[0] || x;
+      if (JSON.stringify(now) !== was) { x.score = m0.score = now; saveMatch(m0); if (!match()) renderHome(); }
+      /* a moment later, so the box clicked or tabbed to next keeps the cursor */
+      setTimeout(function () {
+        if (!$('modal').contains(body)) return;
+        var at = Array.prototype.indexOf.call(body.querySelectorAll('input'), document.activeElement); repaint();
+        var next = at >= 0 && body.querySelectorAll('input')[at]; if (next) next.focus();
+      }, 0);
+    }
+    function putRow(r) { queue('events', 'up', r.id, r); }
+    function editRow(r) {
+      var clip = h('input', { class: 'evs' + (r.evs ? ' has' : ''), value: r.evs || '', 'aria-label': 'EVS clip number', inputmode: 'numeric', autocomplete: 'off' });
+      clip.addEventListener('change', function () { change(function () { r.evs = clip.value.trim(); putRow(r); }); });
+      clip.addEventListener('keydown', function (e) { if (e.key === 'Enter') clip.blur(); });
+      var who = h('div', { class: 'who' });
+      if (r.team === 0 || r.team === 1) who.appendChild(h('span', { class: 'dot t' + r.team }));
+      who.appendChild(inlineEdit(r.who, 'Name', function (v) { change(function () { var w = resolveWho(v, teams(x)); r.who = w.who; r.kind = w.kind; r.team = w.team; r.number = w.number; putRow(r); }); }));
+      if (r.kind === 'team') who.appendChild(h('span', { class: 'teamtag', text: 'Team' }));
+      return h('div', { class: 'lr' }, h('div', { class: 'c-tc' + (r.tc == null ? ' none' : ''), text: tcShort(r.tc) }), h('div', { class: 'c-min', text: r.min_label }), who,
+        h('div', { class: 'desc' }, inlineEdit(r.what, 'Description', function (v) { change(function () { r.what = v; delete r.tone; putRow(r); }); })), clip,
+        h('button', { class: 'del', 'aria-label': 'Delete row', title: 'Delete row', text: '\u00d7', onclick: function () {
+          var i = last.indexOf(r); change(function () { last.splice(i, 1); queue('events', 'del', r.id); });
+          toast('Row deleted', 'Undo', function () { change(function () { last.splice(Math.min(i, last.length), 0, r); putRow(r); }); });
+        } }));
+    }
     function paint(events) {
       var key = JSON.stringify(events.map(function (e) { return [e.id, e.who, e.what, e.evs, e.tc, e.min_label]; }));
       if (painted && key === shown) return;
@@ -2376,6 +2407,7 @@
           body.appendChild(h('div', { class: 'lr marker' + (isEnd ? ' end' : '') }, h('div', { class: 'c-tc', text: tcShort(r.tc) }), h('div', { class: 'c-min', text: isEnd ? '' : r.min_label }), h('div', { class: 'mlabel', text: r.what }), h('span'), h('span')));
           return;
         }
+        if (editing) { body.appendChild(editRow(r)); return; }
         var who = h('div', { class: 'who' });
         if (r.team === 0 || r.team === 1) who.appendChild(h('span', { class: 'dot t' + r.team }));
         who.appendChild(h('span', { class: 'nm', text: r.who }));
@@ -2390,7 +2422,7 @@
     var c = readCache(), cached = evMem[x.id] || (c.events && c.events[x.id]) || [];
     if (x.id === S.matchId) cached = S.events;
     if (cached.length || evMem[x.id]) paint(cached.slice().sort(function (a, b) { return a.created_at.localeCompare(b.created_at); }));
-    loadEvents(x.id, x.shared).then(function (rows) { if (summaryOpen && $('modal').classList.contains('sumodal')) paint(rows); })
+    loadEvents(x.id, x.shared).then(function (rows) { if (summaryOpen && $('modal').contains(body)) { paint(rows); ready = true; } })
       .catch(function () { if (!painted && summaryOpen) { body.textContent = ''; body.appendChild(h('div', { class: 'blank', text: 'Could not load this match. Check your connection.' })); } });
   }
   document.addEventListener('keydown', function (e) {
@@ -2612,7 +2644,9 @@
     $('settingsBtn').addEventListener('click', openSettings);
     $('endBtn').addEventListener('click', confirmEnd);
     $('settingsScrim').addEventListener('mousedown', function (e) { if (e.target === $('settingsScrim')) closeSettings(); });
-    $('modalScrim').addEventListener('mousedown', function (e) { if (e.target === $('modalScrim')) closeModal(); });
+    /* New match only closes with its own buttons, so a stray click or Esc never loses what was typed */
+    function sticky() { return $('modal').classList.contains('nmmodal'); }
+    $('modalScrim').addEventListener('mousedown', function (e) { if (e.target === $('modalScrim') && !sticky()) closeModal(); });
     /* example screenshots sit above the New match pop-up; Esc or click outside closes only them */
     function closeEx() { $('exScrim').hidden = true; }
     $('exClose').addEventListener('click', closeEx);
@@ -2621,7 +2655,7 @@
     $('search').addEventListener('input', function () { if (notesOpen()) filterNotes(); else renderLog(); });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
-        if (!$('modalScrim').hidden) { closeModal(); return; }
+        if (!$('modalScrim').hidden) { if (!sticky()) closeModal(); return; }
         if (!$('settingsScrim').hidden) { closeSettings(); return; }
         var et = e.target, inText = et && (et.tagName === 'INPUT' || et.tagName === 'TEXTAREA' || et.tagName === 'SELECT');
         if (S.uid && !escHadOverlay && match() && !match().ended_at && escEmpty && (!inText || et === whoInp || et === whatInp || et === evsInp)) { e.preventDefault(); openNotes(); return; }
