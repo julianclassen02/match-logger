@@ -49,6 +49,11 @@ Deno.serve(async (req) => {
     if (!KEY) return json({ error: "no_email_key" }, 500);
 
     const admin = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" };
+    const state = async (): Promise<{ left: number; waiting: number } | null> => {
+      const q = await fetch(`${SB}/rest/v1/rpc/invite_mail_state`, { method: "POST", headers: admin, body: JSON.stringify({ ref_id: ref, uid: user.id }) });
+      return q.ok ? await q.json() : null;
+    };
+    const before = await state();
     const c = await fetch(`${SB}/rest/v1/rpc/claim_invite_emails`, { method: "POST", headers: admin, body: JSON.stringify({ ref_id: ref, uid: user.id }) });
     if (!c.ok) return json({ error: "not_allowed" }, 403);
     const rows: { id: string; email: string; kind: string; title: string; by_name: string }[] = await c.json();
@@ -65,7 +70,10 @@ Deno.serve(async (req) => {
         return json({ error: "send_failed" }, 502);
       }
     }
-    return json({ ok: true });
+    // At the limit the sender is told so whoever they invited, which gives away nothing about the address.
+    const after = await state();
+    const limit = before && before.left <= 0 ? "all" : after && after.left <= 0 && after.waiting > 0 ? (rows.length ? "some" : "all") : undefined;
+    return json({ ok: true, limit });
   } catch (_e) {
     return json({ error: "server_error" }, 500);
   }

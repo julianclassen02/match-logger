@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 217;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 218;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -828,7 +828,14 @@
   }
   function savedText(m) { var n = groupNames(m.group_ids); return n.length ? 'Log saved and shared with ' + (n.length > 2 ? n.length + ' groups' : n.join(' and ')) : 'Log saved to Past matches'; }
   /* People without an account get an email; the server decides who still needs one. */
-  function mailInvites(gid) { try { sb.functions.invoke('invite-email', { body: { id: gid } }).catch(function () {}); } catch (e) {} }
+  async function mailInvites(id, log) {
+    try {
+      var soon = new Promise(function (go) { setTimeout(go, 1500); });  /* lets "Invited …" be read first */
+      var r = await sb.functions.invoke('invite-email', { body: { id: id } }), lim = r && r.data && r.data.limit; if (!lim) return; await soon;
+      toast((log ? 'Shared' : 'Invite saved') + ', but ' + (lim === 'some' ? 'not every email was' : 'no email was') + ' sent: daily limit reached');
+      clearTimeout(toast.t); toast.t = setTimeout(function () { $('toast').hidden = true; }, 7000);
+    } catch (e) { /* the invite itself is saved */ }
+  }
   function groupIcon() { var s = h('span', { class: 'gi', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.2c.5-3.4 3-5.4 6.2-5.4s5.700 2 6.200 5.400"/><path d="M15.600 4.900a3.300 3.300 0 0 1 0 6.200"/><path d="M17.700 14.200c1.900.7 3.200 2.400 3.500 5"/></svg>'; return s; }
   async function groupCall(fn, args) {
     try { var r = await sb.rpc(fn, args); if (!r.error) return { ok: true, data: r.data }; return { ok: false, why: r.error.message || '' }; } catch (e) { return { ok: false, why: '' }; }
@@ -1058,7 +1065,7 @@
       if (mails.indexOf(to) >= 0) { line.clear(); return; }
       b.disabled = true; var r = await groupCall('share_match', { mid: x.id, mail: to });
       if (!r.ok) { b.disabled = false; toast(/bad_email/.test(r.why) ? 'Check the email address' : /too_many/.test(r.why) ? 'A log can be shared with up to 20 people' : 'Could not share it. Check your connection.'); return; }
-      mails.push(to); sentTo[x.id] = mails.slice(); mailInvites(x.id); drawChips(); chips.scrollTop = chips.scrollHeight; refresh(); if (here()) line.clear(); toast('Shared with ' + to);
+      mails.push(to); sentTo[x.id] = mails.slice(); mailInvites(x.id, true); drawChips(); chips.scrollTop = chips.scrollHeight; refresh(); if (here()) line.clear(); toast('Shared with ' + to);
     });
     var chips = h('div', { class: 'gchips' });
     function drawChips() {
@@ -2681,12 +2688,42 @@
     });
   }
 
+  /* ================= updates ================= */
+  /* Looks every 15 minutes (and on coming back to the tab) whether the site has a newer version than this page. */
+  var myBuild = (function () { var t = document.querySelector('script[src*="app.js?v="]'); return t ? t.src.split('?v=')[1] : ''; })(), newBuild = '', askedBuild = '', lookedAt = Date.now();
+  async function lookForUpdate() {
+    if (!myBuild || Date.now() - lookedAt < 5 * 60000) return; lookedAt = Date.now();
+    try { var r = await fetch(location.pathname, { cache: 'no-store' }), v = r.ok && /app\.js\?v=(\d+)/.exec(await r.text()); if (v && Number(v[1]) > Number(myBuild)) { newBuild = v[1]; offerUpdate(); } } catch (e) { /* offline */ }
+  }
+  /* Everything is saved first; an open match comes back exactly where it was. */
+  async function refreshNow() {
+    if (notesOpen()) { clearTimeout(notesT); saveNotes(); }
+    writeCache(); flush();
+    for (var i = 0; i < 20 && (i < 2 || outbox.length); i++) await new Promise(function (r) { setTimeout(r, 150); });
+    location.reload();
+  }
+  function offerUpdate() {
+    if (!newBuild || askedBuild === newBuild || !S.uid || overlayOpen()) return;
+    if (match()) {
+      /* while logging: a small bar that takes no keys, and never over a line being typed */
+      if (whoInp.value || whatInp.value || evsInp.value || !$('toast').hidden) return;
+      askedBuild = newBuild;
+      var bar = h('div', { class: 'toast updbar', role: 'status' }, h('span', { text: 'Update available' }), h('button', { text: 'Refresh', onclick: refreshNow }), h('button', { class: 'updx', 'aria-label': 'Close', title: 'Close', text: '\u00d7', onclick: function () { bar.remove(); } }));
+      document.body.appendChild(bar); return;
+    }
+    askedBuild = newBuild; var old = document.querySelector('.updbar'); if (old) old.remove();
+    openModal('Update available', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'Refresh to get the latest version of Timecode.' })),
+      [h('button', { class: 'btn quiet', text: 'Later', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Refresh', onclick: refreshNow })]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+  }
   /* ================= boot ================= */
   bindComposer(); bindGlobal(); bindNotes(); bindTutorial(); renderAuth();
   setInterval(tick, 100);
   setInterval(checkEnded, 20000);
   setInterval(function () { if (!document.hidden && S.uid && !match()) checkLink().then(fetchInvites).then(fetchShared); }, 45000);
   setInterval(function () { if (invites.length) showInvite(); }, 1500);
+  setInterval(lookForUpdate, 15 * 60000); setInterval(offerUpdate, 3000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) lookForUpdate(); });
   document.addEventListener('visibilitychange', checkEnded);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.uid && !match()) fetchInvites().then(fetchShared); });
   sb.auth.getSession().then(function (r) { onSession(r.data.session); });
