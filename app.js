@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 220;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 221;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1334,7 +1334,56 @@
   }
   /* ================= clock ================= */
   /* Timecode is the time of day from the laptop clock, plus the match's offset. */
-  function offset() { var m = match(); return (m && m.tc_offset_min) || 0; }
+  function offset() { var m = match(); return ((m && m.tc_offset_min) || 0) + tcOff / 60; }
+  /* Seconds between EVS and this device's clock, set in Sync timecode. Kept on the device, because every clock is off by its own amount. */
+  var tcOff = (function () { try { var v = Number(localStorage.getItem('ml:tcoff')); return isFinite(v) ? v : 0; } catch (e) { return 0; } })(), tcSeen = 0;
+  function setTcOff(v) { tcOff = v; tcSeen = Date.now() + 15000; try { if (v) localStorage.setItem('ml:tcoff', String(v)); else localStorage.removeItem('ml:tcoff'); } catch (e) { /* only for this visit */ } }
+  function halfDay(s) { return ((s + 43200) % 86400 + 86400) % 86400 - 43200; }
+  function shiftTc(t, by) { return t == null ? t : ((t + by) % 86400 + 86400) % 86400; }
+  /* Moves kick-offs with the clock, so the minutes stay right. ids: the rows whose timecodes move too; notes: also those of the match notes. */
+  function moveMatch(m, by, ids, notes) {
+    Object.keys(m.periods || {}).forEach(function (k) { if (m.periods[k] && m.periods[k].ko != null) m.periods[k].ko = shiftTc(m.periods[k].ko, by); });
+    S.events.forEach(function (e) { if (ids[e.id]) { e.tc = shiftTc(e.tc, by); queue('events', 'up', e.id, e); } });
+    if (notes && m.notes) m.notes = notesText(parseNotes(m.notes).map(function (n) { n.tc = shiftTc(n.tc, by); return n; }));
+    if (comp.stamp && comp.stamp.tc != null) comp.stamp.tc = shiftTc(comp.stamp.tc, by);
+    saveMatch(m); writeCache(); renderAll();
+  }
+  function syncIcon() {
+    var e = h('span', { class: 'synic', 'aria-hidden': 'true' });
+    e.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4L3 10"/><path d="M3 4v6h6"/><path d="M4 13a8 8 0 0 0 14.3 4l2.7-3"/><path d="M21 20v-6h-6"/></svg>';
+    return e;
+  }
+  /* The box holds a full minute EVS is about to reach; Sync is pressed as EVS gets there. */
+  function openSync() {
+    if (PHONE) return; if (notesOpen()) closeNotes();
+    var m = match(), rows = m ? S.events.filter(function (e) { return e.tc != null; }).length : 0, pressed = 0;
+    var next = L.fmtTC(L.todTC(Date.now() + 65000, offset())).slice(0, 5);
+    var inp = h('input', { id: 'syTime', value: next, inputmode: 'numeric', maxlength: '5', autocomplete: 'off', 'aria-label': 'Hours and minutes EVS is about to reach' });
+    inp.addEventListener('input', function () { var d = inp.value.replace(/\D/g, '').slice(0, 4); inp.value = d.length > 2 ? d.slice(0, 2) + ':' + d.slice(2) : d; });
+    var fix = rows ? h('input', { type: 'checkbox', class: 'switch', checked: true }) : null;
+    var body = h('form', { class: 'mb syb', novalidate: true, onsubmit: function (e) {
+      e.preventDefault(); var now = pressed && Date.now() - pressed < 2000 ? pressed : Date.now(), t = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(inp.value);
+      if (!t) { toast('Enter hours and minutes, like 17:12'); inp.focus(); return; }
+      applySync(halfDay(t[1] * 3600 + t[2] * 60 - L.todTC(now, (m && m.tc_offset_min) || 0)), !!fix && fix.checked);
+    } }, h('p', { text: 'Type a time that EVS is about to reach. Press Sync the moment EVS shows it.' }),
+      h('div', { class: 'syrow' }, h('label', { class: 'sybox' }, inp, h('i', { text: ':00:00' })),
+        /* timed from the press, not the release */
+        h('button', { class: 'btn primary', type: 'submit', text: 'Sync', onpointerdown: function () { pressed = Date.now(); } })),
+      h('div', { class: 'sylap' }, h('span', { text: TOUCH ? 'This iPad' : 'This laptop' }), h('b', { id: 'syLap' })),
+      fix ? h('label', { class: 'gadm' }, fix, h('span', { text: 'Also correct the ' + (rows === 1 ? 'row' : rows + ' rows') + ' already logged' })) : null);
+    openModal('Sync timecode', body, [h('button', { class: 'btn', text: 'Cancel', onclick: closeModal })]);
+    $('modal').classList.add('symodal'); $('modal').style.width = 'min(440px,calc(100% - 32px))'; tickSync(); inp.focus(); inp.select();
+  }
+  function tickSync() { var e = $('syLap'); if (e) e.textContent = L.fmtTC(L.todTC(Date.now(), 0)).slice(0, 8); }
+  function applySync(off, all) {
+    var was = tcOff, by = halfDay(off - was), m = match(), ids = {};
+    if (all) S.events.forEach(function (e) { if (e.tc != null) ids[e.id] = 1; });
+    setTcOff(off); if (m) moveMatch(m, by, ids, all);
+    closeModal(); tick(); if (m) $('who').focus();
+    toast('Timecode synced', 'Undo', function () {
+      setTcOff(was); if (m && S.matchId === m.id) moveMatch(match(), -by, ids, all); tick();
+    });
+  }
   /* The match is live from Kick off until Full time (or the end of extra time); penalties count as live. */
   function isLive(m) {
     if (!m || m.ended_at) return false;
@@ -1348,7 +1397,8 @@
     if (notesOpen()) tickNotes();  /* the empty line keeps ticking until you type, in match and general notes */
     var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset()), live = isLive(m);
     /* between sessions: a calm grey hours:minutes; live: the running timecode in yellow */
-    $('tcNow').textContent = live ? L.fmtTC(st.tc) : L.fmtTC(st.tc).slice(0, 5);
+    /* seconds and frames also run for a moment after a sync, to compare with EVS */
+    $('tcNow').textContent = live || Date.now() < tcSeen ? L.fmtTC(st.tc) : L.fmtTC(st.tc).slice(0, 5); tickSync();
     $('tcNow').className = live ? 'tc' : 'tc idle';
     /* before kick-off (also with no match open) it reads 0' so the line is never empty */
     $('minNow').textContent = st.minVal != null ? st.minLabel : (!st.period ? "0'" : '');
@@ -2147,7 +2197,7 @@
     hs.textContent = '';
     hs.appendChild(h('div', { class: 'hbar' },
       h('span', { class: 'hname' }, (S.profile && S.profile.display_name) || '', (readUsageCache() || {}).admin ? h('span', { class: 'hadm', text: ' \u00b7 admin' }) : null),
-      h('span', { class: 'hclock', id: 'homeTc' }),
+      h('button', { class: 'tcw', type: 'button', 'aria-label': 'Sync timecode', title: 'Sync timecode', onclick: openSync }, h('span', { class: 'hclock', id: 'homeTc' }), syncIcon()),
       h('span', { class: 'hbtns' }, h('button', { class: 'iconbtn', 'aria-label': 'Notes', title: 'Notes (Esc)', onclick: function () { if (notesOpen()) closeNotes(); else openNotes(); } }, noteIcon()), h('button', { class: 'iconbtn' + (invites.length ? ' dotted' : ''), id: 'groupsBtn', 'aria-label': 'Groups', title: 'Groups', onclick: openGroups }, groupIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Help', title: 'Help', onclick: function () { openTutorial(false); } }, helpIcon()), h('button', { class: 'iconbtn', 'aria-label': 'Settings', title: 'Settings', onclick: openSettings }, gearIcon()))));
     var wrap = h('div', { class: 'hwrap' });
     wrap.appendChild(h('button', { class: 'newcard', onclick: openNewMatch },
@@ -2210,7 +2260,7 @@
     if (S.matchId === id) switchMatch(null); else { writeCache(); renderHome(); }
     toast('Match deleted');
   }
-  function tickHome() { var e = $('homeTc'); if (e) e.textContent = L.fmtTC(L.stampAt({}, Date.now(), 0).tc); }
+  function tickHome() { var e = $('homeTc'); if (e) e.textContent = L.fmtTC(L.stampAt({}, Date.now(), offset()).tc); }
   function gearIcon() {
     var e = document.createElement('span'); e.className = 'eyeic';
     e.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
@@ -2234,7 +2284,7 @@
   function notesText(rows) { var k = rows.filter(function (r) { return r.t.trim(); }); return k.length ? JSON.stringify(k) : ''; }
   function hasNotes(m) { return parseNotes(m && m.notes).length > 0; }
   function liveStamp() {
-    var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), m ? offset() : 0);
+    var m = match(), st = L.stampAt(m ? m.periods : {}, Date.now(), offset());
     if (!m) return { tc: st.tc, min: '' };  /* general notes: time of day only */
     return { tc: st.tc, min: st.minVal != null ? st.minLabel : (st.period ? st.minLabel : "0'") };
   }
@@ -2336,7 +2386,7 @@
     { t: 'Start a match', d: 'Press <b>New match</b>, enter team names and drop in the <b>lineup screenshots</b>. The starting XIs and subs are imported in a few seconds.',
       pic: '<div class="tuc tunm"><div class="tutm"><span class="tud" style="background:#e30613"></span>Brentford</div><span class="tuv">vs</span><div class="tutm"><span class="tud" style="background:#2b2b2b;box-shadow:0 0 0 1.5px #fff inset"></span>Newcastle</div>' +
            '<div class="tudz"><span class="tushot"><i></i><i></i><i></i><i></i></span><span class="tushot"><i></i><i></i><i></i></span><span class="tudzt">Drop lineup screenshots here</span></div></div>' },
-    { t: 'Log a moment', d: 'Start typing a <b>Name</b> and the timecode is recorded there and then. Add a <b>Description</b> and the <b>EVS Clip</b> number (optional), then press <b>Enter</b> to log entry.',
+    { t: 'Log a moment', d: 'Start typing a <b>Name</b> and the timecode is recorded there and then. Add a <b>Description</b> and the <b>EVS Clip</b> number (optional), then press <b>Enter</b> to log entry. If the clock differs from EVS, click it to sync.',
       pic: '<div class="tuc"><div class="tucomp"><span class="tutc">20:14:07</span><span class="tumin">23\'</span><span class="tuin">Schade</span><span class="tuin">Chance</span><span class="tuin tuclip">112</span><span class="tulog">Log</span></div>' +
            '<div class="turow"><span class="tutc f">20:11:52</span><span class="tumin f">21\'</span><span><span class="tud sm" style="background:#e30613"></span>Igor Thiago</span><span>Shot saved</span><span class="tuclipn">111</span></div>' +
            '<div class="turow"><span class="tutc f">20:06:31</span><span class="tumin f">15\'</span><span><span class="tud sm" style="background:#2b2b2b;box-shadow:0 0 0 1px #fff inset"></span>Barnes</span><span>Goal</span><span class="tuclipn">108</span></div></div>' },
@@ -2708,6 +2758,7 @@
   /* ================= global wiring ================= */
   function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden || !$('tutScrim').hidden || notesOpen(); }
   function bindGlobal() {
+    $('tcSync').appendChild(syncIcon()); $('tcSync').addEventListener('click', openSync);
     $('authForm').addEventListener('submit', submitAuth);
     $('aForgot').addEventListener('click', function () { authMode = 'forgot'; $('authErr').textContent = ''; renderAuth(); $('aEmail').focus(); });
     /* press and hold the eye to see the password; letting go hides it again */
