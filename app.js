@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 218;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 219;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -168,6 +168,16 @@
     if (!s || s >= 500 || s === 401 || s === 408 || s === 429) return true;
     return /fetch|network|timeout/i.test((res.error && res.error.message) || '');
   }
+  /* One device logs a live match at a time. It reports in every 30s; after 2 quiet minutes another device may resume the match.
+     A match is only saved while this device is known to still have it: a check in the last 90s, or a fresh one now. Log rows always upload. */
+  var DEV = (function () { var d; try { d = localStorage.getItem('ml:device'); } catch (e) {} if (!d) { d = uuid(); try { localStorage.setItem('ml:device', d); } catch (e) {} } return d; })();
+  var lease = { id: null, at: 0 };
+  async function pingMatch(id) {
+    var t = Date.now(), r = await sb.rpc('match_ping', { mid: id, dev: DEV });
+    if (!r.error && r.data && r.data.s === 'ok') lease = { id: id, at: t };
+    return r;
+  }
+  function lostMatch(o, d) { return !!d && (d.s === 'taken' || d.s === 'ended' && d.other && o.op === 'up' && (!o.row.ended_at || Date.parse(o.row.updated_at) < Date.parse(d.u))); }
   async function flush() {
     if (flushing || !S.uid) return;
     flushing = true; clearTimeout(retryT);
@@ -175,6 +185,11 @@
       while (outbox.length) {
         var o = outbox[0], res;
         try {
+          if (o.t === 'matches' && !(lease.id === o.id && Date.now() - lease.at < 90000)) {
+            var own = await pingMatch(o.id);
+            if (own.error && retryable(own)) { setSync(true); retryT = setTimeout(flush, 4000); return; }
+            if (lostMatch(o, own.data)) { takenOver(o.id); continue; }
+          }
           if (o.op === 'del') res = await sb.from(o.t).delete().eq('id', o.id);
           else res = await sb.from(o.t).upsert(o.row);
         } catch (err) { res = { error: err, status: 0 }; }
@@ -341,6 +356,7 @@
     fetchUsage(); paidReturn();
     flush();
     await pull(); if (S.uid !== session.user.id) return;
+    if (match()) beat(); else fetchIdle();
     S.metaLink = !settings().tut && session.user.user_metadata && session.user.user_metadata.join_token || '';
     try { if (S.metaLink && localStorage.getItem('ml:joined') === S.metaLink) S.metaLink = ''; } catch (e) {}
     await fetchGroups(); await checkLink(); await fetchInvites(); await fetchShared();
@@ -645,6 +661,44 @@
       openModal('Match ended on another device', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'Your logs are in Past matches.' })), [h('button', { class: 'btn primary', text: 'OK', onclick: closeModal })]);
       $('modal').style.width = 'min(420px,calc(100% - 32px))';
     } catch (e) { /* offline */ }
+  }
+  /* The match was resumed on another device while this one was off or offline. */
+  function takenOver(id) {
+    var open = S.matchId === id; if (open) closeNotes();
+    outbox = outbox.filter(function (o) { return !(o.t === 'matches' && o.id === id); }); saveOutbox();
+    if (!open) return;
+    $('settingsScrim').hidden = true; switchMatch(null); setTimeout(pull, 0);
+    openModal('Match continued on another device', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'Everything logged here is saved in the match.' })), [h('button', { class: 'btn primary', text: 'OK', onclick: closeModal })]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+  }
+  async function beat() {
+    var id = S.matchId; if (!id || !S.uid) return;
+    try {
+      var r = await pingMatch(id), d = r.data; if (r.error || !d || S.matchId !== id) return;
+      if (d.s === 'taken') { takenOver(id); flush(); return; }
+      /* rows the previous device could only upload later */
+      if (d.s === 'ok' && d.n > S.events.length && !outbox.length && !$('log').contains(document.activeElement)) { await pullEvents(); if (S.matchId === id) { writeCache(); renderAll(); } }
+    } catch (e) { /* offline */ }
+  }
+  var idle = [];
+  async function fetchIdle() {
+    if (!S.uid || match() || PHONE) return;
+    var uid = S.uid, r; try { r = await sb.rpc('idle_matches'); } catch (e) { return; }
+    if (r.error || !Array.isArray(r.data) || S.uid !== uid || match()) return;
+    var had = idle.join(); idle = r.data;
+    if (idle.some(function (id) { return !S.matches.some(function (m) { return m.id === id && !m.ended_at; }); })) await pull();
+    else if (idle.join() !== had && !document.querySelector('.prow.asking')) renderHome();
+  }
+  async function resumeMatch(id, btn) {
+    btn.disabled = true; var r; try { r = await sb.rpc('match_resume', { mid: id, dev: DEV }); } catch (e) { r = { error: e }; }
+    btn.disabled = false; if (match()) return;
+    if (r.error || !r.data) {
+      var why = (r.error && r.error.message) || ''; toast(/still_active/.test(why) ? 'Still being logged on another device' : /match_ended|no_match/.test(why) ? 'This match has ended' : 'Check your connection and try again.');
+      idle = []; await pull(); fetchIdle(); return;
+    }
+    lease = { id: id, at: Date.now() - 1000 }; idle = idle.filter(function (x) { return x !== id; });
+    S.matches = S.matches.map(function (m) { return m.id === id ? r.data : m; }); if (!S.matches.some(function (m) { return m.id === id; })) S.matches.unshift(r.data);
+    switchMatch(id); $('who').focus();
   }
   function openNewMatch() {
     var cr = credits(); if (cr && cr.left <= 0) { openBuy('No sessions left'); return; }
@@ -2120,7 +2174,9 @@
             hasNotes(m) ? h('span', { class: 'pnote', title: 'Has notes' }, noteIcon()) : null,
             h('span', { class: 'peye' }, eyeIcon()))));
         /* a match that is still being logged on another device can only be ended or left there */
-        row.appendChild(m.ended_at ? h('button', { class: 'pdel', 'aria-label': 'Delete match', title: 'Delete match', text: '\u00d7', onclick: ask }) : h('span'));
+        var off = !m.ended_at && !PHONE && idle.indexOf(m.id) >= 0; row.classList.toggle('off', off);
+        if (off) row.appendChild(h('button', { class: 'btn sm primary presume', text: 'Resume', onclick: function (e) { resumeMatch(m.id, e.currentTarget); } }));
+        else row.appendChild(m.ended_at ? h('button', { class: 'pdel', 'aria-label': 'Delete match', title: 'Delete match', text: '\u00d7', onclick: ask }) : h('span'));
       }
       function ask() {
         row.textContent = ''; row.classList.add('asking');
@@ -2719,7 +2775,8 @@
   /* ================= boot ================= */
   bindComposer(); bindGlobal(); bindNotes(); bindTutorial(); renderAuth();
   setInterval(tick, 100);
-  setInterval(checkEnded, 20000);
+  setInterval(checkEnded, 20000); setInterval(beat, 30000); setInterval(fetchIdle, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { beat(); fetchIdle(); } }); window.addEventListener('online', beat);
   setInterval(function () { if (!document.hidden && S.uid && !match()) checkLink().then(fetchInvites).then(fetchShared); }, 45000);
   setInterval(function () { if (invites.length) showInvite(); }, 1500);
   setInterval(lookForUpdate, 15 * 60000); setInterval(offerUpdate, 3000);
