@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 225;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 230;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -115,6 +115,35 @@
   function applyTheme(t) {
     var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = t === 'light' ? '#f6f6f5' : '#191919';
     if (t === 'light') document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme');
+  }
+  /* Phones: the timecode on the sign-in page opens this full-screen clock, for logging on paper. Always sideways: iOS lets no website turn the screen, so an upright page is turned instead (CSS). */
+  function openBigTc() {
+    if (document.documentElement.classList.contains('bigon')) return;
+    var meta = document.querySelector('meta[name=theme-color]'), was = meta && meta.content, root = document.documentElement, dark = root.getAttribute('data-theme') !== 'light', raf, lock = null, open = true;
+    try { var kept = localStorage.getItem('ml:bigtc'); if (kept) dark = kept === 'dark'; } catch (e) {}
+    if (document.activeElement) document.activeElement.blur();
+    var clock = h('div', { class: 'bigt' }), mode = h('button', { type: 'button' }), box = h('div', { class: 'bigtc', role: 'dialog', 'aria-label': 'Timecode' }, h('div', { class: 'bigr' }, h('div', { class: 'bigb' }, mode, h('button', { type: 'button', 'aria-label': 'Exit', title: 'Exit', text: '\u00d7', class: 'bigx', onclick: close })), clock));
+    var SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', MOON = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+    function paint() {
+      box.classList.toggle('dark', dark); root.style.background = document.body.style.background = dark ? '#000' : '#f6f6f5'; if (meta) meta.content = dark ? '#000000' : '#f6f6f5';
+      mode.setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode');
+      mode.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (dark ? SUN : MOON) + '</svg>';
+    }
+    mode.addEventListener('click', function () { dark = !dark; try { localStorage.setItem('ml:bigtc', dark ? 'dark' : 'light'); } catch (e) {}
+      /* iOS reads the colour for the strip with the clock and battery only when a full-screen layer appears. So this one is taken off for a moment, with the new colour already behind it, and put back. */
+      box.remove(); paint(); requestAnimationFrame(function () { requestAnimationFrame(function () { if (open) document.body.appendChild(box); }); });
+    });
+    /* keeps the phone awake; the lock ends whenever the page is left, so it is asked for again on return */
+    async function awake() {
+      if (!open || document.hidden || !navigator.wakeLock) return;
+      try { var l = await navigator.wakeLock.request('screen'); if (open) lock = l; else l.release(); } catch (e) { /* e.g. low power mode */ }
+    }
+    function run() { clock.textContent = L.fmtTC(L.todTC(Date.now(), tcOff / 60)); raf = requestAnimationFrame(run); }
+    function close() {
+      open = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', awake); if (lock) lock.release().catch(function () {});
+      box.remove(); root.classList.remove('bigon'); root.style.background = document.body.style.background = ''; if (meta) meta.content = was;
+    }
+    document.addEventListener('visibilitychange', awake); root.classList.add('bigon'); paint(); document.body.appendChild(box); run(); awake();
   }
   function chooseTheme(t) { try { localStorage.setItem('ml:theme', t); } catch (e) {} applyTheme(t); }
   function syncTheme() {
@@ -2841,6 +2870,9 @@
   /* ================= global wiring ================= */
   function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden || !$('tutScrim').hidden || notesOpen(); }
   function bindGlobal() {
+    if (PHONE) document.querySelectorAll('#auth .brand').forEach(function (b) { b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Open full-screen timecode'); b.tabIndex = 0; b.addEventListener('click', openBigTc); });
+    /* test site only: which version this is, readable without signing in */
+    if (document.documentElement.classList.contains('testsite')) document.querySelector('#auth .byline').appendChild(h('div', { style: 'margin-top:6px', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }));
     $('tcSync').appendChild(syncIcon()); $('tcSync').addEventListener('click', openSync);
     $('authForm').addEventListener('submit', submitAuth);
     $('aForgot').addEventListener('click', function () { authMode = 'forgot'; $('authErr').textContent = ''; renderAuth(); $('aEmail').focus(); });
@@ -2902,6 +2934,17 @@
     if (!myBuild || Date.now() - lookedAt < 5 * 60000) return; lookedAt = Date.now();
     try { var r = await fetch(location.pathname, { cache: 'no-store' }), v = r.ok && /app\.js\?v=(\d+)/.exec(await r.text()); if (v && Number(v[1]) > Number(myBuild)) { newBuild = v[1]; offerUpdate(); } } catch (e) { /* offline */ }
   }
+  /* Signed out there is nothing to lose, so the sign-in page refreshes itself, unless something is typed or the phone clock is open. Once per version, so it can never loop. */
+  var freshAt = 0;
+  async function freshSignIn() {
+    if (!myBuild || S.uid || resetting || document.hidden || Date.now() - freshAt < 30000) return; freshAt = Date.now();
+    try {
+      var r = await fetch(location.pathname, { cache: 'no-store' }), v = r.ok && /app\.js\?v=(\d+)/.exec(await r.text());
+      if (!v || Number(v[1]) <= Number(myBuild) || S.uid || $('auth').hidden || !$('inbox').hidden || document.documentElement.classList.contains('bigon') || linkToken() || joinMail || $('authErr').textContent || ['aEmail', 'aPass', 'aFirst'].some(function (i) { return $(i) && $(i).value; })) return;
+      if (sessionStorage.getItem('ml:fresh') === v[1]) return; sessionStorage.setItem('ml:fresh', v[1]);
+      location.reload();
+    } catch (e) { /* offline */ }
+  }
   /* Everything is saved first; an open match comes back exactly where it was. */
   async function refreshNow() {
     if (notesOpen()) { clearTimeout(notesT); saveNotes(); }
@@ -2931,7 +2974,8 @@
   setInterval(function () { if (!document.hidden && S.uid && !match()) checkLink().then(fetchInvites).then(fetchShared); }, 45000);
   setInterval(function () { if (invites.length) showInvite(); }, 1500);
   setInterval(lookForUpdate, 15 * 60000); setInterval(offerUpdate, 3000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) lookForUpdate(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { lookForUpdate(); freshSignIn(); } });
+  setTimeout(freshSignIn, 1500);
   document.addEventListener('visibilitychange', checkEnded);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.uid && !match()) fetchInvites().then(fetchShared); });
   sb.auth.getSession().then(function (r) { onSession(r.data.session); });
