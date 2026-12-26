@@ -102,6 +102,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .tc{font:600 26px/1 var(--mono);color:var(--accent);letter-spacing:.01em}
 .tc.idle{color:var(--muted)}
 .testsite body::after{content:'Test';position:fixed;left:0;bottom:0;z-index:90;padding:3px 10px;border-radius:0 6px 0 0;background:var(--bad);color:#fff;font:600 11px/1.2 var(--sans);letter-spacing:.04em;pointer-events:none}
+.testsite.touch body::after{left:26px;bottom:26px;border-radius:6px}
+.phone .brand{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bigtc{--bt:#8f6a00;--bb:#f6f6f5;--bi:#5e5e5a;position:fixed;inset:0;z-index:200;background:var(--bb);overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.bigtc.dark{--bt:#f7ae2b;--bb:#000;--bi:#8a8a86}
+.bigr{position:absolute;top:0;left:0;width:100%;height:100%;display:grid;place-items:center}
+.bigt{color:var(--bt);font:600 13vw/1 var(--mono);white-space:nowrap;font-variant-numeric:tabular-nums}
+.bigb{position:absolute;top:18px;right:52px;display:flex;gap:4px}.bigb button{width:44px;height:44px;display:grid;place-items:center;color:var(--bi)}.bigx{font-size:28px;line-height:1}
+@media (orientation:portrait){.bigr{left:100%;width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}.bigt{font-size:13vh}
+@supports (height:100dvh){.bigr{width:100dvh}.bigt{font-size:13dvh}}}
 .tcw{position:relative;display:inline-flex;font-variant-numeric:tabular-nums}.tcw:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
 .synic{position:absolute;left:100%;top:50%;transform:translateY(-50%);padding:8px 10px;color:var(--muted);display:grid;opacity:0;transition:opacity .5s ease 3s}
 .tcw:hover .synic,.tcw:focus-visible .synic{opacity:1;transition:opacity .12s}.touch .synic{display:none}
@@ -853,8 +862,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1798289959"></script>
-<script src="logic.js?v=1798289959"></script>
-<script src="app.js?v=1798289959"></script>
+<script src="config.js?v=1798290826"></script>
+<script src="logic.js?v=1798290826"></script>
+<script src="app.js?v=1798290826"></script>
 </body>
 </html>
