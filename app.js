@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 222;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 223;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -230,11 +230,12 @@
   /* Off until launch: switches sign-up from access codes to email confirmation and promo codes. */
   var PAID = !!window.PAID_SIGNUP, PROMO = !!window.PROMO_CODES;  /* the promo code box is off for now */
   /* The link in an invite email opens sign-up with the address filled in; an open invite stands in for the access code. */
-  var joinMail = (function () {
+  function mailFromUrl() {
     var m = /^#join=([^&]{3,400})$/.exec(location.hash); if (!m) return '';
     try { history.replaceState(null, '', location.pathname + location.search); m = decodeURIComponent(m[1]); } catch (e) { return ''; }
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m) ? m : '';
-  })();
+  }
+  var joinMail = mailFromUrl();
   /* A group link is remembered through sign-up, which may finish in another tab, for up to 7 days. */
   function linkFromUrl() {
     var m = /^#group=([0-9a-f]{32})$/.exec(location.hash); if (!m) return false;
@@ -331,7 +332,34 @@
     var r; try { r = await sb.auth.signOut({ scope: 'local' }); } catch (e) { r = { error: e }; }
     if (!r || !r.error) return;
     try { Object.keys(localStorage).forEach(function (k) { if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k); }); } catch (e) {}
-    location.reload();
+    if (navigator.onLine) location.reload(); else onSession(null);  /* offline the page could not load again */
+  }
+  /* Signing out by hand: what is still waiting is uploaded first, then the matches and notes leave this browser. go: runs just before the sign-in page shows. */
+  async function leave(btn, go) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Signing out\u2026'; }
+    if (notesOpen()) closeNotes();
+    flush();
+    for (var i = 0; i < 60 && outbox.length && (flushing || i < 2); i++) await new Promise(function (r) { setTimeout(r, 100); });
+    if (btn) { btn.disabled = false; btn.textContent = btn.dataset.t || 'Sign out'; }
+    if (!outbox.length) return forget(true, go);
+    var n = outbox.length;
+    openModal(n === 1 ? '1 change hasn\u2019t been saved yet' : n + ' changes haven\u2019t been saved yet', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: 'Connect to the internet to save ' + (n === 1 ? 'it' : 'them') + ' before you sign out.' })),
+      [h('button', { class: 'btn', text: 'Sign out anyway', onclick: function () { forget(!outbox.length, go); } }), h('button', { class: 'btn primary', text: 'Stay signed in', onclick: closeModal })]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+  }
+  /* saved: everything is on the server, so this browser's copy goes. Otherwise it stays here and uploads at the next sign-in. */
+  async function forget(saved, go) {
+    var id = S.uid, live = S.matchId;
+    if (!saved) { writeCache(); await new Promise(function (r) { setTimeout(r, 200); }); }
+    clearTimeout(cacheT); clearTimeout(notesT); clearTimeout(retryT);
+    if (saved) try {
+      ['ml:groups:' + id, usageKey(), obKey(), ck()].forEach(function (k) { localStorage.removeItem(k); });
+      if (live) localStorage.setItem(ck(), JSON.stringify({ matchId: live }));  /* only which match was open, so signing in again goes back to it */
+    } catch (e) {}
+    S.uid = null; S.matches = []; S.events = []; S.matchId = null; outbox = []; groups = []; grpLogs = {}; evMem = {}; evLoading = {}; idle = [];
+    closeModal(); $('settingsScrim').hidden = true; $('aPass').value = ''; $('aEmail').value = ''; authMode = 'in';
+    if (go) go();
+    await signOut();
   }
   async function onSession(session) {
     if (session && resetting) { authMode = 'reset'; $('app').hidden = true; $('auth').hidden = false; renderAuth(); $('aPass').focus(); return; }
@@ -356,6 +384,7 @@
     fetchUsage(); paidReturn();
     flush();
     await pull(); if (S.uid !== session.user.id) return;
+    if (!match() && !PHONE && c.matchId && !c.matches && liveMatchId(c.matchId)) switchMatch(c.matchId);
     if (match()) beat(); else fetchIdle();
     S.metaLink = !settings().tut && session.user.user_metadata && session.user.user_metadata.join_token || '';
     try { if (S.metaLink && localStorage.getItem('ml:joined') === S.metaLink) S.metaLink = ''; } catch (e) {}
@@ -1156,7 +1185,14 @@
     $('modal').querySelector('.mh h2').after(h('span', { class: 'shrd', text: fmtDate(x.created_at) }));
   }
   /* Opened from a group link: ask before joining. */
+  /* The link of an invite email was opened while signed in with another address. */
+  function wrongMail(mail) {
+    openModal('This invite is for another email', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.6;overflow-wrap:anywhere' }, 'It was sent to ', h('b', { style: 'color:var(--text);font-weight:600', text: mail }), '. You\u2019re signed in as ', h('b', { style: 'color:var(--text);font-weight:600', text: S.email }), '.')),
+      [h('button', { class: 'btn', text: 'Close', onclick: closeModal }), h('button', { class: 'btn primary', 'data-t': 'Switch account', text: 'Switch account', onclick: function (e) { leave(e.currentTarget, function () { joinMail = mail; authMode = 'up'; $('aEmail').value = mail; }); } })]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+  }
   async function checkLink() {
+    if (joinMail && S.uid && !match() && !overlayOpen()) { var im = joinMail; joinMail = ''; if (im.toLowerCase() !== S.email.toLowerCase()) { wrongMail(im); return; } }
     var t = linkToken() || S.metaLink; if (!t || !S.uid || match() || overlayOpen()) return;
     var r = await groupCall('link_preview', { tok: t }); if (!r.ok || match() || overlayOpen()) return;
     var v = r.data; dropLink(); S.metaLink = ''; try { localStorage.setItem('ml:joined', t); } catch (e) {}
@@ -1171,7 +1207,7 @@
     openModal('Join ' + v.name + '?', h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: v.by + ' invited you to join a group.' })), [go]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
   }
-  window.addEventListener('hashchange', function () { if (!linkFromUrl()) return; if (S.uid) checkLink(); else { authMode = 'up'; renderAuth(); } });
+  window.addEventListener('hashchange', function () { var jm = mailFromUrl(); if (jm) { joinMail = jm; if (S.uid) checkLink(); else { authMode = 'up'; $('aEmail').value = jm; renderAuth(); } return; } if (!linkFromUrl()) return; if (S.uid) checkLink(); else { authMode = 'up'; renderAuth(); } });
   function firstName() { return ((S.profile && S.profile.display_name) || '').trim().split(' ')[0] || 'Mine'; }
   function groupTabs() {
     var t = h('div', { class: 'gtabs', role: 'tablist', 'aria-label': 'Past matches' }), saved = settings().tabs;
@@ -2675,7 +2711,7 @@
     if (seen) drawUsage(seen); else drawFeedback();
     fetchUsage().then(function (a) { if (a && JSON.stringify(a) !== JSON.stringify(seen)) { var ae = document.activeElement; if (!(ae && body.contains(ae) && ae.tagName === 'INPUT')) { if (a.admin) fbDrawn = false; drawUsage(a); } } });
 
-    d.appendChild(h('div', { class: 'mf' }, h('span', { class: 'ver' }, h('span', { text: ver + ' \u00b7 ' }), h('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'mailto:support@timecodelog.com', text: 'Support' })), h('button', { class: 'btn', text: 'Account', onclick: openAccount }), h('button', { class: 'btn', text: 'Sign out', onclick: function () { closeSettings(); signOut(); } })));
+    d.appendChild(h('div', { class: 'mf' }, h('span', { class: 'ver' }, h('span', { text: ver + ' \u00b7 ' }), h('a', { href: 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy' }), h('span', { text: ' \u00b7 ' }), h('a', { href: 'mailto:support@timecodelog.com', text: 'Support' })), h('button', { class: 'btn', text: 'Account', onclick: openAccount }), h('button', { class: 'btn', text: 'Sign out', onclick: function (e) { leave(e.currentTarget); } })));
   }
 
   /* ================= lineup import ================= */
