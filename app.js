@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 227;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 228;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -2868,6 +2868,8 @@
   function overlayOpen() { return !$('settingsScrim').hidden || !$('modalScrim').hidden || !$('tutScrim').hidden || notesOpen(); }
   function bindGlobal() {
     if (PHONE) document.querySelectorAll('#auth .brand').forEach(function (b) { b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Open full-screen timecode'); b.tabIndex = 0; b.addEventListener('click', openBigTc); });
+    /* test site only: which version this is, readable without signing in */
+    if (document.documentElement.classList.contains('testsite')) document.querySelector('#auth .byline').appendChild(h('div', { style: 'margin-top:6px', text: 'Version ' + (APP_VERSION / 10).toFixed(1) }));
     $('tcSync').appendChild(syncIcon()); $('tcSync').addEventListener('click', openSync);
     $('authForm').addEventListener('submit', submitAuth);
     $('aForgot').addEventListener('click', function () { authMode = 'forgot'; $('authErr').textContent = ''; renderAuth(); $('aEmail').focus(); });
