@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 223;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 224;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -1857,6 +1857,36 @@
     setTimeout(function () { nm.focus(); nm.select(); }, 0);
   }
 
+  /* A player the screenshot missed, or a whole team typed in by hand. */
+  function addPlayer(ti, bench) {
+    var m = match(); if (!m) return;
+    m.lineups = Array.isArray(m.lineups) ? m.lineups : [{ players: [] }, { players: [] }];
+    var lu = m.lineups[ti] = m.lineups[ti] || { players: [] }; lu.players = lu.players || [];
+    var starter = bench == null ? lu.players.filter(function (q) { return q.starter; }).length < 11 : !bench;
+    var no = h('input', { 'aria-label': 'Shirt number', inputmode: 'numeric', autocomplete: 'off', class: 'mono' }), nm = h('input', { 'aria-label': 'Player name', autocomplete: 'off', spellcheck: 'false' });
+    no.addEventListener('input', function () { no.value = no.value.replace(/\D/g, '').slice(0, 3); });
+    var pos = h('select', { 'aria-label': 'Position' }, h('option', { value: '', text: 'No position' }));
+    L.POSITIONS.forEach(function (c) { pos.appendChild(h('option', { value: c, text: c })); });
+    var on = h('button', { type: 'button', text: 'Starting', onclick: function () { side(true); } }), off = h('button', { type: 'button', text: 'Bench', onclick: function () { side(false); } });
+    function side(st) { starter = st; on.setAttribute('aria-pressed', String(st)); off.setAttribute('aria-pressed', String(!st)); pos.disabled = !st; if (!st) pos.value = ''; }
+    side(starter);
+    function add(more) {
+      var name = nm.value.trim(), n = Number(no.value) || 0;
+      if (!n) { toast('Enter a number'); no.focus(); return; }
+      if (!name) { toast('Enter a name'); nm.focus(); return; }
+      var same = lu.players.filter(function (q) { return q.number === n; })[0]; if (same) { toast('Number ' + n + ' is already ' + same.name); no.focus(); no.select(); return; }
+      lu.players.push({ number: n, name: name, starter: starter, position: starter ? pos.value : '' });
+      saveMatch(m); writeCache(); renderAll();
+      if (more) addPlayer(ti, lu.players.filter(function (q) { return q.starter; }).length < 11 ? !starter : true); else { closeModal(); $('who').focus(); }
+    }
+    [nm, no].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(false); } }); });
+    openModal((ti ? m.away : m.home) + ' \u00b7 Add player', h('div', { class: 'mb pedit padd' },
+      h('div', { class: 'pe-no' }, h('div', { class: 'label', text: 'Number' }), no), h('div', { class: 'pe-nm' }, h('div', { class: 'label', text: 'Name' }), nm),
+      h('div', { class: 'pe-two' }, h('div', { class: 'pside', role: 'group', 'aria-label': 'Starting or bench' }, on, off), pos)),
+      [h('button', { class: 'btn', text: 'Add another', onclick: function () { add(true); } }), h('button', { class: 'btn primary', text: 'Add', onclick: function () { add(false); } })]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))'; no.focus();
+  }
+
   /* ================= substitutions: drag a bench player onto a starter ================= */
   function eyeIcon() {
     var e = document.createElement('span'); e.className = 'eyeic';
@@ -2052,18 +2082,27 @@
     });
   }
   /* Lineup screenshots dropped on (or chosen from) a side panel are read and fill the pitch and bench. */
-  function panelShots(m, files) {
+  /* ti: the side the screenshot was dropped on. A side that already has players is only replaced after a yes. */
+  function panelShots(m, files, ti) {
+    var lu = (m && m.lineups && m.lineups[ti]) || {}, full = (lu.players || []).length, sb = (lu.subs || []).length;
+    if (!full || !Array.prototype.some.call(files || [], function (f) { return f && /^image\//.test(f.type); })) { readPanel(m, files, ti); return; }
+    files = Array.prototype.slice.call(files);
+    openModal('Replace ' + (ti ? m.away : m.home) + '\u2019s lineup?', sb ? h('div', { class: 'mb' }, h('p', { style: 'margin:0;color:var(--muted);line-height:1.5', text: sb === 1 ? 'The substitution you made will be removed.' : 'The ' + sb + ' substitutions you made will be removed.' })) : h('span'),
+      [h('button', { class: 'btn', text: 'Cancel', onclick: closeModal }), h('button', { class: 'btn primary', text: 'Replace', onclick: function () { closeModal(); toast('Reading lineup\u2026'); readPanel(m, files, ti); } })]);
+    $('modal').style.width = 'min(420px,calc(100% - 32px))';
+  }
+  function readPanel(m, files, ti) {
     var list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); }).slice(0, MAX_SHOTS);
     if (!list.length || !m) return;
     var shots = list.map(function (f) { return { blob: f, url: URL.createObjectURL(f) }; });
     var blank = { blankHome: !m.home || m.home === 'Home', blankAway: !m.away || m.away === 'Away' };
-    loadLineups(m, function () { return fetchLineups(shots, m.id); }, blank, function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); });
+    loadLineups(m, function () { return fetchLineups(shots, m.id); }, blank, function () { shots.forEach(function (x) { URL.revokeObjectURL(x.url); }); }, ti);
   }
-  function wirePanelDrop(box) {
+  function wirePanelDrop(box, ti) {
     if (box._drop) return; box._drop = true;
     box.addEventListener('dragover', function (e) { if (!match() || !e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') < 0) return; e.preventDefault(); box.classList.add('dropping'); });
     box.addEventListener('dragleave', function (e) { if (!box.contains(e.relatedTarget)) box.classList.remove('dropping'); });
-    box.addEventListener('drop', function (e) { if (!match()) return; e.preventDefault(); box.classList.remove('dropping'); panelShots(match(), e.dataTransfer.files); });
+    box.addEventListener('drop', function (e) { if (!match()) return; e.preventDefault(); box.classList.remove('dropping'); panelShots(match(), e.dataTransfer.files, ti); });
   }
   function renderSides() {
     var t = teams(), m = match();
@@ -2074,15 +2113,17 @@
     var redWord = L.norm(eventKeys()[2][1]), reds = {};
     S.events.forEach(function (r) { if (r.kind === 'player' && L.norm(r.what) === redWord && !reds[r.team + ':' + r.number]) reds[r.team + ':' + r.number] = r.min_label && r.min_label !== '-' ? r.min_label : ''; });
     ['home', 'away'].forEach(function (id, ti) {
-      var box = $(id); box.textContent = ''; wirePanelDrop(box);
+      var box = $(id); box.textContent = ''; wirePanelDrop(box, ti);
       if (!m) { box.appendChild(h('div', { class: 'ghost' }, h('span', { class: 'dot t' + ti }), h('span', { text: ti ? 'Away lineup' : 'Home lineup' }))); return; }
       var team = t[ti];
       if (ui.loading[m.id] && !team.players.length) { box.appendChild(h('div', { class: 'ghost loading' }, h('span', { class: 'spin' }), h('span', { text: 'Formatting lineup\u2026' }), h('span', { class: 'gsub', text: 'This should only take a few seconds' }))); return; }
+      /* the same file picker serves an empty side and Replace lineup */
+      var fid = 'pf' + ti, pf = h('input', { type: 'file', id: fid, accept: 'image/*', multiple: true, hidden: true });
+      pf.addEventListener('change', function () { panelShots(m, Array.prototype.slice.call(pf.files), ti); pf.value = ''; });
+      function addB() { return h('button', { text: '+ Add player', onclick: function () { addPlayer(ti); } }); }
       if (!team.players.length) {
-        var fid = 'pf' + ti, pf = h('input', { type: 'file', id: fid, accept: 'image/*', multiple: true, hidden: true });
-        pf.addEventListener('change', function () { panelShots(m, pf.files); pf.value = ''; });
         box.appendChild(h('label', { class: 'ghost pdz', for: fid }, h('span', { class: 'dz1', text: TOUCH ? 'Add lineup screenshots' : 'Drop lineup screenshots here' }), h('span', { class: 'dz2', text: TOUCH ? 'Tap to choose photos' : 'Or click to upload files' })));
-        box.appendChild(pf); return;
+        box.appendChild(h('div', { class: 'pfoot' }, addB())); box.appendChild(pf); return;
       }
       var starters = team.players.filter(function (p) { return p.starter; }), bench = team.players.filter(function (p) { return !p.starter; });
       var placed = L.layout(starters), placedSet = placed.map(function (x) { return x.player; });
@@ -2118,6 +2159,7 @@
       }
       list('Starting, no position', starters.filter(function (p) { return placedSet.indexOf(p) < 0; }), true);
       list('Bench', bench);
+      box.appendChild(h('div', { class: 'pfoot' }, addB(), h('button', { text: 'Replace lineup', onclick: function () { pf.click(); } }))); box.appendChild(pf);
     });
   }
   /* Fixed number hotkeys. Plain numbers work when no box has the cursor; hold Option (Alt) while typing. */
@@ -2749,7 +2791,8 @@
   }
   /* Puts read lineups on a match. Only teams that actually came back with players are replaced; the other side is left alone.
      A single team goes to the side whose name matches, otherwise to its own position (first = home). */
-  function applyLineups(m, lu, nameMode) {
+  /* side: where a screenshot was dropped during the match. Then the other side is only filled if it is still empty. */
+  function applyLineups(m, lu, nameMode, side) {
     m.lineups = Array.isArray(m.lineups) ? m.lineups : [{ players: [] }, { players: [] }];
     var old = m.lineups;
     var full = lu.filter(function (t) { return t.players.length; });
@@ -2762,7 +2805,11 @@
     }
     lu.forEach(function (t, i) {
       if (!t.players.length) return;
-      var slot = full.length === 1 ? (slotByName(t.name) >= 0 ? slotByName(t.name) : i) : i;
+      var named = slotByName(t.name), slot = full.length === 1 ? (named >= 0 ? named : side != null ? side : i) : i;
+      if (side != null && slot !== side && ((old[slot] || {}).players || []).length) {
+        if (full.length === 1) toast('That screenshot shows ' + (slot ? m.away : m.home) + '. Drop it on their side to replace them.');
+        return;
+      }
       var cur = old[slot] || { players: [] };
       m.lineups[slot] = { ct: cur.ct, formation: t.formation, players: t.players };
       var rename = nameMode === 'always' || (nameMode && (slot ? nameMode.blankAway : nameMode.blankHome));
@@ -2771,11 +2818,11 @@
     saveMatch(m);
   }
   /* Reads in the background; the lineup panels show a loading state until it lands. src: {shots} or {parsed} or {promiseOf: fn returning parsed}. */
-  async function loadLineups(m, getParsed, nameMode, cleanup) {
+  async function loadLineups(m, getParsed, nameMode, cleanup, side) {
     ui.loading[m.id] = true; if (S.matchId === m.id) renderSides();
     try {
       var lu = lineupsFromParsed(await getParsed());
-      if (!lu) toast('No players found'); else applyLineups(m, lu, nameMode);
+      if (!lu) toast('No players found'); else applyLineups(m, lu, nameMode, side);
     } catch (e) { toast(readErrorText(e)); }
     delete ui.loading[m.id]; if (cleanup) cleanup();
     if (S.matchId === m.id) renderAll();

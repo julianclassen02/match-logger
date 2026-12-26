@@ -434,6 +434,12 @@ body.dragsub .pp.sbd{opacity:.4}
 .pedit .label{margin-bottom:6px}
 .pedit input,.pedit select{width:100%;height:42px;padding:0 12px;font-size:16px}
 .pe-pos{grid-column:1/-1}
+.pe-two{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:4px}
+.pside{display:grid;grid-template-columns:1fr 1fr;height:42px;border:1px solid var(--line);border-radius:6px;overflow:hidden}.pside button{font-size:14px;color:var(--muted)}.pside button+button{border-left:1px solid var(--line)}.pside button[aria-pressed=true]{background:var(--raise2);color:var(--text);font-weight:600}
+.pedit select:disabled{opacity:.45}
+.touch .pfoot{flex-direction:column}
+.pfoot{display:flex;gap:6px;padding:10px 14px 2px}.pfoot button{flex:1 0 auto;height:32px;white-space:nowrap;border-radius:6px;font-size:12.5px;color:var(--muted)}.pfoot button:hover{background:var(--raise2);color:var(--text)}
+.side:has(.pdz){display:flex;flex-direction:column}.side:has(.pdz)>.pdz{flex:1;height:auto;min-height:0}.side:has(.pdz)>.pfoot{flex:none}
 .ver{font-size:11px;color:var(--faint);margin-right:auto;white-space:nowrap}
 .dzlink{margin-top:10px;font-size:12.5px;color:var(--muted);white-space:nowrap}
 @media (max-width:960px){.dzlink{white-space:normal}}
