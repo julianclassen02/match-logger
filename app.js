@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 228;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 229;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -2931,6 +2931,17 @@
     if (!myBuild || Date.now() - lookedAt < 5 * 60000) return; lookedAt = Date.now();
     try { var r = await fetch(location.pathname, { cache: 'no-store' }), v = r.ok && /app\.js\?v=(\d+)/.exec(await r.text()); if (v && Number(v[1]) > Number(myBuild)) { newBuild = v[1]; offerUpdate(); } } catch (e) { /* offline */ }
   }
+  /* Signed out there is nothing to lose, so the sign-in page refreshes itself, unless something is typed or the phone clock is open. Once per version, so it can never loop. */
+  var freshAt = 0;
+  async function freshSignIn() {
+    if (!myBuild || S.uid || resetting || document.hidden || Date.now() - freshAt < 30000) return; freshAt = Date.now();
+    try {
+      var r = await fetch(location.pathname, { cache: 'no-store' }), v = r.ok && /app\.js\?v=(\d+)/.exec(await r.text());
+      if (!v || Number(v[1]) <= Number(myBuild) || S.uid || $('auth').hidden || !$('inbox').hidden || document.querySelector('.bigtc') || linkToken() || joinMail || $('authErr').textContent || ['aEmail', 'aPass', 'aFirst'].some(function (i) { return $(i) && $(i).value; })) return;
+      if (sessionStorage.getItem('ml:fresh') === v[1]) return; sessionStorage.setItem('ml:fresh', v[1]);
+      location.reload();
+    } catch (e) { /* offline */ }
+  }
   /* Everything is saved first; an open match comes back exactly where it was. */
   async function refreshNow() {
     if (notesOpen()) { clearTimeout(notesT); saveNotes(); }
@@ -2960,7 +2971,8 @@
   setInterval(function () { if (!document.hidden && S.uid && !match()) checkLink().then(fetchInvites).then(fetchShared); }, 45000);
   setInterval(function () { if (invites.length) showInvite(); }, 1500);
   setInterval(lookForUpdate, 15 * 60000); setInterval(offerUpdate, 3000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) lookForUpdate(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { lookForUpdate(); freshSignIn(); } });
+  setTimeout(freshSignIn, 1500);
   document.addEventListener('visibilitychange', checkEnded);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.uid && !match()) fetchInvites().then(fetchShared); });
   sb.auth.getSession().then(function (r) { onSession(r.data.session); });
