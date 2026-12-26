@@ -17,6 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script>/* The test copy lives on github.io: labelled, and kept out of search engines. The live site never matches. */
+if(/\.github\.io$/.test(location.hostname)){document.documentElement.classList.add('testsite');var rb=document.createElement('meta');rb.name='robots';rb.content='noindex';document.head.appendChild(rb)}</script>
 <script>var t;try{t=localStorage.getItem('ml:theme')}catch(e){}if(t!=='dark')document.documentElement.setAttribute('data-theme','light')</script>
 <script>/* iPad and other tablets log in full, held sideways; phones get past matches, sharing and groups. Laptops get neither class. */
 (function(){var n=navigator,c=document.documentElement.classList,t=/iPad|iPhone|iPod|Android/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1);if(!t)return;c.add('touch',Math.min(screen.width,screen.height)<600?'phone':'tablet')})()</script>
@@ -99,6 +101,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .min{font:600 12px/1 var(--mono);min-height:12px;color:var(--text)}
 .tc{font:600 26px/1 var(--mono);color:var(--accent);letter-spacing:.01em}
 .tc.idle{color:var(--muted)}
+.testsite body::after{content:'Test';position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:90;padding:2px 10px 3px;border-radius:0 0 6px 6px;background:var(--bad);color:#fff;font:600 11px/1.2 var(--sans);letter-spacing:.04em;pointer-events:none}
 .tcw{position:relative;display:inline-flex;font-variant-numeric:tabular-nums}.tcw:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
 .synic{position:absolute;left:100%;top:50%;transform:translateY(-50%);padding:8px 10px;color:var(--muted);display:grid;opacity:0;transition:opacity .5s ease 3s}
 .tcw:hover .synic,.tcw:focus-visible .synic{opacity:1;transition:opacity .12s}.touch .synic{display:none}
@@ -850,8 +853,8 @@ body.dragsub .pp.sbd{opacity:.4}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1798289877"></script>
-<script src="logic.js?v=1798289877"></script>
-<script src="app.js?v=1798289877"></script>
+<script src="config.js?v=1798289943"></script>
+<script src="logic.js?v=1798289943"></script>
+<script src="app.js?v=1798289943"></script>
 </body>
 </html>
