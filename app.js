@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 221;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 222;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -2386,7 +2386,7 @@
     { t: 'Start a match', d: 'Press <b>New match</b>, enter team names and drop in the <b>lineup screenshots</b>. The starting XIs and subs are imported in a few seconds.',
       pic: '<div class="tuc tunm"><div class="tutm"><span class="tud" style="background:#e30613"></span>Brentford</div><span class="tuv">vs</span><div class="tutm"><span class="tud" style="background:#2b2b2b;box-shadow:0 0 0 1.5px #fff inset"></span>Newcastle</div>' +
            '<div class="tudz"><span class="tushot"><i></i><i></i><i></i><i></i></span><span class="tushot"><i></i><i></i><i></i></span><span class="tudzt">Drop lineup screenshots here</span></div></div>' },
-    { t: 'Log a moment', d: 'Start typing a <b>Name</b> and the timecode is recorded there and then. Add a <b>Description</b> and the <b>EVS Clip</b> number (optional), then press <b>Enter</b> to log entry. If the clock differs from EVS, click it to sync.',
+    { t: 'Log a moment', d: 'Start typing a <b>Name</b> and the timecode is recorded there and then. Add a <b>Description</b> and the <b>EVS Clip</b> number (optional), then press <b>Enter</b> to log entry. If the timecode differs from EVS, click it to sync.',
       pic: '<div class="tuc"><div class="tucomp"><span class="tutc">20:14:07</span><span class="tumin">23\'</span><span class="tuin">Schade</span><span class="tuin">Chance</span><span class="tuin tuclip">112</span><span class="tulog">Log</span></div>' +
            '<div class="turow"><span class="tutc f">20:11:52</span><span class="tumin f">21\'</span><span><span class="tud sm" style="background:#e30613"></span>Igor Thiago</span><span>Shot saved</span><span class="tuclipn">111</span></div>' +
            '<div class="turow"><span class="tutc f">20:06:31</span><span class="tumin f">15\'</span><span><span class="tud sm" style="background:#2b2b2b;box-shadow:0 0 0 1px #fff inset"></span>Barnes</span><span>Goal</span><span class="tuclipn">108</span></div></div>' },
