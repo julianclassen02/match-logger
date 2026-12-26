@@ -69,7 +69,7 @@
 
   /* ================= state + local cache ================= */
   var S = { uid: null, email: '', profile: null, matches: [], matchId: null, events: [] };
-  var APP_VERSION = 230;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
+  var APP_VERSION = 231;  /* whole-number build counter: bump by 1 on every push. Shown as build / 10 (59 = 5.9, 60 = 6.0, 100 = 10.0). */
   var ui = { teams: [], tones: [], flash: null, loading: {} };  /* selected filters: team indexes and 'pos'/'neg'; empty = all */
   var comp = { stamp: null, whoRef: null };
 
@@ -423,8 +423,8 @@
 
   /* ================= account: email, password, delete ================= */
   function openAccount() {
-    function row(label, value, go) { return h('div', { class: 'grow' }, h('span', { class: 'gc', text: label }), h('span', { class: 'gn', text: value, title: value }), h('button', { class: 'btn sm', text: 'Change', 'aria-label': 'Change ' + label.toLowerCase(), onclick: go })); }
-    openModal('Account', h('div', { class: 'mb accl' }, h('div', { class: 'glist' }, row('Email', S.email, changeEmail), row('Password', '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022', changePass))),
+    function row(label, value, go) { return h('div', { class: 'grow' }, h('span', { class: 'gc', text: label }), h('span', { class: 'gn', text: value, title: value }), go && h('button', { class: 'btn sm', text: 'Change', 'aria-label': 'Change ' + label.toLowerCase(), onclick: go })); }
+    openModal('Account', h('div', { class: 'mb accl' }, h('div', { class: 'glist' }, row('Email', S.email), row('Password', '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022', changePass))),
       [h('button', { class: 'btn danger', style: 'margin-right:auto', text: 'Delete account', onclick: dropAccount }), h('button', { class: 'btn primary', text: 'Done', onclick: closeModal })]);
     $('modal').style.width = 'min(420px,calc(100% - 32px))';
   }
@@ -449,16 +449,6 @@
     var r = await sb.auth.signInWithPassword({ email: S.email, password: p });
     return !r.error ? '' : /invalid login|invalid_credentials/i.test(r.error.message + r.error.code) ? 'Wrong password.' : authWhy(r.error);
   }
-  function changeEmail() {
-    accountForm('Change email', '', [['acMail', 'New email', 'email', 'off'], ['acPass', 'Password', 'password', 'current-password']], 'Save', false, async function (v) {
-      if (!mailOk(v[0])) return 'Invalid email';
-      if (v[0] === S.email.toLowerCase()) return 'That is already your email.';
-      var w = await wrongPass(v[1]); if (w) return w;
-      var r = await sb.auth.updateUser({ email: v[0] }, { emailRedirectTo: mailBack() }); if (r.error) return authWhy(r.error);
-      openModal('Check both inboxes', h('div', { class: 'mb accf' }, h('p', { text: 'Open the links we sent to ' + S.email + ' and ' + v[0] + '. Your email changes once both are opened.' })), [h('button', { class: 'btn primary', text: 'OK', onclick: closeModal })]);
-      $('modal').style.width = 'min(420px,calc(100% - 32px))';
-    });
-  }
   function changePass() {
     accountForm('Change password', '', [['acPass', 'Current password', 'password', 'current-password'], ['acNew', 'New password', 'password', 'new-password']], 'Save', false, async function (v) {
       if (v[0] && v[1].length < 6) return PASS_SHORT;
@@ -472,13 +462,30 @@
     var note = 'All your matches, logs and notes will be deleted, also for anyone you shared them with. ' +
       (own.length ? (own.length > 2 ? 'The ' + own.length + ' groups you own' : own.join(' and ')) + ' will be deleted for everyone. ' : '') +
       (cr && cr.left > 0 ? 'You will lose your ' + cr.left + ' unused session' + (cr.left === 1 ? '' : 's') + '. ' : '') + 'This action cannot be undone.';
-    accountForm('Delete account', note, [['acPass', 'Password', 'password', 'current-password']], 'Delete account', true, async function (v) {
-      var w = await wrongPass(v[0]); if (w) return w;
-      var r = await sb.rpc('delete_my_account'); if (r.error) return authWhy(r.error);
+    accountForm('Delete account', note, [['acPass', 'Password', 'password', 'current-password']], 'Send code', true, async function (v) {
+      return await sendCode(v[0]) || dropCode(v[0]);
+    });
+  }
+  /* The server checks the password and emails the code. Returns an error text or nothing. */
+  async function sendCode(pass) {
+    if (!pass) return 'Enter your password.';
+    var r = await sb.functions.invoke('delete-code', { body: { password: pass } }), e = r.error ? 'failed' : r.data && r.data.error;
+    return !e ? '' : e === 'wrong_password' ? 'Wrong password.' : e === 'wait' ? 'Wait a minute before asking for another code.' : e === 'limit' ? 'Too many codes today. Try again tomorrow.' : 'The code could not be sent. Try again.';
+  }
+  function dropCode(pass) {
+    accountForm('Delete account', 'Enter the 6-digit code we sent to ' + S.email + '. This action cannot be undone.', [['acCode', 'Code', 'text', 'one-time-code']], 'Delete account', true, async function (v) {
+      var code = v[0].replace(/\D/g, ''); if (code.length !== 6) return 'Enter the 6-digit code.';
+      var r = await sb.rpc('delete_account_with_code', { code: code }); if (r.error) return authWhy(r.error);
+      if (r.data === 'wrong') return 'Wrong code.';
+      if (r.data !== 'ok') return 'That code no longer works. Press Send again.';
       var id = S.uid; clearTimeout(retryT); clearTimeout(cacheT); clearTimeout(notesT); outbox = []; S.uid = null; S.matches = []; S.events = []; S.matchId = null;
       try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('ml:') === 0 && k.indexOf(id) >= 0) localStorage.removeItem(k); }); } catch (e) {}
       closeModal(); $('settingsScrim').hidden = true; await signOut(); toast('Account deleted');
     });
+    var inp = $('acCode'); inp.inputMode = 'numeric'; inp.maxLength = 6; inp.classList.add('acode');
+    inp.addEventListener('input', function () { inp.value = inp.value.replace(/\D/g, ''); });
+    var again = h('button', { class: 'btn quiet', type: 'button', style: 'margin-right:auto', text: 'Send again', onclick: async function () { again.disabled = true; var e = await sendCode(pass); again.disabled = false; toast(e || 'New code sent'); } });
+    $('modal').querySelector('.mf').prepend(again);
   }
 
   function pendingIds(table) {
